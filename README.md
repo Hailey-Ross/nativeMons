@@ -5,9 +5,8 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 
 > [!NOTE]
-> **The new Rust launcher is here on [Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge).**
-> Stable gets it after its final check, through the normal update: nothing to download or set up. Bug fixes come with it.
-> [More about the Rust launcher](#the-rust-launcher).
+> **Version 0.0.9 brings the new Rust launcher to everyone.** It arrives through the normal update: nothing to
+> download or set up. [More about the Rust launcher](#the-rust-launcher).
 
 **nativeMons** is a Windows launcher for playing every Pokémon generation, from Red to Ultra Moon, as native PC
 games. Pick a game from one menu with a controller, keyboard or mouse, and it starts on its own engine.
@@ -107,11 +106,10 @@ official package from python.org into its own `tools\python` folder, without ins
 
 ## The Rust launcher
 
-The launcher you download today is a Windows program written in C#. Its replacement, rebuilt in Rust in
-`launcher-rs/`, is finished on Windows: every screen, game, save tool and update path has been checked against
-today's launcher. Bleeding Edge builds ship it now; the stable release follows after its final check.
+From version 0.0.9, the launcher is rebuilt in Rust (`launcher-rs/`), replacing the earlier one written in C#.
+Every screen, game, save tool and update path was checked against the old launcher before the switch.
 
-- **How it arrives:** through the normal update. It takes today's launcher's place, with the same folders, saves
+- **How it arrives:** through the normal update. It takes the old launcher's place, with the same folders, saves
   and settings, so there's nothing to download or set up.
 - **It looks the same,** with a few improvements: smoother page changes, Move Pokémon opening from its icon, and
   the launcher opening in your last game's colors.
@@ -121,7 +119,7 @@ today's launcher. Bleeding Edge builds ship it now; the stable release follows a
 - **Next: Linux and the Steam Deck.** The Rust launcher is built to run there natively, without Proton or Wine;
   that comes after the Windows release.
 
-[Building from source](docs/building.md#the-rust-launcher-not-released-yet) covers building it, and
+[Building from source](docs/building.md#the-rust-launcher) covers building it, and
 [notes/rust-launcher.md](notes/rust-launcher.md) how it works.
 
 ## Credits

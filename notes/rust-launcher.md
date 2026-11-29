@@ -4,7 +4,7 @@
 
 The rule for the rebuild: every screen, icon, layout, color and animation stays identical to the C# launcher. Text rendering is the only allowed difference. Everything is drawn in code, as in the C#, and parity is checked picture by picture against the C# launcher's own output.
 
-Building it: [docs/building.md](../docs/building.md#the-rust-launcher-not-released-yet).
+Building it: [docs/building.md](../docs/building.md#the-rust-launcher).
 
 ## Crates
 

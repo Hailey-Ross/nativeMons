@@ -28,10 +28,10 @@ without the engines, so point it at them: beside the exe, `state\nativemons.cfg`
 
 Each game version's colors and finishes live in `launcher\games.json`.
 
-## The Rust launcher (not released yet)
+## The Rust launcher
 
-`launcher-rs/` is a Cargo workspace with the Rust rebuild of the launcher. Packages don't include it yet, and
-`launcher\build.bat` doesn't build it. [notes/rust-launcher.md](../notes/rust-launcher.md) explains its parts and
+`launcher-rs/` is a Cargo workspace with the Rust rebuild of the launcher, the one packages ship from version
+0.0.9. `launcher\build.bat` doesn't build it. [notes/rust-launcher.md](../notes/rust-launcher.md) explains its parts and
 how it's checked against the C# launcher.
 - **It needs** [Rust](https://rustup.rs) (stable) and a C compiler: on Windows, the MSVC Build Tools (with the
   `x86_64-pc-windows-msvc` toolchain). The windowed build also needs [CMake](https://cmake.org), because it builds
@@ -44,14 +44,13 @@ how it's checked against the C# launcher.
   - `cargo build --release -p nativemons --features shipped` is the build a package would ship: the window, the C#
     launcher's icon, and no console window (so its command-line modes print nothing, as the C# exe's don't).
   - `cargo build -p golden-diff` builds the picture comparer the parity scripts use.
-- **In a package (off for now):** `launcher\build-all.ps1 -RustLauncher` (or the build-package action's
+- **In a package:** `launcher\build-all.ps1 -RustLauncher` (or the build-package action's
   `rust-launcher: "true"`) puts the Rust launcher in the C# one's place as `NativeMonsLauncher.exe`, with its fonts
-  and `licenses\rust-crates.txt` (the crates' licenses, from `launcher-rs\tools\crate-licenses.ps1`). Packages
-  still ship the C# launcher until the switchover.
+  and `licenses\rust-crates.txt` (the crates' licenses, from `launcher-rs\tools\crate-licenses.ps1`). Both release
+  workflows build packages this way.
 - **To run it,** put `nativemons.exe` in a folder with `launcher\games.json` beside it and a `fonts` folder holding
   `launcher\fonts` and `launcher-rs\fonts` (or point `NATIVEMONS_FONTS_DIR` at such a folder). Like the C# exe, it
-  needs a built nativeMons folder's engines to run games. Don't use it on a folder with saves you care about yet.
-- **Tests:** `cargo test --workspace` (CI runs it on every push to `dev` that touches the launcher, with the window
+  needs a built nativeMons folder's engines to run games.- **Tests:** `cargo test --workspace` (CI runs it on every push to `dev` that touches the launcher, with the window
   build), with `NATIVEMONS_FONTS_DIR` set for the drawing tests. The parity scripts are in `launcher-rs\tools` (see
   the notes).
 
