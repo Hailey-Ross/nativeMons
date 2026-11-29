@@ -187,7 +187,20 @@ pub fn screen_of(_w: isize) -> Option<Rect> { None }
 #[cfg(windows)]
 pub fn close_window(w: isize) { unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(w, 0x10, 0, 0); } }
 #[cfg(windows)]
-pub fn front_window(w: isize) { if quiet() { return; } unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(w); } }
+pub fn front_window(w: isize) {
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, SetForegroundWindow, ShowWindow};
+    if quiet() || w == 0 { return; }
+    // Native.Front: joined to the foreground window's input, so Windows lets it come over a game that has focus.
+    unsafe {
+        if IsIconic(w) != 0 { ShowWindow(w, 9); }
+        let (fg, me) = (GetWindowThreadProcessId(GetForegroundWindow(), std::ptr::null_mut()), GetCurrentThreadId());
+        let joined = fg != 0 && fg != me && AttachThreadInput(me, fg, 1) != 0;
+        BringWindowToTop(w);
+        SetForegroundWindow(w);
+        if joined { AttachThreadInput(me, fg, 0); }
+    }
+}
 #[cfg(not(windows))]
 pub fn close_window(_w: isize) {}
 #[cfg(not(windows))]
@@ -343,7 +356,11 @@ impl Window {
             SDL_ShowWindow(win);
             SDL_RaiseWindow(win);
             #[cfg(windows)]
-            OVERLAY_HWND.store(SDL_GetPointerProperty(SDL_GetWindowProperties(win), SDL_PROP_WINDOW_WIN32_HWND_POINTER, std::ptr::null_mut()) as isize, Ordering::SeqCst);
+            {
+                let h = SDL_GetPointerProperty(SDL_GetWindowProperties(win), SDL_PROP_WINDOW_WIN32_HWND_POINTER, std::ptr::null_mut()) as isize;
+                OVERLAY_HWND.store(h, Ordering::SeqCst);
+                front_window(h);
+            }
             self.overlay = Some(Overlay { win, ren, tex: std::ptr::null_mut(), tex_size: (0, 0), id, queue: Vec::new() });
         }
         Some((r.w, r.h))

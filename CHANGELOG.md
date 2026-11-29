@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- The guide button's menu now comes to the front over the Platinum PC port, so its choices work without leaving the game first.
+
 ## 0.0.9
 
 - The new launcher, rebuilt in Rust, replaces the old one through this update, with the same folders, saves and settings. It looks the same, with smoother page changes, Move Pokémon opening from its icon, the launcher opening in your last game's colors, and a Light mode for low-end PCs and handhelds (Settings). It's the base for running natively on Linux and the Steam Deck later.

@@ -307,10 +307,20 @@ pub fn run(argv: &[String]) -> i32 {
 /// whenever Poll asks (Light mode: at most 30 a second). Returns once the launcher powered off or closed.
 /// The guide overlay while it's open: the game's window, its state, its size and whether it needs a new frame.
 pub struct GuideShown { game: isize, guide: nm_ui::guide::Guide, size: (i32, i32), dirty: bool }
+/// Window test only (NATIVEMONS_TEST_GUIDE_PRESS=<s>): the guide button held for 0.3 s, <s> seconds into a game.
+fn test_guide_press(l: &nm_ui::launcher::Launcher) -> bool {
+    use std::sync::Mutex;
+    static SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+    let Some(s) = std::env::var("NATIVEMONS_TEST_GUIDE_PRESS").ok().and_then(|v| v.parse::<f32>().ok()) else { return false };
+    let mut since = SINCE.lock().unwrap();
+    if !(l.job && l.job_is_game) { *since = None; return false; }
+    let t = since.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
+    t >= s && t < s + 0.3
+}
 /// GuideTick, then the open overlay's input (pad every tick, keys and mouse from its window) and its frame.
 fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide: &mut Option<GuideShown>, tlog: &mut LiveLog) {
     use nm_ui::guide::GuideOut;
-    let gd = win.guide_down();
+    let gd = win.guide_down() || test_guide_press(l);
     // Window test only (NATIVEMONS_TEST_GUIDE=<ms>): the overlay over the launcher's own screen once, as if a game ran.
     if guide.is_none() && !l.starting {
         if let Some(ms) = std::env::var("NATIVEMONS_TEST_GUIDE").ok().and_then(|v| v.parse::<f32>().ok()) {
