@@ -361,8 +361,11 @@ static class Program
         e.OriginalTrainerGender = pk.OriginalTrainerGender;
         e.TID16 = pk.TID16;
         if (to.Generation >= 3) e.SID16 = pk.SID16;
-        e.Nickname = Fit(pk.Nickname, e.MaxStringLengthNickname, e);
-        e.IsNicknamed = pk.IsNicknamed;
+        // Not nicknamed: the species name as the new game writes it (Gen 1/2 store it in capitals).
+        if (pk.IsNicknamed) { e.Nickname = Fit(pk.Nickname, e.MaxStringLengthNickname, e); e.IsNicknamed = true; }
+        else e.ClearNickname();
+        // A 3DS game checks a Pokemon's console region and country: the save's own.
+        if (e is IRegionOrigin r && to is IRegionOrigin s) { r.ConsoleRegion = s.ConsoleRegion; r.Country = s.Country; r.Region = s.Region; }
         // Each era has its own range for these, and the DV and IV scales differ by 2 either way.
         int Iv(int v) => from2(pk) == from2(e) ? Math.Min(v, e.MaxIV) : from2(pk) ? Math.Min(v * 2 + 1, e.MaxIV) : Math.Min(v / 2, e.MaxIV);
         e.IV_HP = Iv(pk.IV_HP); e.IV_ATK = Iv(pk.IV_ATK); e.IV_DEF = Iv(pk.IV_DEF);

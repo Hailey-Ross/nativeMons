@@ -34,6 +34,20 @@ pub struct Ctx {
 }
 
 
+/// Rust only: the current game's colors, kept so the next start opens in them instead of the default red.
+pub fn remember_theme(g: &GameEntry) {
+    let t = &g.theme;
+    nm_core::config::write("launch-theme.txt", &format!("{}\t{}\t{}\t{}\t{}", t.main, t.deep, t.light, t.finish, t.game_id.clone().unwrap_or_default()));
+}
+pub fn launch_theme() -> Option<Theme> {
+    let s = nm_core::config::read("launch-theme.txt", "");
+    let f: Vec<&str> = s.trim_end().split('\t').collect();
+    if f.len() < 4 || f[..3].iter().any(|c| !c.starts_with('#')) { return None; }
+    let mut th = Theme::make(f[0], f[1], f[2], Some(f[3]));
+    th.game_id = f.get(4).filter(|x| !x.is_empty()).map(|x| x.to_string());
+    Some(th)
+}
+
 pub fn theme_of(g: &GameEntry) -> Theme {
     let t = &g.theme;
     let mut th = Theme::make(&t.main, &t.deep, &t.light, Some(&t.finish));

@@ -36,6 +36,8 @@ pub fn init() -> Result<(), String> {
         #[cfg(unix)]
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, c"x11,wayland".as_ptr());
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, c"0".as_ptr());
+        // The click that focuses the window counts too (the X, or anything else, on the first click).
+        SDL_SetHint(c"SDL_MOUSE_FOCUS_CLICKTHROUGH".as_ptr(), c"1".as_ptr());
         if quiet() { SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, c"0".as_ptr()); }
         if !SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) { return Err(err()); }
         #[cfg(windows)]

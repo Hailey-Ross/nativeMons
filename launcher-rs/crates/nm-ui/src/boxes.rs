@@ -57,7 +57,23 @@ impl Default for BoxView {
             dragged: false, drag: PointF::new(0.0, 0.0), drag_start: PointF::new(0.0, 0.0), hover_arrow: None, hover_since: 0.0, hits: Vec::new(), swallow_click: false }
     }
 }
-impl BoxView { pub fn holding(&self) -> bool { self.held_pane >= 0 } }
+impl BoxView {
+    pub fn holding(&self) -> bool { self.held_pane >= 0 }
+    /// Rust only: with one save on both sides, the two never show the same box.
+    fn same_save(&self) -> Option<i32> {
+        match (&self.side[0], &self.side[1]) { (Some(a), Some(b)) if a.game_id == b.game_id && a.problem.is_none() && a.boxes > 1 => Some(a.boxes), _ => None }
+    }
+    pub fn turn_box(&mut self, pane: usize, d: i32) {
+        let n = self.side[pane].as_ref().map_or(1, |s| s.boxes);
+        let mut b = (self.boxn[pane] + d + n) % n;
+        if self.same_save().is_some() && b == self.boxn[1 - pane] { b = (b + d + n) % n; }
+        self.boxn[pane] = b;
+    }
+    /// After a load: the side not just chosen moves to the next box if both show the same one.
+    pub fn keep_apart(&mut self, chosen: usize) {
+        if let Some(n) = self.same_save() { if self.boxn[0] == self.boxn[1] { self.boxn[1 - chosen] = (self.boxn[chosen] + 1) % n; } }
+    }
+}
 
 pub fn has_box_save(g: &GameEntry) -> bool {
     if g.engine() != "gen1" { return std::fs::metadata(nm_core::saves::master_of(g)).map_or(false, |m| m.is_file() && m.len() > 0); }
@@ -118,7 +134,8 @@ pub fn choose_box_game(c: &crate::pages::Ctx, v: &BoxView, pane: usize) -> crate
     let showing = v.side[pane].as_ref().map(|s| s.game_id.clone()).unwrap_or_default();
     for g in c.lib.games.iter().filter(|g| g.save_tools() || (g.ctr.is_some() && nm_core::ctr3ds_saves::main(g).is_file())) {
         let has = has_box_save(g);
-        let hint = if g.id == showing { "Showing now." } else if has { "" } else { "No save yet. Play and save once first." };
+        let other = v.side[1 - pane].as_ref().map_or(false, |s| s.game_id == g.id);
+        let hint = if g.id == showing { "Showing now." } else if !has { "No save yet. Play and save once first." } else if other { "On the other side too: move between its boxes." } else { "" };
         let id = g.id.clone();
         let mut it = crate::model::Item::new(&g.title, hint, has || g.id == showing).icon('\u{E8AB}').run(move |l| {
             l.pages.pop();
@@ -298,6 +315,7 @@ pub fn load_boxes(v: &mut BoxView, top: &GameEntry, bottom: &GameEntry) {
     let b = if bottom.id == top.id { a.clone() } else { load_side(bottom) };
     v.side = [Some(a), Some(b)];
     for i in 0..2 { v.boxn[i] = v.boxn[i].min(v.side[i].as_ref().unwrap().boxes - 1); }
+    v.keep_apart(v.pane.clamp(0, 1) as usize);
 }
 
 fn contains(r: &RectangleF, p: PointF) -> bool { p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height }
@@ -341,13 +359,13 @@ pub fn box_act(v: &mut BoxView, a: &str) -> Option<BoxOut> {
     let p = v.pane as usize;
     if a == "switch" { box_other(v); v.note = None; return None; }
     if a == "boxprev" || a == "boxnext" {
-        if side.problem.is_none() { v.boxn[p] = (v.boxn[p] + if a == "boxnext" { 1 } else { -1 } + side.boxes) % side.boxes; v.note = None; }
+        if side.problem.is_none() { v.turn_box(p, if a == "boxnext" { 1 } else { -1 }); v.note = None; }
         if v.holding() && v.cursor >= 0 && v.pane != v.held_pane { v.pane = 1 - v.pane; box_other(v); }
         return None;
     }
     if a == "left" || a == "right" {
         let d = if a == "right" { 1 } else { -1 };
-        if v.cursor < 0 { v.boxn[p] = (v.boxn[p] + d + side.boxes) % side.boxes; v.note = None; }
+        if v.cursor < 0 { v.turn_box(p, d); v.note = None; }
         else {
             let col = v.cursor % COLS + d;
             if col >= 0 && col < COLS && v.cursor + d < count { v.cursor += d; v.col = col; }
@@ -444,8 +462,7 @@ impl Launcher {
             if arrow != v.hover_arrow { v.hover_arrow = arrow; v.hover_since = now; }
             else if let Some(ar) = arrow.filter(|_| now - v.hover_since > 0.7) {
                 let pane = (ar.as_bytes()[1] - b'0') as usize;
-                let n = v.side[pane].as_ref().map_or(1, |s| s.boxes);
-                v.boxn[pane] = (v.boxn[pane] + if ar.starts_with('r') { 1 } else { -1 } + n) % n;
+                v.turn_box(pane, if ar.starts_with('r') { 1 } else { -1 });
                 v.hover_since = now;
             }
             dirty = true;
@@ -480,8 +497,7 @@ impl Launcher {
         let pane = (hit.as_bytes()[1] - b'0') as usize;
         let mut r = None;
         if hit.starts_with('l') || hit.starts_with('r') {
-            let n = v.side[pane].as_ref().map_or(1, |s| s.boxes);
-            v.boxn[pane] = (v.boxn[pane] + if hit.starts_with('r') { 1 } else { -1 } + n) % n;
+            v.turn_box(pane, if hit.starts_with('r') { 1 } else { -1 });
             v.pane = pane as i32; v.cursor = -1; v.note = None;
         } else if hit.starts_with('h') && !v.holding() { r = Some(BoxOut::Choose); }
         self.dirty = true;
@@ -523,6 +539,16 @@ mod tests {
         box_act(&mut v, "switch"); assert_eq!((v.pane, v.cursor), (1, 4));
         box_act(&mut v, "boxnext"); assert_eq!(v.boxn[1], 1);
         box_act(&mut v, "boxprev"); box_act(&mut v, "boxprev"); assert_eq!(v.boxn[1], 2);
+    }
+    #[test]
+    fn one_save_never_shows_one_box_twice() {
+        let mut v = BoxView::default();
+        v.side = [Some(side("a", &[0])), Some(side("a", &[0]))];
+        v.pane = 1;
+        v.keep_apart(1); assert_eq!(v.boxn, [1, 0]);
+        box_act(&mut v, "boxnext"); assert_eq!(v.boxn, [1, 2]);
+        box_act(&mut v, "boxprev"); assert_eq!(v.boxn, [1, 0]);
+        box_act(&mut v, "boxprev"); assert_eq!(v.boxn, [1, 2]);
     }
     #[test]
     fn pick_up_and_put_down() {

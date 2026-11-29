@@ -52,6 +52,8 @@ The scripts in `launcher-rs/tools`:
 | `parity-cli.ps1` | The command-line modes on copies of the same inputs, results and written files compared byte for byte. |
 | `goldens-*.ps1` | Make the fixtures the others use (ROM copies, Gen1Recomp with sample mods, Pokémon boxes, 3DS builds). |
 | `window-test.ps1` | A short live check of the window: frame rate with Light mode off and on, posted keys, scripted mouse, power-off, the tablet. |
+| `window-test-dialogs.ps1` | The file pickers and the save-name box live: each opens, cancels and answers. |
+| `pad-check.ps1` | A real controller, by hand: it asks for one button at a time and checks what the launcher saw. |
 
 The stable check (`tests/stable-check`, [stable-check.md](stable-check.md)) also runs on the Rust exe with `-LauncherOverride`, for the groups that open no window.
 
@@ -59,12 +61,13 @@ The fixtures use copies of your own ROMs and saves, only read. Some of the scrip
 
 ## What's left
 
-Most of the launcher is ported: every screen, the page flow, the command-line modes, the save code, and the play flows for each engine, checked against the C#. Still to come, among others: quick start and title-screen snapshots, title-screen and town captures, the guide overlay, file pickers, and the whole Linux side (building it, native engine builds, a Linux package).
-
+On Windows the port is complete: every screen and page, the play flows for each engine (quick start, title-screen and town captures, game art, the 3DS builds and emulators, PC games), the dialogs, the save code, the updater, the command-line modes and the network paths, each checked against the C# launcher. Before the switch goes on: a few checks that need someone at the screen (a real controller, other display scales). The Linux side (building it, native engine builds, a Linux package) comes after and doesn't hold up Windows.
 ## How it will ship
 
 When it does everything the C# launcher does, it replaces it in place through the normal update: it takes the C# exe's name in the package, so the updater installs it like any other update, with the same folders, state, saves and settings. Players have nothing to download or set up.
 
 The switch is ready and off: `launcher\build-all.ps1 -RustLauncher`, or `rust-launcher: "true"` on `.github/actions/build-package`, builds `--features shipped` (the window, no console, the C# launcher's icon and manifest) with `launcher-rs\tools\package-rust.ps1`, which puts it in the package as `NativeMonsLauncher.exe`, adds Noto Sans Symbols 2 to `fonts` and writes `licenses\rust-crates.txt`. `launcher-rs\tools\switchover-test.ps1` checks the whole path without a window: a C# install updates itself to such a package with its own `--update`, then both launchers read the updated install and their results are compared byte for byte.
+
+Move Pokemon differs on purpose too: with the same game on both sides, the two sides never show the same box. Transitions are smoother than the C#'s: pages slide by whole pixels, a slide or an app's opening fade starts counting after the new page's first frame, and the phone-to-tablet morph blends two pictures drawn once instead of laying the screen out again every frame.
 
 The Rust launcher's Credits page names its own libraries and font as well, so that screen differs from the C# on purpose (`launcher-rs\tools\deliberate-screens.txt`, which `run-goldens.ps1` marks).

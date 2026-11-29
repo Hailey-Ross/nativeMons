@@ -109,6 +109,19 @@ fn main() {
             Err(e) => { eprintln!("{}", e); std::process::exit(2); }
         }        return;
     }
+    // --bench-fold <screen> <tablet WxH> <frames>: the fold back to the phone, ms per frame.
+    if a.len() >= 5 && a[1] == "--bench-fold" {
+        let wh: Vec<&str> = a[3].split('x').collect();
+        let (w, h) = (wh[0].parse().unwrap_or(1500), wh.get(1).and_then(|v| v.parse().ok()).unwrap_or(1000));
+        match nm_ui::snapshot::bench_fold(&a[2], w, h, a[4].parse().unwrap_or(20), nm_ui::launcher::Host::new(work_area())) {
+            Ok(v) => {
+                println!("{}", v.iter().map(|x| format!("{:.1}", x)).collect::<Vec<_>>().join(" "));
+                for (name, ms, k) in nm_draw::prof::take() { println!("  {:<16} {:8.3} ms/frame {:8} calls/frame", name, ms / v.len() as f64, k / v.len() as u64); }
+            }
+            Err(e) => { eprintln!("{}", e); std::process::exit(2); }
+        }
+        return;
+    }
     // --snapshot-anim <folder> <screen> <WxH> <t0> <t1> <fps>
     if a.len() >= 8 && a[1] == "--snapshot-anim" {
         let wh: Vec<&str> = a[4].split('x').collect();

@@ -1,0 +1,10 @@
+# Dry run with NATIVEMONS_TEST_FLOWS=1 (window-test-dialogs.ps1's flows, headless). Root: goldens + Gen1Recomp placeholders,
+# mon-bridge and a FireRed save; DLGDATA = answers folder. Red's Mods, Install from a .zip file (noted).
+screen game:red 3.0
+clickitem 3
+wait 0.6
+expect Mods: Pokemon Red
+clickitem 2
+wait 0.5
+snap dialogs-modzip
+until 7.25

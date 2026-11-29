@@ -1,0 +1,40 @@
+# Dry run with NATIVEMONS_TEST_FLOWS=1 (window-test-dialogs.ps1's flows, headless). Root: goldens + Gen1Recomp placeholders,
+# mon-bridge and a FireRed save; DLGDATA = answers folder. Games, Add a PC game (noted).
+screen games 3.0
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key enter
+wait 0.5
+snap dialogs-pcgame
+until 7.25

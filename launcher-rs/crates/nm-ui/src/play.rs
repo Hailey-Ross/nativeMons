@@ -254,6 +254,7 @@ impl Launcher {
         }
         if let Some(i) = self.game_index(&g.id) { if let Some(c) = self.ctx.as_mut() { c.current = Some(i); } }
         config::write("last-game.txt", &g.id);
+        crate::pages::remember_theme(&g);
         let id = g.id.clone();
         match g.engine().as_str() {
             "3ds" => self.play_3ds(&g),

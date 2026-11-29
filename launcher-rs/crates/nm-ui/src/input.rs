@@ -130,7 +130,7 @@ impl Launcher {
         let t = self.now();
         self.power_off >= 0.0 || t - self.setup_at < 1.4 || self.pages.last().map_or(false, |p| p.step == 0) || t - self.screen_at < 0.2
             || t - self.sel_at < 0.14 || self.open_run.is_some() || t - self.open_at < OPEN_TIME + 0.3 || t - self.bounce_at < 1.4 || self.jobs.splash_shot.is_some()
-            || self.setup_leaving_active()
+            || self.setup_leaving_active() || self.cover_busy()
     }
 
     /// One 16 ms tick (Poll), minus the platform's parts: `pad` is this tick's XInput-style buttons, `active` whether
@@ -144,6 +144,7 @@ impl Launcher {
         self.job_tick();
         self.open_tick();
         if !self.wide_window { let boxes = self.pages.iter().any(|p| p.boxes.is_some()); self.morph_towards(boxes); }
+        self.cover_tick();
         let t = self.now();
         if self.banner_age_peek(t) >= 0.0 { self.dirty = true; }
         if self.clash_showing() && (self.clash_at.is_nan() || t - self.clash_at < 0.4) { self.dirty = true; }
@@ -183,7 +184,10 @@ impl Launcher {
         if self.open_run.is_none() || self.now() - self.open_at < OPEN_TIME { return; }
         let run = self.open_run.take().unwrap();
         self.bounce_arm = true;
+        // Rust only: Move's tile stays up while its boxes load and the phone becomes the tablet.
+        if self.open_app == crate::morph::move_app() && !self.hooks.replay { self.morph.cover = crate::morph::Cover::Hold; }
         run.call(self);
+        if !self.snapshot_anim && !self.hooks.replay { self.open_fresh = 2; }
     }
 
     /// ProcessCmdKey. Returns whether the key was taken.
@@ -355,7 +359,7 @@ impl Launcher {
             let it = &p.items[sel as usize];
             if a == "ok" {
                 let s = sel as usize;
-                if it.on && it.run.is_some() && p.main && sel >= 1 && s < APP_NAMES.len() && APP_NAMES[s] != "Move" && APP_NAMES[s] != "Exit" && !self.app_rects[s].is_empty() {
+                if it.on && it.run.is_some() && p.main && sel >= 1 && s < APP_NAMES.len() && APP_NAMES[s] != "Exit" && !self.app_rects[s].is_empty() {
                     self.open_run = it.run.clone();
                     self.open_app = s;
                     self.open_from = self.app_rects[s];

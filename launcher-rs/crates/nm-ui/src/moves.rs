@@ -54,7 +54,7 @@ impl Launcher {
             Ok((a, b))
         }, move |l, r| {
             let (a, b) = match r { Ok(x) => x, Err(e) => { l.show_text("Can't open the boxes", &e); return; } };
-            let set = |v: &mut BoxView| { v.side = [Some(a), Some(b)]; for i in 0..2 { v.boxn[i] = v.boxn[i].min(v.side[i].as_ref().unwrap().boxes - 1); } };
+            let set = |v: &mut BoxView| { v.side = [Some(a), Some(b)]; for i in 0..2 { v.boxn[i] = v.boxn[i].min(v.side[i].as_ref().unwrap().boxes - 1); } v.keep_apart(v.pane.clamp(0, 1) as usize); };
             match fresh {
                 Some(mut v) => { set(&mut v); let mut p = Page::new("Move Pokemon"); p.boxes = Some(v); l.push(p); }
                 None => if let Some(v) = l.pages.iter_mut().rev().find_map(|p| p.boxes.as_mut()) { set(v); },

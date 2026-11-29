@@ -556,6 +556,8 @@ fn start(w: i32, h: i32, host: nm_ui::launcher::Host) -> nm_ui::launcher::Launch
     // Sprites on worker threads with a loading ball (their evolution lines are read in start_up).
     nm_ui::sprites::set_live(true);
     l.light = nm_ui::light::effective(nm_ui::light::read(), host.light_auto);
+    // Rust only: the last game's colors from the first frame, before the library is read.
+    l.current_theme = nm_ui::pages::launch_theme();
     l.start_up();
     l
 }

@@ -5,9 +5,9 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 
 > [!NOTE]
-> **The launcher is being rewritten in Rust.** Bug fixes are paused until the rewrite is complete; fixes for
-> today's launcher go into the new one, which replaces it through the normal update.
-> [More about the Rust launcher](#a-rust-launcher-coming-later).
+> **The new Rust launcher is almost here.** It's finished and tested on Windows, and it will replace today's
+> launcher through the normal update: nothing to download or set up. Bug fixes come with it.
+> [More about the Rust launcher](#the-rust-launcher).
 
 **nativeMons** is a Windows launcher for playing every Pokémon generation, from Red to Ultra Moon, as native PC
 games. Pick a game from one menu with a controller, keyboard or mouse, and it starts on its own engine.
@@ -105,21 +105,24 @@ official package from python.org into its own `tools\python` folder, without ins
 | [Building from source](docs/building.md) | Building it yourself, the Rust launcher, and the pre-release check |
 | [Linux and Steam Deck (early)](docs/linux.md) | Early, not ready for everyone: running it under Proton or Wine |
 
-## A Rust launcher, coming later
+## The Rust launcher
 
-The launcher you download today is a Windows program written in C#. A rebuild of it in Rust is under way in
-`launcher-rs/`. It isn't released yet, and today's launcher is still the one to use.
+The launcher you download today is a Windows program written in C#. Its replacement, rebuilt in Rust in
+`launcher-rs/`, is finished on Windows: every screen, game, save tool and update path has been checked against
+today's launcher, and it's in final testing before it goes live.
 
-- **Why:** it will run natively on Linux and the Steam Deck, without Proton or Wine, and it's lighter on low-end
-  PCs. A still menu redraws only what changes, and a **Light mode** (on by itself where it helps, with a switch in
-  Settings) runs animations at 30 frames a second and pauses a 3DS game's background build while you play.
-- **It looks the same.** Every screen, icon, color, layout and animation matches today's launcher; only text can
-  draw slightly differently. Each screen is checked against today's launcher, picture by picture.
-- **How it will ship:** once it does everything today's launcher does, it replaces it through the normal update.
-  There's nothing to download or set up: it uses the same folders, saves and settings as today's launcher.
+- **How it arrives:** through the normal update. It takes today's launcher's place, with the same folders, saves
+  and settings, so there's nothing to download or set up.
+- **It looks the same,** with a few improvements: smoother page changes, Move Pokémon opening from its icon, and
+  the launcher opening in your last game's colors.
+- **Lighter on low-end PCs:** a still menu redraws only what changes, and a **Light mode** (on by itself where it
+  helps, with a switch in Settings) runs animations at 30 frames a second and pauses a 3DS game's background build
+  while you play.
+- **Next: Linux and the Steam Deck.** The Rust launcher is built to run there natively, without Proton or Wine;
+  that comes after the Windows release.
 
-So far it's built and tested on Windows only. [Building from source](docs/building.md#the-rust-launcher-not-released-yet)
-covers building it, and [notes/rust-launcher.md](notes/rust-launcher.md) how it works.
+[Building from source](docs/building.md#the-rust-launcher-not-released-yet) covers building it, and
+[notes/rust-launcher.md](notes/rust-launcher.md) how it works.
 
 ## Credits
 
@@ -145,7 +148,7 @@ Parts of Gen1Recomp inspired this project and helped with research along the way
 - Pokémon pictures served by [hailsDotGO](https://github.com/Hailey-Ross/hailsDotGO) at pogo.hails.app, from the [PokeAPI sprites](https://github.com/PokeAPI/sprites) collection. The busy Poké Ball is based on its "Updating" page.
 - [Noto Sans](https://notofonts.github.io) by Google (SIL Open Font License 1.1), included for where Windows' own fonts aren't installed, such as Linux.
 - Launcher design from the Skate 3 Rust Engine's [hails-additions](https://github.com/Hailey-Ross/rusty-trucks/tree/hails-additions) branch.
-- Rust launcher (not yet released): Noto Sans Symbols 2: Copyright 2022 The Noto Project Authors (github.com/notofonts/symbols), SIL Open Font License 1.1, see `fonts/NotoSansSymbols2-OFL.txt`.
+- Rust launcher: its open-source libraries are listed with their licenses in `licenses\rust-crates.txt`. Noto Sans Symbols 2: Copyright 2022 The Noto Project Authors (github.com/notofonts/symbols), SIL Open Font License 1.1, see `fonts/NotoSansSymbols2-OFL.txt`.
 
 Not affiliated with or endorsed by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company. Pokémon and all
 related names belong to their owners.

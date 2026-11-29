@@ -83,6 +83,12 @@ pub struct Launcher {
     pub screen_key: String,
     pub screen_depth: i32,
     pub screen_dir: i32,
+    /// Rust only: the new screen's first frame (the slow one) is drawn; the slide counts from the next.
+    pub screen_fresh: bool,
+    /// Rust only: frames left before the open tile's fade counts (2 when the page was just pushed).
+    pub open_fresh: u8,
+    /// Rust only: the screen as it was when the device powered off, for the tube effect.
+    pub crt_shot: crate::morph::Shots,
     pub sel_index: i32,
     pub screen_at: f32,
     pub sel_at: f32,
@@ -268,6 +274,9 @@ impl Launcher {
             screen_key: String::new(),
             screen_depth: 0,
             screen_dir: 1,
+            screen_fresh: false,
+            open_fresh: 0,
+            crt_shot: Default::default(),
             sel_index: -1,
             screen_at: -1.0,
             sel_at: -1.0,
@@ -387,6 +396,14 @@ impl Launcher {
         g.set_clip_path(&round(s, rad));
         g.translate_transform(s.x, s.y);
         let (sw, sh) = (s.width as i32, s.height as i32);
+        // Rust only: the screen is drawn once when it switches off, and the effect counts from that frame.
+        if self.power_off >= 0.0 && self.crt_shot.0.is_none() {
+            let mut sg = Graphics::new(Bitmap::new(sw, sh));
+            sg.track = false;
+            self.render_screen(&mut sg, sw, sh, &th, t);
+            self.crt_shot = crate::morph::Shots(Some(std::sync::Arc::new(sg.bmp)));
+            if !self.snapshot_anim && !self.hooks.replay { self.power_off = self.power_off.max(t - 0.016); }
+        }
         let crt = if self.power_off < 0.0 { -1.0 } else { (t - self.power_off) / CRT_TIME };
         if crt >= 0.0 {
             // An old tube switching off: the picture squeezes to a bright line, the line to a dot, and the dot blips out.
@@ -401,7 +418,7 @@ impl Launcher {
                 g.translate_transform(swf / 2.0, shf / 2.0);
                 g.scale_transform(line_w / swf, line_h / shf);
                 g.translate_transform(-swf / 2.0, -shf / 2.0);
-                if squash < 0.97 { self.render_screen(g, sw, sh, &th, t); }
+                if squash < 0.97 { if let Some(shot) = self.crt_shot.0.clone() { g.draw_image_nearest_shared(&shot, RectangleF::new(0.0, 0.0, swf, shf)); } }
                 g.restore(kept);
                 g.fill_rectangle(&solid(Color::from_argb((255.0 * (squash * 1.1).min(1.0)) as i32, 235, 245, 255)), RectangleF::new((swf - line_w) / 2.0, (shf - line_h) / 2.0, line_w, line_h));
             }
@@ -745,17 +762,23 @@ impl Launcher {
             self.screen_key = key;
             self.screen_depth = depth;
             self.screen_at = t;
+            self.screen_fresh = !self.snapshot_anim && !self.hooks.replay;
             if self.bounce_arm {
                 self.bounce_arm = false;
                 self.bounce_at = t;
             }
             // Leaving the mods pages: what was switched there may have started or ended a clash.
             if !self.snapshot_anim { self.mods_left_check(); }
+        } else if self.screen_fresh {
+            // However long the first frame took, the slide shows one tick of progress now.
+            self.screen_fresh = false;
+            self.screen_at = t - 0.016;
         }
         let setup = !self.job && self.pages.last().map_or(false, |p| p.step >= 0);
         let ease_v = ease((t - self.screen_at) / 0.18);
         let content = g.save();
-        if !setup { g.translate_transform(self.screen_dir as f32 * (1.0 - ease_v) * wf * 0.04, 0.0); }
+        // Rust only: whole pixels, so pictures slide as straight copies instead of being resampled every frame.
+        if !setup { g.translate_transform((self.screen_dir as f32 * (1.0 - ease_v) * wf * 0.04).round(), 0.0); }
         if self.job {
             self.render_job(g, w, h, m, top, bottom, t, th);
         } else if setup {
@@ -783,6 +806,7 @@ impl Launcher {
         self.render_setup_leaving(g, w, h, t, th);
         self.render_emu_install(g, w, h, t);
         self.render_open(g, w, h, t);
+        self.render_cover(g, RectangleF::new(0.0, 0.0, wf, hf), t);
         self.status_bar(g, w, h, if home { Color::WHITE } else { PHONE_TEXT });
         let below = self.clash_banner(g, w, h, t);
         self.update_banner(g, w, h, t, below);
@@ -868,8 +892,16 @@ impl Launcher {
     }
 
     fn render_open(&mut self, g: &mut Graphics, w: i32, h: i32, t: f32) {
-        let k = (t - self.open_at) / OPEN_TIME;
+        let mut k = (t - self.open_at) / OPEN_TIME;
+        // Rust only: the fade waits out the opened page's first (slow) frame, then counts from the next.
+        if k > 1.0 && self.open_fresh > 0 {
+            self.open_at = t - OPEN_TIME - if self.open_fresh == 1 { 0.016 } else { 0.0 };
+            self.open_fresh -= 1;
+            k = (t - self.open_at) / OPEN_TIME;
+        }
         if k < 0.0 || self.open_app == 0 || k > 1.0 + 0.25 / OPEN_TIME { return; }
+        // Move's tile stays up as the cover (morph.rs) instead of fading here.
+        if k > 1.0 && self.cover_busy() { return; }
         let all = RectangleF::new(0.0, 0.0, w as f32, h as f32);
         let e = ease(k.min(1.0));
         let fd = if k <= 1.0 { 1.0 } else { 1.0 - (k - 1.0) * OPEN_TIME / 0.25 };

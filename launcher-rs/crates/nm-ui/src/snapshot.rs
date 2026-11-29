@@ -387,6 +387,37 @@ pub fn bench(screen: &str, w: i32, h: i32, n: usize, still: bool, host: Host) ->
     for (name, ms) in kept { nm_draw::prof::add(name, ms); }
     Ok(b)
 }
+/// The tablet folding back to the phone over `n` frames, as the live loop paints it: ms per frame.
+pub fn bench_fold(screen: &str, tw: i32, h: i32, n: usize, host: Host) -> Result<Vec<f64>, String> {
+    let pw = h * 60 / 100;
+    let mut l = setup(screen, pw, h, host, None)?;
+    l.hooks.mask = None;
+    let t0 = l.now();
+    l.screen_at = -10.0;
+    l.sel_at = -10.0;
+    l.phone_w = pw;
+    l.morph.tablet_w = tw;
+    let mut bmp = Bitmap::new(tw, h);
+    let mut ops = Vec::new();
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        l.hooks.t = Some(t0 + i as f32 / 60.0);
+        let k = 1.0 - (i as f32 + 1.0) / (n as f32 + 1.0);
+        l.tablet_k = k;
+        let e = k * k * (3.0 - 2.0 * k);
+        l.morph.draw_w = (pw as f32 + (tw - pw) as f32 * e).round() as i32;
+        l.morph.draw_x = (tw - l.morph.draw_w) / 2;
+        let st = std::time::Instant::now();
+        let mut g = Graphics::new(std::mem::replace(&mut bmp, Bitmap::new(0, 0)));
+        g.begin_record();
+        l.paint(&mut g, tw, h);
+        let (o, _) = g.flush(&ops);
+        ops = o;
+        bmp = g.bmp;
+        out.push(st.elapsed().as_secs_f64() * 1000.0);
+    }
+    Ok(out)
+}
 /// --snapshot-anim <folder> <screen> <WxH> <t0> <t1> <fps>: frame-NNNN.png per frame (SnapshotFrames).
 pub fn snapshot_anim(folder: &Path, screen: &str, w: i32, h: i32, t0: f32, t1: f32, fps: f32, host: Host) -> Result<(), String> {
     let mut l = setup(screen, w, h, host, Some(t0))?;

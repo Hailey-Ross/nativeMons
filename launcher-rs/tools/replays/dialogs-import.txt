@@ -1,0 +1,16 @@
+# Dry run with NATIVEMONS_TEST_FLOWS=1 (window-test-dialogs.ps1's flows, headless). Root: goldens + Gen1Recomp placeholders,
+# mon-bridge and a FireRed save; DLGDATA = answers folder. Import saves: Add a save folder answered, Choose a file canceled.
+screen settings 3.0
+clickitem 3
+wait 0.6
+expect Import saves
+answer %DLGDATA%\savedrop
+clickitem 1
+wait 1.0
+expect Import saves
+snap dialogs-import-folder
+answer -
+clickitem 0
+wait 0.5
+expect Import saves
+until 7.25

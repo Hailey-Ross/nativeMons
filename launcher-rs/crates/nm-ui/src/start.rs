@@ -176,6 +176,7 @@ impl Launcher {
         crate::game_art::set_library(&lib.games);
         self.ctx = Some(Ctx { lib, current, first_setup: false, work_area: self.host.work_area, wide_window: self.wide_window, light_auto: self.host.light_auto, light_why: self.host.light_why });
         self.current_theme = current.map(|i| pages::theme_of(&self.ctx().lib.games[i]));
+        if let Some(i) = current { if !self.hooks.replay { pages::remember_theme(&self.ctx().lib.games[i]); } }
         let m = self.main_page_now();
         self.push(m);
         self.read_clashes();

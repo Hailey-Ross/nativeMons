@@ -1,0 +1,12 @@
+# Dry run with NATIVEMONS_TEST_FLOWS=1 (window-test-dialogs.ps1's flows, headless). Root: goldens + Gen1Recomp placeholders,
+# mon-bridge and a FireRed save; DLGDATA = answers folder. Open in PKHeX: canceled, then the (empty) PKHeX.exe.
+screen game:firered 3.0
+answer -
+clickitem 5
+wait 0.5
+snap dialogs-pkhex-canceled
+answer %FLOWDATA%\PKHeX\PKHeX.exe
+clickitem 5
+wait 1.0
+snap dialogs-pkhex-picked
+until 7.25

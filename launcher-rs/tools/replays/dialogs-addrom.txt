@@ -1,0 +1,7 @@
+# Dry run with NATIVEMONS_TEST_FLOWS=1 (window-test-dialogs.ps1's flows, headless). Root: goldens + Gen1Recomp placeholders,
+# mon-bridge and a FireRed save; DLGDATA = answers folder. ROM folders, Add a ROM file (noted: the launcher's own browser).
+screen folders 3.0
+clickitem 2
+wait 0.5
+snap dialogs-addrom
+until 7.25

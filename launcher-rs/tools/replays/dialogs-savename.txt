@@ -1,0 +1,16 @@
+# Dry run with NATIVEMONS_TEST_FLOWS=1 (window-test-dialogs.ps1's flows, headless). Root: goldens + Gen1Recomp placeholders,
+# mon-bridge and a FireRed save; DLGDATA = answers folder. FireRed's saves: Save 1, Rename; then New save (both noted).
+screen saves:firered 3.0
+key enter
+wait 0.6
+expect Save 1
+clickitem 0
+wait 0.5
+snap dialogs-savename-rename
+key escape
+wait 0.6
+expect Pokemon FireRed saves
+clickitem 1
+wait 0.5
+snap dialogs-savename-new
+until 7.25
