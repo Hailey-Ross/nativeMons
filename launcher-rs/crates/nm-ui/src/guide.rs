@@ -86,6 +86,8 @@ impl Launcher {
         let w = self.jobs.proc.as_mut()?.main_window()?.0;
         if w == 0 { return None; }
         let cur = self.ctx.as_ref().and_then(|c| c.current.map(|i| c.lib.games[i].clone()));
+        // Fulldex (1.8.0 on) has its own guide menu in its DS games: two would open at once.
+        if cur.as_ref().map_or(false, |g| g.is_ds() && g.engine() == "fulldex") { return None; }
         let title = cur.as_ref().map(|g| g.title.clone()).unwrap_or_else(|| self.job_title.clone());
         let controls = crate::pages::controls_for(&cur.as_ref().map(|g| g.engine()).unwrap_or_default());
         let accent = crate::launcher::accent(&self.cur());
