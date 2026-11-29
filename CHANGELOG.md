@@ -2,7 +2,7 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9a
 
 - The guide button's menu now comes to the front over the Platinum PC port, so its choices work without leaving the game first.
 
