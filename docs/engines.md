@@ -40,7 +40,7 @@ on Platinum's page.
 | `tools/nds-patcher` | Decrypts `.nds` secure areas | [hails.nds-Patcher](https://github.com/Hailey-Ross/hails.nds-Patcher) |
 | `tools/mon-bridge` | Reads saves and moves Pokémon | [PKHeX.Core](https://github.com/kwsch/PKHeX) by Kaphotics and contributors |
 | `tools/openhome-bridge` | Converts Pokémon between games that have no real transfer | [OpenHome](https://github.com/andrewbenington/OpenHome) by Andrew Benington, run on Node.js |
-| `launcher` | The menu | Window and input code from the steam launcher of [the Skate 3 Rust Engine's hails-additions branch](https://github.com/Hailey-Ross/rusty-trucks/tree/hails-additions) (SK8-ENGINE) |
+| `launcher` | The earlier C# menu, replaced by `launcher-rs` in 0.0.9 and no longer changed | Window and input code from the steam launcher of [the Skate 3 Rust Engine's hails-additions branch](https://github.com/Hailey-Ross/rusty-trucks/tree/hails-additions) (SK8-ENGINE) |
 | `launcher-rs` | The same menu rebuilt in Rust for Windows and Linux, shipped from 0.0.9 ([how it works](../notes/rust-launcher.md)) | Ours, drawn with [tiny-skia](https://github.com/linebender/tiny-skia) and [cosmic-text](https://github.com/pop-os/cosmic-text), in an [SDL3](https://www.libsdl.org) window |
 
 Pokémon Infinite Fusion isn't part of a package: you import it, or add your own installation.

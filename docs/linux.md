@@ -23,7 +23,6 @@
 - The file and folder pickers, which need a mouse and keyboard.
 - Discord status, and "Open folder" buttons.
 - The Steam button doesn't reach the launcher, so the guide overlay needs the keyboard or another button.
-- Some menu icons may show as boxes.
 
 ## Starting it
 
@@ -40,9 +39,13 @@ The first start sets up a Windows prefix in `~/.local/share/nativeMons/prefix`, 
 - `NATIVEMONS_RUNNER=wine` or `NATIVEMONS_RUNNER=umu`: choose the runner yourself.
 - `PROTONPATH`: choose the Proton version that umu-launcher uses.
 
+> **Since 0.0.9** the Windows download carries the Rust launcher. Everything on this page was tried with the
+> earlier C# launcher; the Rust launcher hasn't been tried under Proton or Wine yet.
+
 ## Microsoft's GDI+
 
-Wine's own GDI+ draws the launcher with rough edges, and crashes under Proton 10. So on the first start,
+The earlier C# launcher needed this; the Rust launcher draws on its own and doesn't use GDI+.
+Wine's own GDI+ drew the C# launcher with rough edges, and crashed under Proton 10. So on the first start,
 `nativemons.sh` fetches Microsoft's GDI+ security update **KB3045171** (4.2 MB) from Microsoft's own update server.
 
 - It checks the download's checksum, unpacks only `gdiplus.dll` without running anything, and checks that file too.
@@ -61,22 +64,22 @@ compatibility settings, and start it once so Steam makes its prefix. Then:
 2. Run `./nativemons.sh --setup-prefix <that pfx folder>`.
 3. Set the game's launch options to `WINEDLLOVERRIDES="gdiplus=n,b" %command%`.
 
-## Later: the Rust launcher
+## Next: the Rust launcher on Linux
 
-A [Rust rebuild of the launcher](../README.md#a-rust-launcher-coming-later) is under way, and it changes the picture
-for Linux and the Steam Deck. Nothing above changes until it's released: today's Linux download is still the
+The [Rust launcher](../README.md#the-rust-launcher) replaced the C# one on Windows in 0.0.9, and it changes the
+picture for Linux and the Steam Deck once its Linux build is out. Until then, the Linux download is still the
 Windows zip with `nativemons.sh`, as described here.
 - **Native:** the Rust launcher is a Linux program of its own, with no Proton, Wine or Microsoft GDI+ download
   for the launcher itself. It draws every screen with its own code and bundled fonts, so it looks the same as on
   Windows, and the menu icons no longer depend on a Windows font.
 - **Light mode:** turns on by itself on a Steam Deck running on battery, and on PCs with few processor threads or
   little memory. It keeps the same look with animations at 30 frames a second. A switch in Settings overrides it.
-- **No new download:** once it does everything today's launcher does, it replaces it through the normal update,
-  with the same folders, saves and settings.
+- **No new download:** the Linux build will arrive through the normal update, with the same folders, saves and
+  settings.
 - **Engines:** games then switch to native Linux builds one engine at a time where one exists. Engines with no
   Linux build, such as nativeplat and Infinite Fusion, still run under Proton or Wine.
 
-So far the Rust launcher has been built and tested on Windows only.
+So far the Rust launcher has been built and tested on Windows only; its Linux build hasn't been made yet.
 
 ## Reporting problems
 

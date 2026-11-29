@@ -1,6 +1,6 @@
 # Rust launcher
 
-`launcher-rs/`: the launcher rebuilt in Rust, so one program runs natively on Windows and on Linux and the Steam Deck, and costs less on low-end PCs. Not released yet; the C# launcher (`launcher/NativeMonsLauncher.cs`, [launcher.md](launcher.md)) is the one that ships.
+`launcher-rs/`: the launcher rebuilt in Rust, so one program runs natively on Windows and on Linux and the Steam Deck, and costs less on low-end PCs. Released in 0.0.9: it ships in place of the C# launcher (`launcher/NativeMonsLauncher.cs`, [launcher.md](launcher.md)), which is now frozen.
 
 The rule for the rebuild: every screen, icon, layout, color and animation stays identical to the C# launcher. Text rendering is the only allowed difference. Everything is drawn in code, as in the C#, and parity is checked picture by picture against the C# launcher's own output.
 
@@ -61,12 +61,13 @@ The fixtures use copies of your own ROMs and saves, only read. Some of the scrip
 
 ## What's left
 
-On Windows the port is complete: every screen and page, the play flows for each engine (quick start, title-screen and town captures, game art, the 3DS builds and emulators, PC games), the dialogs, the save code, the updater, the command-line modes and the network paths, each checked against the C# launcher. Before the switch goes on: a few checks that need someone at the screen (a real controller, other display scales). The Linux side (building it, native engine builds, a Linux package) comes after and doesn't hold up Windows.
-## How it will ship
+On Windows the port is complete: every screen and page, the play flows for each engine (quick start, title-screen and town captures, game art, the 3DS builds and emulators, PC games), the dialogs, the save code, the updater, the command-line modes and the network paths, each checked against the C# launcher, and shipped in 0.0.9. The Linux side (building it, native engine builds, a Linux package) is next.
 
-When it does everything the C# launcher does, it replaces it in place through the normal update: it takes the C# exe's name in the package, so the updater installs it like any other update, with the same folders, state, saves and settings. Players have nothing to download or set up.
+## How it ships
 
-The switch is ready and off: `launcher\build-all.ps1 -RustLauncher`, or `rust-launcher: "true"` on `.github/actions/build-package`, builds `--features shipped` (the window, no console, the C# launcher's icon and manifest) with `launcher-rs\tools\package-rust.ps1`, which puts it in the package as `NativeMonsLauncher.exe`, adds Noto Sans Symbols 2 to `fonts` and writes `licenses\rust-crates.txt`. `launcher-rs\tools\switchover-test.ps1` checks the whole path without a window: a C# install updates itself to such a package with its own `--update`, then both launchers read the updated install and their results are compared byte for byte.
+It replaced the C# launcher in place through the normal update: it takes the C# exe's name in the package, so the updater installs it like any other update, with the same folders, state, saves and settings. Players have nothing to download or set up.
+
+Both release workflows build packages this way: `launcher\build-all.ps1 -RustLauncher`, or `rust-launcher: "true"` on `.github/actions/build-package`, builds `--features shipped` (the window, no console, the C# launcher's icon and manifest) with `launcher-rs\tools\package-rust.ps1`, which puts it in the package as `NativeMonsLauncher.exe`, adds Noto Sans Symbols 2 to `fonts` and writes `licenses\rust-crates.txt`. `launcher-rs\tools\switchover-test.ps1` checks the whole path without a window: a C# install updates itself to such a package with its own `--update`, then both launchers read the updated install and their results are compared byte for byte.
 
 Move Pokemon differs on purpose too: with the same game on both sides, the two sides never show the same box. Transitions are smoother than the C#'s: pages slide by whole pixels, a slide or an app's opening fade starts counting after the new page's first frame, and the phone-to-tablet morph blends two pictures drawn once instead of laying the screen out again every frame.
 

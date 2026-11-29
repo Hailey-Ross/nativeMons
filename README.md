@@ -5,8 +5,9 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 
 > [!NOTE]
-> **Version 0.0.9 brings the new Rust launcher to everyone.** It arrives through the normal update: nothing to
-> download or set up. [More about the Rust launcher](#the-rust-launcher).
+> **Version 0.0.9a: the new Rust launcher, now with the guide button's menu fixed over the Platinum PC port.** The
+> Rust launcher came to everyone in 0.0.9 through the normal update: nothing to download or set up.
+> [More about the Rust launcher](#the-rust-launcher).
 
 **nativeMons** is a Windows launcher for playing every Pokémon generation, from Red to Ultra Moon, as native PC
 games. Pick a game from one menu with a controller, keyboard or mouse, and it starts on its own engine.
@@ -116,8 +117,8 @@ Every screen, game, save tool and update path was checked against the old launch
 - **Lighter on low-end PCs:** a still menu redraws only what changes, and a **Light mode** (on by itself where it
   helps, with a switch in Settings) runs animations at 30 frames a second and pauses a 3DS game's background build
   while you play.
-- **Next: Linux and the Steam Deck.** The Rust launcher is built to run there natively, without Proton or Wine;
-  that comes after the Windows release.
+- **Next: Linux and the Steam Deck.** The Rust launcher is built to run there natively, without Proton or Wine.
+  Its Linux build comes next; until then, Linux uses the Windows download under Proton or Wine.
 
 [Building from source](docs/building.md#the-rust-launcher) covers building it, and
 [notes/rust-launcher.md](notes/rust-launcher.md) how it works.

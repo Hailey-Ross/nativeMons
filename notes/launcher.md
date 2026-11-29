@@ -6,7 +6,7 @@ The window, splash, tiles and detail panel come from the steam launcher on the S
 
 It builds with the C# compiler that ships with Windows (`launcher/build.bat`), which means C# 5: no string interpolation and no `?.`.
 
-A Rust rebuild that keeps every screen the same is under way in `launcher-rs` ([rust-launcher.md](rust-launcher.md)). Until it replaces this one, a change to the C# launcher's look or behavior should be made there too, or held back.
+Since 0.0.9 the Rust rebuild in `launcher-rs` ([rust-launcher.md](rust-launcher.md)) ships in its place, and this launcher is frozen: changes go to the Rust launcher only. These notes still describe the command line, engines, saves and paths both share.
 
 ## Command line
 

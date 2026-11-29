@@ -20,8 +20,8 @@ It runs as the sync GitHub App, so its commits show as the App's bot, with the s
 | Hailey-Ross/zakuro | `main` | fearkov/zakuro | yes: adds `crates/nativemons-recomp` and the Windows release; packages use `windows-<sha9>` (`zakuroRelease`, moved by `pin_zakuro`) |
 
 1. The liaison branch fast-forwards to upstream. If it can't (it has commits of its own), the run stops for that fork.
-2. The liaison branch is merged into `hails-additions`. A conflict stops the run, with one exception: in Gen1Recomp, upstream changing a file we removed for the licence keeps it removed (the paths in `tools/nativemons/check-removed.sh`).
-3. A merge that changes a licence file, or brings back a removed launcher file, stops the run and isn't pushed.
+2. The liaison branch is merged into `hails-additions`. A conflict stops the run, with one exception: in Gen1Recomp, upstream changing a file we removed for the license keeps it removed (the paths in `tools/nativemons/check-removed.sh`).
+3. A merge that changes a license file, or brings back a removed launcher file, stops the run and isn't pushed.
 
 ## Pins
 

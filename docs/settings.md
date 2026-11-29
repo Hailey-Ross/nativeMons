@@ -64,4 +64,6 @@ only one shows. Turn it off in Settings.
 - **Wide layout**, on landscape screens at least 1000 pixels across: the menu as a column on the left, with the
   chosen option shown large beside it. It changes the window right away. Left alone, the launcher picks the wide layout
   on short screens, such as a Steam Deck's 1280x800.
+- **Light mode**, for low-end PCs and handhelds: the same look with animations at 30 frames a second, and a 3DS
+  game's background build paused while you play. Left alone, it turns on by itself where it helps.
 - **Credits**, with links that open in your browser, and **Last session**: how the last game ended.

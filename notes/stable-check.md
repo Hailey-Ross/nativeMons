@@ -25,7 +25,7 @@ Settings are remembered in the report folder, so later runs only need `-Report`.
 | Group | Checks |
 | --- | --- |
 | repo | what's published: no games or attribution, pins, committed and pushed, dev build green |
-| package | the zip: contents, licences, credit, nothing private |
+| package | the zip: contents, licenses, credit, nothing private |
 | scan | finding ROMs, several dumps of a game |
 | snapshots | every screen draws |
 | saves | checks, several saves, export, moving a Pokemon, all on copies |
