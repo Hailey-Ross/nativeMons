@@ -4,6 +4,7 @@ Each notable stable release raises the version, and its section here becomes its
 
 ## Next
 
+- The new launcher, rebuilt in Rust, replaces the old one through this update, with the same folders, saves and settings. It looks the same, with smoother page changes, Move Pokémon opening from its icon, the launcher opening in your last game's colors, and a Light mode for low-end PCs and handhelds (Settings). It's the base for running natively on Linux and the Steam Deck later.
 - Fulldex 1.8.0 for the DS games: Free Flight in every DS game, DexNav and level caps in the Companion, a Repel prompt, damage ranges in Battle Info, Memory Link for Black 2 and White 2 without a second DS, HG-Engine hacks such as Heartfelt Gold fully read by the Companion, and smoother fast forward with music at its normal speed.
 
 ## 0.0.8d

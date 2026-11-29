@@ -5,8 +5,8 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 
 > [!NOTE]
-> **The new Rust launcher is almost here.** It's finished and tested on Windows, and it will replace today's
-> launcher through the normal update: nothing to download or set up. Bug fixes come with it.
+> **The new Rust launcher is here on [Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge).**
+> Stable gets it after its final check, through the normal update: nothing to download or set up. Bug fixes come with it.
 > [More about the Rust launcher](#the-rust-launcher).
 
 **nativeMons** is a Windows launcher for playing every Pokémon generation, from Red to Ultra Moon, as native PC
@@ -109,7 +109,7 @@ official package from python.org into its own `tools\python` folder, without ins
 
 The launcher you download today is a Windows program written in C#. Its replacement, rebuilt in Rust in
 `launcher-rs/`, is finished on Windows: every screen, game, save tool and update path has been checked against
-today's launcher, and it's in final testing before it goes live.
+today's launcher. Bleeding Edge builds ship it now; the stable release follows after its final check.
 
 - **How it arrives:** through the normal update. It takes today's launcher's place, with the same folders, saves
   and settings, so there's nothing to download or set up.

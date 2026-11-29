@@ -24,6 +24,8 @@ jobs:
       - uses: ./.github/actions/build-package
         with:
           github-token: ${{ github.token }}
+          # Bleeding Edge ships the Rust launcher; stable (release.yml) stays on the C# one until it's moved over.
+          rust-launcher: "true"
 
       - uses: ./.github/actions/publish-release
         with:
