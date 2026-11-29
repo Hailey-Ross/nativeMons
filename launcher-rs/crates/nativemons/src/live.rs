@@ -324,7 +324,9 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
         }
     }
     if let Some(open) = l.guide_tick(gd, guide.is_some()) {
-        if let Some(size) = win.guide_open(open.game_window) {
+        let opened = win.guide_open(open.game_window);
+        if opened.is_none() { nm_core::config::write("guide-note.txt", &format!("{:?} not opened: no overlay window over {}", std::time::SystemTime::now(), open.game_window)); }
+        if let Some(size) = opened {
             tlog.line(&format!("guide open {}x{}", size.0, size.1));
             *guide = Some(GuideShown { game: open.game_window, guide: open.guide, size, dirty: true });
         }

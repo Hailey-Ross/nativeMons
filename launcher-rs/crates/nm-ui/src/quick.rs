@@ -175,6 +175,7 @@ impl Launcher {
     pub fn drop_ready(&mut self, wait: bool) {
         let Some(p) = self.jobs.quick.ready.take() else { return };
         saves::READY_PID.store(0, SeqCst);
+        saves::DROPPING_PID.store(p.id(), SeqCst);
         let q = &mut self.jobs.quick;
         q.ready_up = false;
         q.ready_for = None;
@@ -187,6 +188,7 @@ impl Launcher {
     /// UseReady: the waiting game becomes the game, told to go on with "play".
     fn use_ready(&mut self, g: &GameEntry, done: crate::play::Done) {
         let Some(mut p) = self.jobs.quick.ready.take() else { return };
+        saves::GAME_PID.store(p.id(), SeqCst);
         saves::READY_PID.store(0, SeqCst);
         self.jobs.quick.ready_up = false;
         self.jobs.quick.ready_held = false;

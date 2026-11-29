@@ -82,12 +82,16 @@ impl Launcher {
     pub fn guide_tick(&mut self, down: bool, open_now: bool) -> Option<GuideOpen> {
         let was = self.jobs.guide_was;
         self.jobs.guide_was = down;
-        if self.hooks.replay || !down || was || !self.job || !self.job_is_game || open_now { return None; }
-        let w = self.jobs.proc.as_mut()?.main_window()?.0;
-        if w == 0 { return None; }
+        if self.hooks.replay || !down || was { return None; }
+        // Rust only: each press is noted with what happened (state\guide-note.txt), so a miss can be read afterward.
+        let note = |why: &str| nm_core::config::write("guide-note.txt", &format!("{:?} {}", std::time::SystemTime::now(), why));
+        if !self.job || !self.job_is_game || open_now { note(&format!("not opened: job {} game {} open {}", self.job, self.job_is_game, open_now)); return None; }
+        let pid = self.jobs.proc.as_ref().map_or(0, |p| p.id());
+        let Some(w) = self.jobs.proc.as_mut().and_then(|p| p.main_window()).map(|w| w.0).filter(|&w| w != 0) else { note(&format!("not opened: no window for pid {}", pid)); return None; };
         let cur = self.ctx.as_ref().and_then(|c| c.current.map(|i| c.lib.games[i].clone()));
         // Fulldex (1.8.0 on) has its own guide menu in its DS games: two would open at once.
-        if cur.as_ref().map_or(false, |g| g.is_ds() && g.engine() == "fulldex") { return None; }
+        if cur.as_ref().map_or(false, |g| g.is_ds() && g.engine() == "fulldex") { note("not opened: Fulldex has its own"); return None; }
+        note(&format!("opened over pid {} window {}", pid, w));
         let title = cur.as_ref().map(|g| g.title.clone()).unwrap_or_else(|| self.job_title.clone());
         let controls = crate::pages::controls_for(&cur.as_ref().map(|g| g.engine()).unwrap_or_default());
         let accent = crate::launcher::accent(&self.cur());

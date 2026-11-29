@@ -199,13 +199,39 @@ pub fn emu_running(all: &[proc::ProcInfo], e: &emu3ds::Emu3ds) -> bool {
 /// The waiting quick-start game's and the snapshot maker's process ids (readyPid, snapPid): not running for the player.
 pub static READY_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub static SNAP_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Rust only: the quick-start game told to quit (DropReady).
+pub static DROPPING_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Rust only: the game the player started from this launcher (its job), while it runs.
+pub static GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Rust only: an engine this launcher started that isn't the player's game: a quick-start or snapshot helper.
+fn own_helper(p: &proc::ProcInfo) -> bool {
+    use std::sync::atomic::Ordering::SeqCst;
+    p.parent == std::process::id() && p.id != GAME_PID.load(SeqCst) && !std::env::var("NATIVEMONS_TEST_PARALLEL").is_ok_and(|v| v == "1")
+}
+/// Rust only: before a save changes, the launcher's own background engines finish (nativeplat writes its slot as it
+/// closes) and are stopped after 20 s. The player never has to close what they didn't start.
+pub fn wait_quick_drop() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let helpers = || -> Vec<u32> {
+        proc::processes().into_iter().filter(|p| ["nativeplat", "lovec", "love"].iter().any(|n| p.name.eq_ignore_ascii_case(n)) && own_helper(p) && p.id != READY_PID.load(SeqCst)).map(|p| p.id).collect()
+    };
+    // The snapshot maker only writes its own work folder: it stops at once.
+    let snap = SNAP_PID.load(SeqCst);
+    if snap != 0 && proc::processes().iter().any(|p| p.id == snap && own_helper(p)) { proc::kill_pid(snap); }
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let mut left = helpers();
+    while !left.is_empty() && std::time::Instant::now() < until { std::thread::sleep(std::time::Duration::from_millis(100)); left = helpers(); }
+    for pid in left { proc::kill_pid(pid); }
+    DROPPING_PID.store(0, SeqCst);
+}
 pub fn running_games(games: &[GameEntry]) -> String {
     use std::sync::atomic::Ordering::SeqCst;
     let (ready, snap) = (READY_PID.load(SeqCst), SNAP_PID.load(SeqCst));
     let all = proc::processes();
     let parallel = std::env::var("NATIVEMONS_TEST_PARALLEL").ok().as_deref() == Some("1");
     let me = std::process::id();
-    let counts = |p: &proc::ProcInfo| !parallel || p.parent == me;
+    // The launcher's own helpers are never the player's game (Rust only).
+    let counts = |p: &proc::ProcInfo| (!parallel || p.parent == me) && !own_helper(p);
     let mut names: Vec<String> = Vec::new();
     let port = config::platinum_port();
     if proc::by_name(&all, "main").iter().any(|p| p.exe.as_deref().map_or(false, |x| same_path(x, &port)) && counts(p)) { names.push("the Platinum PC port".into()); }
@@ -270,6 +296,7 @@ fn bring_in(g: &GameEntry, set: &str) -> R<()> {
 pub fn switch_save(games: &[GameEntry], g: &GameEntry, target: &str) -> Option<String> {
     let from = save_sets::active(g);
     if target == from { return None; }
+    wait_quick_drop();
     let running = running_games(games);
     if !running.is_empty() { return Some(format!("Close {} first, so nothing is writing to the save.", running)); }
     let first = (|| -> R<()> {
@@ -378,6 +405,7 @@ pub fn gen1_slot_file(g: &GameEntry, slot: Option<&str>) -> Option<PathBuf> {
 /// The file itself is only read. If the save in use has nothing in it yet this fills that one, otherwise it's a new save.
 pub fn adopt_slot(games: &[GameEntry], g: &GameEntry, file: Option<&str>, name: Option<&str>) -> Option<String> {
     let r = (|| -> R<Option<String>> {
+        wait_quick_drop();
         let running = running_games(games);
         if !running.is_empty() { return Ok(Some(format!("Close {} first, so nothing is writing to the save.", running))); }
         if !g.imported { return Ok(Some(format!("Prepare {} first.", g.title))); }

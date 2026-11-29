@@ -101,6 +101,7 @@ impl Launcher {
         };
         match started {
             Ok(p) => {
+                if is_game { saves::GAME_PID.store(p.id(), std::sync::atomic::Ordering::SeqCst); }
                 self.jobs.proc = Some(p);
                 self.job = true;
                 // Light mode: background 3DS builds pause while a game plays (user, 2026-11-25; Rust only).
@@ -126,6 +127,7 @@ impl Launcher {
         if self.log.len() > 400 { self.log.remove(0); }
     }
     pub fn job_ended(&mut self, mut code: i32) {
+        saves::GAME_PID.store(0, std::sync::atomic::Ordering::SeqCst);
         self.jobs.proc = None;
         self.job = false;
         self.jobs.cancel = None;
@@ -159,6 +161,9 @@ impl Launcher {
         self.log.clear();
         self.dirty = true;
         let (tx, rx) = std::sync::mpsc::channel();
+        // The quick-start game and snapshot go now, not at the next tick; save writes wait for them (wait_quick_drop).
+        if !self.jobs.quick.ready_held { self.drop_ready(false); }
+        self.stop_snapshot();
         std::thread::spawn(move || { let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| Err("Something went wrong.".into())); let _ = tx.send(r); });
         let mut then = Some(then);
         self.jobs.busy = Some(Box::new(move |l: &mut Launcher| {
