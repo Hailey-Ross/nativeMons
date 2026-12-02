@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 
 > [!NOTE]
-> **Version 0.0.9a: the new Rust launcher, now with the guide button's menu fixed over the Platinum PC port.** The
+> **Version 0.0.9b: the new Rust launcher, with Gen1Recomp fixes for the GBA games and smaller 3DS hint lists.** The
 > Rust launcher came to everyone in 0.0.9 through the normal update: nothing to download or set up.
 > [More about the Rust launcher](#the-rust-launcher).
 

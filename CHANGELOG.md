@@ -2,6 +2,12 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## 0.0.9b
+
+- Gen1Recomp fixes from upstream: trading between FireRed and Emerald, Strength in Emerald, the Seagallop ferry and elevator menus in FireRed and LeafGreen, missing FireRed move animations and lag during Flamethrower, Substitute in Gen 3 battles, stat gains showing after a Rare Candy, wrong abilities on some trainers' Pokémon, the PokéNav crosshair, Red's battle AI, and cut trees in Gold, Silver and Crystal coming back after a soft reset.
+- Azahar 2127.1 for the backup 3DS emulator.
+- 3DSrecomp+Zakuro: the shared lists of code spots your PC fills in for the 3DS games are trimmed to the few still needed, so each 3DS game you've set up rebuilds once in the background (about 6 minutes).
+
 ## 0.0.9a
 
 - The guide button's menu now comes to the front over the Platinum PC port, so its choices work without leaving the game first.
