@@ -4,9 +4,10 @@
 #   - a package the launcher sent to submit.hails.app, approved there (data/approved/<receipt>.package, with its
 #     .sig beside it), or
 #   - an issue from the GitHub form.
-#   merge.ps1 -Package <file> -Branch <checkout of the nativemons-hints branch> [-Push]
-#   merge.ps1 -Issue 123 -Branch <checkout of the nativemons-hints branch> [-Push] [-Close]
-param([int]$Issue, [string]$Package, [Parameter(Mandatory)][string]$Branch, [switch]$Push, [switch]$Close)
+#   merge.ps1 -Package <file> -Branch <checkout of the nativemons-hints branch> [-Roms <folder>] [-Tool <exe>] [-Push]
+#   merge.ps1 -Issue 123 -Branch <checkout of the nativemons-hints branch> [-Roms <folder>] [-Tool <exe>] [-Push] [-Close]
+# -Roms (a folder of your 3DS dumps) prunes the merged list with prune.ps1, keeping only places 3dsrecomp doesn't find.
+param([int]$Issue, [string]$Package, [Parameter(Mandatory)][string]$Branch, [string]$Roms, [string]$Tool, [switch]$Push, [switch]$Close)
 $ErrorActionPreference = 'Stop'
 $repo = 'Hailey-Ross/nativeMons'
 if (($Issue -gt 0) -eq [bool]$Package) { throw 'Give either -Issue or -Package.' }
@@ -86,15 +87,23 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 $file = Join-Path $dir "$code.hints"
 $have = New-Object System.Collections.Generic.SortedSet[uint32]
 if (Test-Path $file) { foreach ($l in Get-Content $file) { if ($l -match '^[0-9A-F]{8}$') { [void]$have.Add([Convert]::ToUInt32($l, 16)) } } }
-$before = $have.Count
+$old = New-Object System.Collections.Generic.SortedSet[uint32] (, $have)
 foreach ($a in $got) { [void]$have.Add($a) }
-$added = $have.Count - $before
 # LF only: index.txt checksums the exact bytes the launcher downloads.
 [IO.File]::WriteAllText($file, (($have | ForEach-Object { $_.ToString('X8') + "`n" }) -join ''))
+if ($Roms) {
+    $pruneArgs = @{ Branch = $Branch; Roms = $Roms; Only = $code }
+    if ($Tool) { $pruneArgs.Tool = $Tool }
+    & (Join-Path $PSScriptRoot 'prune.ps1') @pruneArgs
+    $have = New-Object System.Collections.Generic.SortedSet[uint32]
+    foreach ($l in Get-Content $file) { if ($l -match '^[0-9A-F]{8}$') { [void]$have.Add([Convert]::ToUInt32($l, 16)) } }
+}
+# The list's places this one brought, after any pruning.
+$added = @($have | Where-Object { -not $old.Contains($_) }).Count
 $index = Get-ChildItem $dir -Filter *.hints | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())`n" }
 [IO.File]::WriteAllText((Join-Path $Branch 'index.txt'), ($index -join ''))
 "${source}: $($got.Count) addresses for $code, $added new; $file now holds $($have.Count). Made by: $versions."
-if ($Push -and $added -gt 0) {
+if ($Push -and (git -C $Branch status --porcelain)) {
     git -C $Branch add hints index.txt
     git -C $Branch commit -q -m "Findings from nativeMons $source for $code" -m "Made by: $versions"
     git -C $Branch push -q origin nativemons-hints
