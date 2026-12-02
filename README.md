@@ -39,7 +39,7 @@ The first engine listed is the default; a game's page switches it to another.
 | 3 | Ruby, Sapphire | Gen1Recomp |
 | 3 | FireRed, LeafGreen, Emerald | Fulldex, Gen1Recomp |
 | 4 | Diamond, Pearl | nativeplat |
-| 4 | HeartGold, SoulSilver | Fulldex |
+| 4 | HeartGold, SoulSilver | Fulldex, nativeplat |
 | 4 | Platinum | Fulldex, Platinum PC port, nativeplat |
 | 5 | Black, White, Black 2, White 2 | Fulldex |
 

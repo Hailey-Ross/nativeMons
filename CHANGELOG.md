@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- HeartGold and SoulSilver can now run natively on nativeplat: choose it under **Engine** on the game's page. Fulldex stays the default, and both share the same save.
+
 ## 0.0.9b
 
 - Gen1Recomp fixes from upstream: trading between FireRed and Emerald, Strength in Emerald, the Seagallop ferry and elevator menus in FireRed and LeafGreen, missing FireRed move animations and lag during Flamethrower, Substitute in Gen 3 battles, stat gains showing after a Rare Candy, wrong abilities on some trainers' Pokémon, the PokéNav crosshair, Red's battle AI, and cut trees in Gold, Silver and Crystal coming back after a soft reset.

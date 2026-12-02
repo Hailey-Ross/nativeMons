@@ -250,6 +250,8 @@ fn nativeplat_dumps(v: &str) -> Option<&'static [&'static str]> {
         "diamond" => Some(&["a46233d8b79a69ea87aa295a0efad5237d02841e"]),
         "pearl" => Some(&["99083bf15ec7c6b81b4ba241ee10abd9e80999ac"]),
         "platinum" => Some(&["0862ec35b24de5c7e2dcb88c9eea0873110d755c", "ce81046eda7d232513069519cb2085349896dec7"]),
+        "heartgold" => Some(&["4fcded0e2713dc03929845de631d0932ea2b5a37"]),
+        "soulsilver" => Some(&["f8dc38ea20c17541a43b58c5e6d18c1732c7e582"]),
         _ => None,
     }
 }
