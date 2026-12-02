@@ -10,7 +10,7 @@ $loveVersion = '11.5'
 $fulldexRelease = 'v1.8.0'
 $platinumRelease = 'v0.2.5'
 $nativeplatRelease = 'windows-081055f41'
-$zakuroRelease = 'windows-048ec618b'
+$zakuroRelease = 'windows-be9c7a300'
 $useRustLauncher = [bool]$RustLauncher
 
 $here = $PSScriptRoot
