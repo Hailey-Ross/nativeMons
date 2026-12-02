@@ -74,9 +74,9 @@ impl LiveLog {
     /// After a frame: a page change is noted, and its frame saved 0.6 s after it settles. A frame over 16 ms says why it
     /// may have been slow (`redrawn`: the share of the window redrawn; `items`: the top page's items, logged when they change).
     pub fn frame(&mut self, key: &str, bmp: &nm_draw::Bitmap, took: Duration, redrawn: f64, items: &[String]) {
+        self.drawn += 1;
         if self.file.is_none() { return; }
         let ms = took.as_secs_f64() * 1000.0;
-        self.drawn += 1;
         self.line(&format!("frame {:.2} ms", ms));
         if ms > 16.0 {
             let mut why = vec![format!("redrawn {:.0}%", redrawn * 100.0)];
@@ -637,9 +637,9 @@ mod tests {
     use nm_platform::input::Event;
 
     /// A window that only records: its clock moves one 16 ms tick per wait; events come from a list by time.
-    struct Fake { guide: (bool, Vec<String>, Vec<Event>), t: f32, t0: f32, pos: (i32, i32), shown: bool, hidden: bool, queue: Vec<(f32, Event)>, bounds: Vec<(i32, i32, i32, i32)>, outlines: Vec<(i32, i32, i32)>, frames: u32, ticks: u32, minimized: bool, falls: Vec<i32> }
+    struct Fake { guide: (bool, Vec<String>, Vec<Event>), t: f32, t0: f32, pos: (i32, i32), shown: bool, hidden: bool, queue: Vec<(f32, Event)>, bounds: Vec<(i32, i32, i32, i32)>, outlines: Vec<(i32, i32, i32)>, frames: u32, presented: Vec<f32>, ticks: u32, minimized: bool, falls: Vec<i32> }
     impl Fake {
-        fn new(queue: Vec<(f32, Event)>) -> Fake { Fake { guide: (false, Vec::new(), Vec::new()), t: 10.0, t0: 10.0, pos: (660, 20), shown: false, hidden: false, queue, bounds: Vec::new(), outlines: Vec::new(), frames: 0, ticks: 0, minimized: false, falls: Vec::new() } }
+        fn new(queue: Vec<(f32, Event)>) -> Fake { Fake { guide: (false, Vec::new(), Vec::new()), t: 10.0, t0: 10.0, pos: (660, 20), shown: false, hidden: false, queue, bounds: Vec::new(), outlines: Vec::new(), frames: 0, presented: Vec::new(), ticks: 0, minimized: false, falls: Vec::new() } }
     }
     impl Surface for Fake {
         fn events(&mut self) -> Vec<Event> {
@@ -656,7 +656,7 @@ mod tests {
         fn set_position(&mut self, x: i32, y: i32) { self.pos = (x, y); self.falls.push(y); }
         fn set_bounds(&mut self, x: i32, y: i32, w: i32, h: i32) { self.pos = (x, y); self.bounds.push((x, y, w, h)); }
         fn set_outline(&mut self, x: i32, w: i32, h: i32, _r: f32) { self.outlines.push((x, w, h)); }
-        fn present(&mut self, _p: &[u32], _w: i32, _h: i32) { self.frames += 1; }
+        fn present(&mut self, _p: &[u32], _w: i32, _h: i32) { self.frames += 1; self.presented.push(self.t); }
         fn show(&mut self) { self.shown = true; }
         fn hide(&mut self) { self.hidden = true; }
         fn minimize(&mut self) { self.minimized = true; }
@@ -792,9 +792,15 @@ mod tests {
         let Some(mut l) = home() else { return };
         let mut f = Fake::new(vec![(2.0, Event::Quit)]);
         l.light = true;
-        // ~3.2 s with the power-off: every second tick is ~100 frames (full rate ~200, every third tick ~67).
-        assert_eq!(run(&mut l, &mut f, None), Exit::PoweredOff);
-        assert!((80..=130).contains(&f.frames), "{} frames in {:.2} s", f.frames, f.t - 10.0);
+        // ~3.2 s with the power-off: every second tick is ~100 frames drawn (identical ones aren't presented).
+        // Auto picks Light here, so the loop's 2 s re-read of the setting keeps it on.
+        l.morph.window = (660, 20, 600, 1000);
+        let mut log = LiveLog::from_env();
+        let light_pc = Place { light_auto: true, ..place() };
+        assert_eq!(run_loop(&mut l, &mut f, &light_pc, &mut log, None, (600, 1000), None), Exit::PoweredOff);
+        assert!((80..=130).contains(&log.drawn), "{} frames drawn in {:.2} s", log.drawn, f.t - 10.0);
+        let gap = f.presented.windows(2).map(|w| w[1] - w[0]).fold(f32::MAX, f32::min);
+        assert!(f.frames > 10 && gap > 0.027, "{} presented, closest {:.3} s apart", f.frames, gap);
     }
 
     #[test]
