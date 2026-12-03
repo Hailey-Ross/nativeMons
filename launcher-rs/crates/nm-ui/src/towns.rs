@@ -158,7 +158,8 @@ pub fn capture_town(g: &GameEntry) -> Option<String> {
         reset_dir(&towns).map_err(io)?;
         for n in &names[1..] {
             let png = many.join(format!("{}.png", n));
-            if png.is_file() { save_town(g, &png, None, Some(&towns.join(format!("{}.jpg", n))))?; }
+            let caught = nm_draw::Bitmap::load_any(&png).is_ok_and(|b| crate::game_art::bad_town(&b));
+            if png.is_file() && !caught { save_town(g, &png, None, Some(&towns.join(format!("{}.jpg", n))))?; }
         }
         std::fs::write(towns.join("done.txt"), names.join(NL)).map_err(io)?;
         Ok(None)

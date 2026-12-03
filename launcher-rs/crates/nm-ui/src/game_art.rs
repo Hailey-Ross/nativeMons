@@ -54,6 +54,35 @@ fn shown(c: &Cache, id: &str, has: fn(&str) -> bool) -> String {
     if has(id) { return id.to_string(); }
     match c.base_of.get(id) { Some(b) if has(b) => b.clone(), _ => id.to_string() }
 }
+/// A town picture caught mid-scene: mostly black (an indoor map), mostly white (a stuck fade), or a text box across
+/// its lower part (a sign or a cutscene). Tuned on the captured towns of every game (2026-12-03).
+pub fn bad_town(b: &nm_draw::Bitmap) -> bool {
+    let (w, h) = (b.width.max(1), b.height.max(1));
+    let step = (w.min(h) / 120).max(1);
+    let rgb = |x: i32, y: i32| { let p = b.data[(y * w + x) as usize]; ((p >> 16) & 255, (p >> 8) & 255, p & 255) };
+    let (mut all, mut dark, mut light) = (0, 0, 0);
+    for y in (0..h).step_by(step as usize) {
+        for x in (0..w).step_by(step as usize) {
+            let (r, g, bl) = rgb(x, y);
+            all += 1;
+            if r < 40 && g < 40 && bl < 40 { dark += 1; }
+            if r > 235 && g > 235 && bl > 235 { light += 1; }
+        }
+    }
+    if dark * 10 > all * 4 || light * 10 > all * 8 { return true; }
+    // A text box: rows in the lowest 40% that are white for 60% of the width in one run.
+    let mut rows = 0;
+    for y in (h * 6 / 10..h).step_by(step as usize) {
+        let (mut run, mut best) = (0, 0);
+        for x in (0..w).step_by(step as usize) {
+            let (r, g, bl) = rgb(x, y);
+            if r > 225 && g > 225 && bl > 225 { run += 1; best = best.max(run); } else { run = 0; }
+        }
+        if best * step * 10 > w * 6 { rows += 1; }
+    }
+    rows * step * 100 > h * 6
+}
+fn bad_town_file(p: &std::path::Path) -> bool { nm_draw::Bitmap::load_any(p).is_ok_and(|b| bad_town(&b)) }
 fn chosen_town(c: &mut Cache, id: &str) -> PathBuf {
     if let Some(f) = c.town_chosen.get(id) { if f.is_file() { return f.clone(); } }
     let mut all = vec![town_file(id)];
@@ -65,7 +94,12 @@ fn chosen_town(c: &mut Cache, id: &str) -> PathBuf {
     all.retain(|x| x.is_file());
     if all.is_empty() { all.push(town_file(id)); }
     if c.dice.is_none() { c.dice = Some(nm_draw::net_random::NetRandom::new(1)); }
-    let f = all[c.dice.as_mut().unwrap().next(all.len() as i32) as usize].clone();
+    // A town caught mid-scene is passed over for another (the home town is always kept).
+    let mut f = all[c.dice.as_mut().unwrap().next(all.len() as i32) as usize].clone();
+    while all.len() > 1 && f != town_file(id) && bad_town_file(&f) {
+        all.retain(|x| *x != f);
+        f = all[c.dice.as_mut().unwrap().next(all.len() as i32) as usize].clone();
+    }
     c.town_chosen.insert(id.to_string(), f.clone());
     f
 }
@@ -213,4 +247,28 @@ pub fn draw_own(g: &mut Graphics, id: &str, screen: RectangleF) -> bool {
     g.draw_image_hq_bilinear_shared(&pic, RectangleF::new(screen.x + (screen.width - pic.width as f32 * s) / 2.0, screen.y + (screen.height - pic.height as f32 * s) / 2.0, pic.width as f32 * s, pic.height as f32 * s));
     g.restore(st);
     true
+}
+
+#[cfg(test)]
+mod bad_town_tests {
+    use super::bad_town;
+    use nm_draw::Bitmap;
+    fn town() -> Bitmap {
+        let mut b = Bitmap::new(240, 180);
+        for (i, p) in b.data.iter_mut().enumerate() { *p = 0xFF00_0000 | [0x3C8C3C, 0x5A78C8, 0xC8B478, 0x509650][(i / 7 + i / 240 / 5) % 4]; }
+        b
+    }
+    #[test]
+    fn caught_mid_scene() {
+        assert!(!bad_town(&town()));
+        let mut dark = town();
+        for p in dark.data.iter_mut().take(240 * 100) { *p = 0xFF10_0808; }
+        assert!(bad_town(&dark));
+        let mut blank = town();
+        for p in blank.data.iter_mut().take(240 * 160) { *p = 0xFFF8_F8F8; }
+        assert!(bad_town(&blank));
+        let mut boxed = town();
+        for y in 140..172 { for x in 10..230 { boxed.data[y * 240 + x] = 0xFFFF_FFFF; } }
+        assert!(bad_town(&boxed));
+    }
 }
