@@ -196,6 +196,7 @@ mod tests {
     }
     #[test]
     fn signs_and_keeps_its_key() {
+        let _turn = crate::config::state_test_lock();
         let dir = std::env::temp_dir().join(format!("nm-submit-{}", std::process::id()));
         std::env::set_var("NATIVEMONS_STATE", &dir);
         let fake = Fake { sent: RefCell::new(Vec::new()) };

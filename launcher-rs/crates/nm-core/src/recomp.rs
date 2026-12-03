@@ -454,6 +454,7 @@ mod tests {
     /// A first build (code id not known yet) that took in a shared list stamps that list's key, so it isn't "old".
     #[test]
     fn a_first_build_keeps_the_key_of_the_list_it_took_in() {
+        let _turn = crate::config::state_test_lock();
         // The same state folder as submit's test: both set it, so it must be the same value.
         std::env::set_var("NATIVEMONS_STATE", std::env::temp_dir().join(format!("nm-submit-{}", std::process::id())));
         let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());

@@ -100,3 +100,10 @@ pub fn read(name: &str, fallback: &str) -> String {
     }
 }
 pub fn write(name: &str, text: &str) { let _ = std::fs::write(state().join(name), text); }
+
+/// Tests that share the NATIVEMONS_STATE folder take turns: one of them deletes it when done.
+#[cfg(test)]
+pub(crate) fn state_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
