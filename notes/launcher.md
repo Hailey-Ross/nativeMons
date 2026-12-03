@@ -1,12 +1,10 @@
 # Launcher
 
-`launcher/NativeMonsLauncher.cs`: one menu for native Pokemon ports on PC, for a controller, keyboard or mouse (D-pad or left stick to move, A to select, B to go back; arrows, Enter and Esc work too).
+How the launcher behaves: command line, engines, saves, mods, PC games, pictures and updates. Written for the C#
+launcher (`NativeMonsLauncher.cs`, now on the `archive/csharp-launcher` branch); the Rust launcher in `launcher-rs`
+([rust-launcher.md](rust-launcher.md)) replaced it in 0.0.9 and keeps all of this.
 
 The window, splash, tiles and detail panel come from the steam launcher on the Skate 3 Rust engine's hails-additions branch (github.com/Hailey-Ross/rusty-trucks, tools/steam-launcher, GPL-3.0). The games run as separate programs, so nothing from any engine is built into the launcher.
-
-It builds with the C# compiler that ships with Windows (`launcher/build.bat`), which means C# 5: no string interpolation and no `?.`.
-
-Since 0.0.9 the Rust rebuild in `launcher-rs` ([rust-launcher.md](rust-launcher.md)) ships in its place, and this launcher is frozen: changes go to the Rust launcher only. These notes still describe the command line, engines, saves and paths both share.
 
 ## Command line
 

@@ -337,8 +337,8 @@ if ($EmulatorFolder) {
   }
   Set-Content "$st\3ds-games.txt" 'on'
   # "Update <emulator>?" never shows: the pinned update is marked "Do not remind me", as the launcher stores it.
-  $src = [IO.File]::ReadAllText((Join-Path $repo 'launcher\NativeMonsLauncher.cs'))
-  foreach ($m in [regex]::Matches($src, 'Id = "(azahar\w*)"[^}]*?Tag = "([^"]+)"')) { Set-Content "$st\emu-update-skipped-$($m.Groups[1].Value).txt" $m.Groups[2].Value }
+  $src = [IO.File]::ReadAllText((Join-Path $repo 'launcher-rs\crates\nm-core\src\emu3ds.rs'))
+  foreach ($m in [regex]::Matches($src, 'id: "(azahar\w*)"[^\n]*?tag: Some\("([^"]+)"\)')) { Set-Content "$st\emu-update-skipped-$($m.Groups[1].Value).txt" $m.Groups[2].Value }
 }
 if ($PcGameFolder) { foreach ($d in Get-ChildItem -LiteralPath $PcGameFolder -Directory) { if (-not $OnlyIds.Count -or $OnlyIds -contains $d.Name) { CopyIn $d.FullName (Join-Path $app "games\$($d.Name)") @('.git') } } }
 if ($RecompFolder) { CopyIn $RecompFolder "$st\3ds\recomp" @('cache', 'work', 'work-quiet', 'zig-cache') }

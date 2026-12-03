@@ -1,4 +1,4 @@
-# Builds and tests the Rust launcher (launcher-rs) on pushes to dev. Packages still ship the C# launcher.
+# Builds and tests the Rust launcher (launcher-rs) on pushes to dev, which packages ship as NativeMonsLauncher.exe.
 name: Rust launcher
 
 on:
@@ -6,7 +6,6 @@ on:
     branches: [dev]
     paths:
       - "launcher-rs/**"
-      - "launcher/NativeMonsLauncher.cs"
       - "launcher/games.json"
       - "launcher/fonts/**"
       - ".github/workflows/rust-launcher.yml"

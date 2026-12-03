@@ -6,10 +6,10 @@ Building nativeMons yourself, the Rust launcher, and the check run before every 
 
 ## Everything
 
-Open `launcher\build.bat` to build everything into `build\nativeMons`, ready to run.
-- **Its launcher** is the earlier C# one. For the Rust launcher that releases ship, run
-  `launcher\build-all.ps1 -RustLauncher` instead (see [The Rust launcher](#the-rust-launcher)).
-- **It needs** Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Open `launcher\build.bat` (or run `launcher\build-all.ps1`) to build everything into `build\nativeMons`, ready to run,
+with the Rust launcher as `NativeMonsLauncher.exe`, as releases ship it.
+- **It needs** Git, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (for mon-bridge), and what
+  [the Rust launcher](#the-rust-launcher) needs.
 - **It downloads** LÖVE, and the published Windows builds of Fulldex, the Platinum PC port, nativeplat and
   3DSrecomp+Zakuro.
 - **With Node, Corepack and Rust** installed too, it builds the OpenHome converter. Without them, moves between
@@ -19,9 +19,8 @@ Open `launcher\build.bat` to build everything into `build\nativeMons`, ready to 
 
 ## Only the launcher
 
-`launcher\build.bat <output folder>` builds just the earlier C# launcher, and needs nothing but Windows. It can't run games
-without the engines, so point it at them: beside the exe, `state\nativemons.cfg` can set these paths, one
-`name=path` a line:
+[The Rust launcher](#the-rust-launcher) can be built on its own. It can't run games without the engines, so point it
+at them: beside the exe, `state\nativemons.cfg` can set these paths, one `name=path` a line:
 
 `love`, `gen1recomp`, `fulldex`, `gbawide`, `mgbacore`, `pokeplatinum`, `nativeplat`, `zakuro`, `infinitefusion`,
 `infinitefusion2`, `games`, `openhome`, `node`, `monbridge`, `patcher`, `python`, `pythondir` and `emulators` (where
@@ -32,8 +31,8 @@ Each game version's colors and finishes live in `launcher\games.json`.
 ## The Rust launcher
 
 `launcher-rs/` is a Cargo workspace with the Rust rebuild of the launcher, the one packages ship from version
-0.0.9. `launcher\build.bat` doesn't build it. [notes/rust-launcher.md](../notes/rust-launcher.md) explains its parts and
-how it was checked against the C# launcher.
+0.0.9. [notes/rust-launcher.md](../notes/rust-launcher.md) explains its parts and how it was checked against the
+earlier C# launcher, which is kept on the `archive/csharp-launcher` branch.
 - **It needs** [Rust](https://rustup.rs) (stable) and a C compiler: on Windows, the MSVC Build Tools (with the
   `x86_64-pc-windows-msvc` toolchain). The windowed build also needs [CMake](https://cmake.org), because it builds
   SDL3 from source and links it in. If CMake isn't on your `PATH`, set `CMAKE` to its `cmake.exe` (Visual Studio
@@ -45,12 +44,11 @@ how it was checked against the C# launcher.
   - `cargo build --release -p nativemons --features shipped` is the build a package ships: the window, the C#
     launcher's icon, and no console window (so its command-line modes print nothing, as the C# exe's don't).
   - `cargo build -p golden-diff` builds the picture comparer the parity scripts use.
-- **In a package:** `launcher\build-all.ps1 -RustLauncher` (or the build-package action's
-  `rust-launcher: "true"`) puts the Rust launcher in the C# one's place as `NativeMonsLauncher.exe`, with its fonts
-  and `licenses\rust-crates.txt` (the crates' licenses, from `launcher-rs\tools\crate-licenses.ps1`). Both release
-  workflows build packages this way.
+- **In a package:** `launcher\build-all.ps1` and the build-package action put it in the package as
+  `NativeMonsLauncher.exe`, with its fonts and `licenses\rust-crates.txt` (the crates' licenses, from
+  `launcher-rs\tools\crate-licenses.ps1`).
 - **To run it,** put `nativemons.exe` in a folder with `launcher\games.json` beside it and a `fonts` folder holding
-  `launcher\fonts` and `launcher-rs\fonts` (or point `NATIVEMONS_FONTS_DIR` at such a folder). Like the C# exe, it
+  `launcher\fonts` and `launcher-rs\fonts` (or point `NATIVEMONS_FONTS_DIR` at such a folder). It
   needs a built nativeMons folder's engines to run games.
 - **Tests:** `cargo test --workspace` (CI runs it on every push to `dev` that touches the launcher, with the window
   build), with `NATIVEMONS_FONTS_DIR` set for the drawing tests. The parity scripts are in `launcher-rs\tools` (see

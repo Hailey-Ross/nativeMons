@@ -110,18 +110,3 @@ pub fn for_game(g: Option<&GameEntry>) -> Option<Emu3ds> {
         _ => d,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    /// The engine sync bot moves the C#'s pins: the Rust launcher must offer the same builds.
-    #[test]
-    fn pins_match_the_csharp_launcher() {
-        let cs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../launcher/NativeMonsLauncher.cs")).unwrap();
-        for e in super::ALL.iter() {
-            let at = cs.find(&format!("Id = \"{}\"", e.id)).unwrap();
-            let line = &cs[at..at + cs[at..].find("Notes =").unwrap()];
-            assert!(line.contains(&format!("Tag = \"{}\"", e.tag.unwrap())), "{}: tag differs from the C#", e.id);
-            assert!(line.contains(&format!("Sha256 = \"{}\"", e.sha256.unwrap())), "{}: sha256 differs from the C#", e.id);
-        }
-    }
-}

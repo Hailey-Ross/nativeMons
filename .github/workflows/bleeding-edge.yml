@@ -24,7 +24,6 @@ jobs:
       - uses: ./.github/actions/build-package
         with:
           github-token: ${{ github.token }}
-          rust-launcher: "true"
 
       - uses: ./.github/actions/publish-release
         with:

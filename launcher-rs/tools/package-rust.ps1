@@ -4,7 +4,7 @@
 param([Parameter(Mandatory = $true)][string]$Out, [string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
-if (-not (Test-Path -LiteralPath (Join-Path $Out 'games.json'))) { throw "No launcher package at $Out (build the C# launcher there first)." }
+if (-not (Test-Path -LiteralPath (Join-Path $Out 'games.json'))) { throw "No launcher package at $Out (copy launcher\games.json there first, as build-all.ps1 does)." }
 if (-not $Exe) {
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'The Rust launcher needs Rust (rustup.rs), CMake and the MSVC Build Tools.' }
     & cargo build --release --locked --manifest-path (Join-Path $root 'Cargo.toml') -p nativemons --features shipped
