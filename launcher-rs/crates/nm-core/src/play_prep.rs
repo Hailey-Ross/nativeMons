@@ -155,6 +155,20 @@ pub fn port_start() -> StartInfo { let mut psi = StartInfo::new(config::platinum
 // ---------- nativeplat ----------
 pub const NATIVEPLAT_SLOT_NAME: &str = "nativemons";
 const DS_SAVE_BYTES: u64 = 0x80000;
+const GBA_SAVE_BYTES: u64 = 0x20000;
+/// mGBA's real-time clock after a GBA save's 128 KB; nativeplat's slot holds the 128 KB only.
+const GBA_CLOCK_BYTES: u64 = 16;
+/// The 128 KB nativeplat's GBA slot takes, from a save with or without the clock after it.
+fn gba_slot_part(master: &[u8]) -> Result<&[u8], String> {
+    let n = master.len() as u64;
+    if n != GBA_SAVE_BYTES && n != GBA_SAVE_BYTES + GBA_CLOCK_BYTES { return Err(format!("nativeplat needs a save of 128 KB (with or without an emulator's 16-byte clock after it), and this one is {} bytes.", n)); }
+    Ok(&master[..GBA_SAVE_BYTES as usize])
+}
+/// nativeplat's GBA save with the clock the shared save had after it kept.
+fn gba_with_clock(mut slot: Vec<u8>, master: &[u8]) -> Vec<u8> {
+    if slot.len() as u64 == GBA_SAVE_BYTES { slot.extend_from_slice(master.get(GBA_SAVE_BYTES as usize..).unwrap_or(&[])); }
+    slot
+}
 pub fn nativeplat_dir() -> PathBuf { parent(&config::nativeplat()) }
 pub fn nativeplat_slot(g: &GameEntry) -> PathBuf { nativeplat_dir().join("userdata").join("saves").join(g.nativeplat.as_deref().unwrap_or("")).join(format!("{}.sav", NATIVEPLAT_SLOT_NAME)) }
 fn nativeplat_record(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}-nativeplat.txt", g.id)) }
@@ -170,10 +184,12 @@ pub fn save_from_nativeplat(g: &GameEntry) -> Option<String> {
             return Ok(Some(format!("nativeplat's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
         }
         io(std::fs::create_dir_all(parent(&master)))?;
+        let old = if g.is_ds() { Vec::new() } else { std::fs::read(&master).unwrap_or_default() };
         io(save_guard::backup(g, Some(&master), "before-nativeplat"))?;
         io(save_guard::backup(g, Some(&save), "nativeplat"))?;
-        io(save_guard::write_in_place(&save, &master))?;
-        if save_guard::hash_of(&save) != save_guard::hash_of(&master) { return Ok(Some("nativeplat's save didn't copy correctly. Both are in your backups.".into())); }
+        let data = gba_with_clock(io(std::fs::read(&save))?, &old);
+        io(save_guard::write_bytes_in_place(&data, &master))?;
+        if save_guard::hash_of_bytes(&data) != save_guard::hash_of(&master) { return Ok(Some("nativeplat's save didn't copy correctly. Both are in your backups.".into())); }
         io(write_record(&nativeplat_record(g), &save_guard::hash_of(&save)))?;
         Ok(None)
     };
@@ -181,7 +197,8 @@ pub fn save_from_nativeplat(g: &GameEntry) -> Option<String> {
 }
 /// Its copy follows the dump in use, or a change of version would have no effect.
 pub fn nativeplat_rom_copy(g: &GameEntry) -> Result<PathBuf, String> {
-    let rom = nativeplat_dir().join("userdata").join("roms").join(format!("{}.nds", g.nativeplat.as_deref().unwrap_or("")));
+    let ext = if g.is_ds() { "nds" } else { "gba" };
+    let rom = nativeplat_dir().join("userdata").join("roms").join(format!("{}.{}", g.nativeplat.as_deref().unwrap_or(""), ext));
     io(std::fs::create_dir_all(parent(&rom)))?;
     let src = g.nativeplat_rom.clone().unwrap_or_default();
     let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).map_err(|e| e.to_string());
@@ -203,8 +220,13 @@ pub fn prepare_nativeplat(g: &GameEntry) -> Result<(), String> {
     io(std::fs::create_dir_all(parent(&save)))?;
     if master.is_file() && !save_guard::is_blank(&master) {
         let size = std::fs::metadata(&master).map(|m| m.len()).unwrap_or(0);
-        if size != DS_SAVE_BYTES { return Err(format!("nativeplat needs a save of exactly 512 KB, and this one is {} bytes.", size)); }
-        io(save_guard::write_in_place(&master, &save))?;
+        if g.is_ds() {
+            if size != DS_SAVE_BYTES { return Err(format!("nativeplat needs a save of exactly 512 KB, and this one is {} bytes.", size)); }
+            io(save_guard::write_in_place(&master, &save))?;
+        } else {
+            let data = io(std::fs::read(&master))?;
+            io(save_guard::write_bytes_in_place(gba_slot_part(&data)?, &save))?;
+        }
     } else { io(std::fs::write(&save, []))?; }
     let _ = std::fs::remove_file(format!("{}.bak", save.display()));
     io(write_record(&nativeplat_record(g), &save_guard::hash_of(&save)))
@@ -359,8 +381,10 @@ pub fn quick_options(g: &GameEntry) -> String { if g.engine() == "nativeplat" { 
 pub fn can_quick_start(g: &GameEntry) -> bool {
     if !g.playable() { return false; }
     if g.engine() == "gen1" { return g.imported && g.gen1.is_some(); }
-    g.engine() == "nativeplat" && g.nativeplat.is_some() && config::nativeplat().is_file()
+    g.engine() == "nativeplat" && nativeplat_quick(g) && config::nativeplat().is_file()
 }
+/// nativeplat's quick start presses Start at the Sinnoh games' title timing; the other games' openings differ.
+pub fn nativeplat_quick(g: &GameEntry) -> bool { matches!(g.nativeplat.as_deref(), Some("diamond" | "pearl" | "platinum")) }
 /// PlayFulldex for a DS game: (start, quick-start note).
 pub fn fulldex_ds_start(g: &GameEntry, quick_start: bool) -> (StartInfo, Option<String>) {
     let dir = config::fulldex_dir();
@@ -465,6 +489,18 @@ pub fn pc_start(g: &GameEntry) -> StartInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gba_clock_stays_with_the_shared_save() {
+        let mut master = vec![1u8; 0x20000];
+        master.extend_from_slice(&[9u8; 16]);
+        assert_eq!(gba_slot_part(&master).unwrap().len(), 0x20000);
+        assert_eq!(gba_slot_part(&master[..0x20000]).unwrap().len(), 0x20000);
+        assert!(gba_slot_part(&master[..0x10000]).is_err());
+        // Back from nativeplat: its 128 KB, then the clock the shared save had (none if it had none).
+        let back = gba_with_clock(vec![2u8; 0x20000], &master);
+        assert_eq!((back.len(), back[0], back[0x20000]), (0x20010, 2, 9));
+        assert_eq!(gba_with_clock(vec![2u8; 0x20000], &master[..0x20000]).len(), 0x20000);
+    }
     #[test]
     fn nearest_and_ini() {
         assert_eq!(game_options::nearest("55", 10), 60);

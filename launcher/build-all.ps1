@@ -9,7 +9,7 @@ $ProgressPreference = 'SilentlyContinue'
 $loveVersion = '11.5'
 $fulldexRelease = 'v1.8.0'
 $platinumRelease = 'v0.2.5'
-$nativeplatRelease = 'windows-081055f41'
+$nativeplatRelease = 'windows-f3696ee65'
 $zakuroRelease = 'windows-be9c7a300'
 $useRustLauncher = [bool]$RustLauncher
 

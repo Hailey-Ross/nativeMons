@@ -52,7 +52,7 @@ runs:
         LOVE_VERSION: "11.5"
         FULLDEX_RELEASE: "v1.8.0"
         PLATINUM_RELEASE: "v0.2.5"
-        NATIVEPLAT_RELEASE: "windows-081055f41"
+        NATIVEPLAT_RELEASE: "windows-f3696ee65"
         ZAKURO_RELEASE: "windows-be9c7a300"
       run: |
         $dist = "dist\nativeMons"

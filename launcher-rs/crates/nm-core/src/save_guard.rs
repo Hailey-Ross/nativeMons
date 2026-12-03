@@ -117,6 +117,16 @@ pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Resu
 }
 pub fn backups(g: &GameEntry) -> Vec<String> { sav_files(&backup_folder(g)) }
 
+/// write_in_place for bytes in memory: written beside the target, checked, then copied over it.
+pub fn write_bytes_in_place(data: &[u8], target: &Path) -> std::io::Result<()> {
+    let temp = PathBuf::from(format!("{}.new", target.display()));
+    std::fs::write(&temp, data)?;
+    let r = write_in_place(&temp, target);
+    let _ = std::fs::remove_file(&temp);
+    r?;
+    if hash_of(target) != hash_of_bytes(data) { return Err(Error::new(ErrorKind::Other, "A save didn't match what was written.")); }
+    Ok(())
+}
 pub fn write_in_place(source: &Path, target: &Path) -> std::io::Result<()> {
     let temp = PathBuf::from(format!("{}.part", target.display()));
     let h = hash_of(source);

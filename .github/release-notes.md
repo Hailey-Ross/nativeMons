@@ -22,7 +22,7 @@
 | **Gen1Recomp** (native, with mods) | Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, FireRed, LeafGreen, Emerald |
 | **Fulldex** (widescreen, 60 fps) | FireRed, LeafGreen, Emerald, HeartGold, SoulSilver, Platinum, Black, White, Black 2, White 2 |
 | **Platinum PC port** (native, optional) | Platinum |
-| **nativeplat** (native) | Diamond, Pearl, Platinum, HeartGold, SoulSilver (optional for the last three) |
+| **nativeplat** (native) | Diamond, Pearl, Platinum, HeartGold, SoulSilver, Ruby, Sapphire, Emerald (optional for all but Diamond and Pearl) |
 | **3DSrecomp+Zakuro** (native, recommended over the emulators) | X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun, Ultra Moon: each game's code is recompiled once on your PC from your own decrypted dump (about 10 to 20 minutes per game). No game code is in the download. |
 | **A 3DS emulator you choose** (optional fallback) | X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun, Ultra Moon, for encrypted dumps or if you prefer one: turn on 3DS games under **Emu**, then install AzaharPlus there (recommended; Azahar is the backup). Needs `.3ds` dumps of your own cartridges: encrypted ones play with AzaharPlus. |
 

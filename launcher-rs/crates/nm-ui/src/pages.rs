@@ -407,7 +407,7 @@ pub fn roms_page(g: &GameEntry) -> Page {
     p
 }
 
-fn has_master(g: &GameEntry) -> bool { (g.fulldex_code.is_some() || g.nativeplat.is_some()) && g.save.is_some() }
+fn has_master(g: &GameEntry) -> bool { nm_core::saves::has_master(g) }
 
 /// SavesPage. A game without a master save asks Gen1Recomp for its slot, summed up by SaveInfo.FromSlot.
 /// SavesPage's slow part (Gen1Recomp's slot asked, each save read), apart so OpenSaves runs it behind its card.

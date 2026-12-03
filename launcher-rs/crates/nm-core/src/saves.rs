@@ -249,7 +249,8 @@ pub fn running_games(games: &[GameEntry]) -> String {
 }
 
 // ---------- several saves per game ----------
-pub fn has_master(g: &GameEntry) -> bool { (g.fulldex_code.is_some() || g.nativeplat.is_some()) && g.save.is_some() }
+/// A game Gen1Recomp also runs has a shared save only while a second engine can run it.
+pub fn has_master(g: &GameEntry) -> bool { g.save.is_some() && (g.fulldex_code.is_some() || (g.nativeplat.is_some() && (g.gen1.is_none() || g.on_nativeplat()))) }
 fn has_gen1_slots(g: &GameEntry) -> bool { g.gen1.is_some() && g.imported }
 fn parked_save(g: &GameEntry, set: &str) -> PathBuf { save_sets::dir(g, set).join("fulldex.sav") }
 fn parked_sync(g: &GameEntry, set: &str) -> PathBuf { save_sets::dir(g, set).join("sync.txt") }

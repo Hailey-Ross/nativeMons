@@ -5,8 +5,8 @@
   { "id": "gold",      "title": "Pokemon Gold",       "console": "Game Boy Color", "gen1": "gold",      "header": "POKEMON_GLD", "dex": 251, "townView": [0.38, 0.38, 1.3], "colors": ["#E6B422", "#8A5F0C", "#FFF2A6"], "finish": "gold" },
   { "id": "silver",    "title": "Pokemon Silver",     "console": "Game Boy Color", "gen1": "silver",    "header": "POKEMON_SLV", "dex": 251, "townView": [0.38, 0.38, 1.3], "colors": ["#C4CBD3", "#68727E", "#F8FAFC"], "finish": "silver" },
   { "id": "crystal",   "title": "Pokemon Crystal",    "console": "Game Boy Color", "gen1": "crystal",   "header": "PM_CRYSTAL", "dex": 251, "townView": [0.38, 0.38, 1.3], "colors": ["#2A78B8", "#0B2350", "#BFEFFF"], "finish": "crystal" },
-  { "id": "ruby",      "title": "Pokemon Ruby",       "console": "Game Boy Advance", "gen1": "ruby",    "header": "AXVE", "dex": 386, "townView": [0.5, 0.5, 2.4], "colors": ["#C2123F", "#6E0722", "#F04C74"], "finish": "plain" },
-  { "id": "sapphire",  "title": "Pokemon Sapphire",   "console": "Game Boy Advance", "gen1": "sapphire", "header": "AXPE", "dex": 386, "townView": [0.5, 0.5, 2.4], "colors": ["#1B3FA8", "#0C2062", "#4C78E0"], "finish": "plain" },
+  { "id": "ruby",      "title": "Pokemon Ruby",       "console": "Game Boy Advance", "gen1": "ruby", "nativeplat": "ruby", "header": "AXVE", "save": "ruby.sav", "dex": 386, "townView": [0.5, 0.5, 2.4], "colors": ["#C2123F", "#6E0722", "#F04C74"], "finish": "plain" },
+  { "id": "sapphire",  "title": "Pokemon Sapphire",   "console": "Game Boy Advance", "gen1": "sapphire", "nativeplat": "sapphire", "header": "AXPE", "save": "sapphire.sav", "dex": 386, "townView": [0.5, 0.5, 2.4], "colors": ["#1B3FA8", "#0C2062", "#4C78E0"], "finish": "plain" },
   { "id": "firered",   "title": "Pokemon FireRed",    "console": "Game Boy Advance", "gen1": "firered", "fulldex": "BPRE", "header": "BPRE", "save": "firered.sav", "dex": 386, "townView": [0.5, 0.46, 2.2], "colors": ["#EE5A24", "#9A2E0A", "#FF9460"], "finish": "flame",
     "hacks": [
       { "id": "firered-rocket-edition", "title": "Pokemon FireRed Rocket Edition", "sha1": ["033d05374ae34eb84fae62c693ca8f3da23dd1bd"] },
@@ -17,7 +17,7 @@
       { "id": "firered-unbound-2-1-1", "title": "Pokemon Unbound 2.1.1", "sha1": ["b4776b82a4c7915d0fadeaa27e013523f99dfd94"] },
       { "id": "firered-adventure-red-chapter-beta-15", "title": "Pokemon Adventure Red Chapter Beta 15", "sha1": ["b787edeb95f8b606ff33caaab3b257f24db6825c"] } ] },
   { "id": "leafgreen", "title": "Pokemon LeafGreen",  "console": "Game Boy Advance", "gen1": "leafgreen", "fulldex": "BPGE", "header": "BPGE", "save": "leafgreen.sav", "dex": 386, "townView": [0.5, 0.46, 2.2], "colors": ["#4FB648", "#26701F", "#94E08C"], "finish": "plain" },
-  { "id": "emerald",   "title": "Pokemon Emerald",    "console": "Game Boy Advance", "gen1": "emerald", "fulldex": "BPEE", "header": "BPEE", "save": "emerald.sav", "dex": 386, "townView": [0.5, 0.5, 2.4], "colors": ["#10A060", "#065A36", "#58D49A"], "finish": "plain",
+  { "id": "emerald",   "title": "Pokemon Emerald",    "console": "Game Boy Advance", "gen1": "emerald", "nativeplat": "emerald", "fulldex": "BPEE", "header": "BPEE", "save": "emerald.sav", "dex": 386, "townView": [0.5, 0.5, 2.4], "colors": ["#10A060", "#065A36", "#58D49A"], "finish": "plain",
     "hacks": [
       { "id": "emerald-rogue-ex-1-3-2a", "title": "Pokemon Emerald Rogue EX 1.3.2a", "sha1": ["9b638028939260a8d93e5f2bd464c0e93b7e49d9"] },
       { "id": "emerald-imperium-1-3-1", "title": "Pokemon Emerald Imperium 1.3.1", "sha1": ["1d20091c4d936f5eb122db8780554dd0829ffb63"] },

@@ -93,7 +93,7 @@ impl GameEntry {
     pub fn playable(&self) -> bool { self.on_gen1() || self.on_fulldex() || self.on_port() || self.on_nativeplat() || self.on_pc() || self.on_recomp() || self.on_3ds() }
     /// 3DS games stay out of the other save tools (export, import), which don't know their saves yet.
     pub fn save_tools(&self) -> bool { self.playable() && self.pc.is_none() && self.ctr.is_none() }
-    pub fn has_both(&self) -> bool { self.on_gen1() && self.on_fulldex() }
+    pub fn has_both(&self) -> bool { self.on_gen1() && (self.on_fulldex() || self.on_nativeplat()) }
     /// The player's choice where both engines can run it; Fulldex by default (widescreen).
     pub fn engines(&self) -> Vec<&'static str> {
         let mut l = Vec::new();

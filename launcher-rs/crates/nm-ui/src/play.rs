@@ -459,7 +459,7 @@ impl Launcher {
             });
             // The game kept waiting is used only if its slot and options are still what it read while starting.
             let Err(done) = l.use_or_drop_ready(&g, done) else { return };
-            let psi = pp::nativeplat_start(&g, if l.quick_start() { Some("title") } else { None });
+            let psi = pp::nativeplat_start(&g, if l.quick_start() && pp::nativeplat_quick(&g) { Some("title") } else { None });
             l.run_job(&g.title, psi, true, done);
         });
     }
