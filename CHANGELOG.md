@@ -2,6 +2,13 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## 0.0.9d
+
+- Gold, Silver and Crystal get the **Text frame** game option (types 1 to 8), set on their page like the other games' options.
+- Importing a Gen1Recomp save file you've already imported now says which save holds it, instead of making a second copy.
+- A Gen1Recomp save imported from another install brings its mods' stored data along with it.
+- Town wallpapers: pictures that caught a sign's or a cutscene's text box, a blank screen, or a building's inside are skipped, and FireRed and LeafGreen's Four Island is captured without the rival's scene. Already-captured towns pick a good picture instead.
+
 ## 0.0.9c
 
 - HeartGold and SoulSilver can now run natively on nativeplat: choose it under **Engine** on the game's page. Fulldex stays the default, and both share the same save.

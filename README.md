@@ -5,9 +5,9 @@
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 
 > [!NOTE]
-> **Version 0.0.9c: HeartGold, SoulSilver, Ruby, Sapphire and Emerald can now run natively on nativeplat**, sharing
-> their save with the other engines. The Rust launcher came to everyone in 0.0.9 through the normal update: nothing
-> to download or set up.
+> **Version 0.0.9d: a Text frame option for Gold, Silver and Crystal, safer Gen1Recomp save imports, and cleaner
+> town wallpapers.** Since 0.0.9c, HeartGold, SoulSilver, Ruby, Sapphire and Emerald can also run natively on
+> nativeplat. The Rust launcher came to everyone in 0.0.9 through the normal update: nothing to download or set up.
 > [More about the Rust launcher](#the-rust-launcher).
 
 **nativeMons** is a Windows launcher for playing every Pokémon generation, from Red to Ultra Moon, as native PC
