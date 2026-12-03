@@ -136,7 +136,6 @@ runs:
 
     - name: Check the package
       shell: pwsh
-      env:
       run: |
         $bad = Get-ChildItem dist -Recurse -File | Where-Object { $_.Extension -in '.gb', '.gbc', '.gba', '.nds', '.3ds', '.cci', '.cia', '.cxi', '.sav' -or $_.Name -eq 'key1.bin' }
         if ($bad) { $bad.FullName; throw "Game data in the package" }
