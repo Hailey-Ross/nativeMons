@@ -47,12 +47,11 @@ pub struct PadState {
 /// Pad(): the buttons, with the left stick past 16000 counting as the d-pad.
 pub fn pad_bits(s: &PadState) -> u16 {
     let mut b = 0u16;
-    if s.up { b |= UP; } if s.down { b |= DOWN; } if s.left { b |= LEFT; } if s.right { b |= RIGHT; }
-    if s.south { b |= A; } if s.east { b |= B; } if s.west { b |= X; } if s.north { b |= Y; }
-    if s.lb { b |= LB; } if s.rb { b |= RB; } if s.start { b |= START; } if s.back { b |= BACK; }
     let ly = -(s.ly as i32);
-    if ly > 16000 { b |= UP; } if ly < -16000 { b |= DOWN; }
-    if (s.lx as i32) < -16000 { b |= LEFT; } if s.lx as i32 > 16000 { b |= RIGHT; }
+    let held = [(s.up, UP), (s.down, DOWN), (s.left, LEFT), (s.right, RIGHT), (s.south, A), (s.east, B), (s.west, X), (s.north, Y),
+        (s.lb, LB), (s.rb, RB), (s.start, START), (s.back, BACK),
+        (ly > 16000, UP), (ly < -16000, DOWN), ((s.lx as i32) < -16000, LEFT), (s.lx as i32 > 16000, RIGHT)];
+    for (on, bit) in held { if on { b |= bit; } }
     b
 }
 

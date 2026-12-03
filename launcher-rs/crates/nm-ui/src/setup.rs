@@ -220,7 +220,7 @@ impl Launcher {
                     if i == 0 {
                         let layer = crate::scenes::layer_for(c.width as i32, c.height as i32, &sample);
                         g.draw_image_bilinear_shared(&layer.picture, c);
-                    } else if !sample.game_id.as_deref().map_or(false, |id| crate::game_art::draw_town(g, id, c, c)) {
+                    } else if !sample.game_id.as_deref().is_some_and(|id| crate::game_art::draw_town(g, id, c, c)) {
                         g.fill_rectangle(&solid(Color::rgb(72, 76, 88)), c);
                         let big = UiFont::get("Segoe MDL2 Assets", c.width * 0.3);
                         self.w(g, "\u{E91B}", &big, Color::from_argb(220, 255, 255, 255), c, Center, Center, false);
@@ -307,7 +307,7 @@ impl Launcher {
     /// RenderSetupLeaving.
     pub fn render_setup_leaving(&mut self, g: &mut Graphics, w: i32, h: i32, t: f32, th: &Theme) {
         let Some(page) = self.leaving.page.clone() else { return };
-        if self.leaving.shot.as_ref().map_or(true, |s| s.width != w || s.height != h) {
+        if self.leaving.shot.as_ref().is_none_or(|s| s.width != w || s.height != h) {
             let mut sg = Graphics::new(Bitmap::new(w.max(1), h.max(1)));
             sg.smoothing_mode = SmoothingMode::AntiAlias;
             sg.clear(PHONE_BG);

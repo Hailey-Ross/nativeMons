@@ -95,7 +95,7 @@ mod tests {
         assert_eq!((s[500].1, s[500].2), (0, w));
         assert_eq!((s[0].1, s[0].2), (s[h as usize - 1].1, s[h as usize - 1].2));
         let m = outline_mask(w, h, rad);
-        assert!(!m[0] && m[(500 * w + 0) as usize]);
+        assert!(!m[0] && m[(500 * w) as usize]);
         assert_eq!(outline_spans(10, 4, 0.0).len(), 4);
     }
 }

@@ -75,7 +75,7 @@ unsafe extern "C" fn hook(_u: *mut std::ffi::c_void, msg: *mut MSG) -> bool {
     let m = &*(msg as *const windows_sys::Win32::UI::WindowsAndMessaging::MSG);
     if m.message == crate::instance::WM_REQUEST { REQUEST.store(true, Ordering::SeqCst); return false; }
     // A posted WM_KEYDOWN without a scan code (stable-check posts lParam 0, other scripts 1): SDL drops those.
-    if m.message == 0x0100 && posted_key(m.lParam as isize) {
+    if m.message == 0x0100 && posted_key(m.lParam) {
         if let Ok(mut q) = POSTED_KEYS.lock() { q.push((m.hwnd, m.wParam as u32)); }
         return false;
     }

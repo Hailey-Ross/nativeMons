@@ -50,7 +50,7 @@ impl SaveInfo {
             let line = raw.trim_end();
             let indent = (line.len() - line.trim_start().len()) as i32;
             let text = line.trim();
-            let opens = |t: &str| if t.ends_with("= {") { Some(t[..t.len() - 3].trim().to_string()) } else { None };
+            let opens = |t: &str| t.strip_suffix("= {").map(|x| x.trim().to_string());
             if indent == 2 {
                 inner = None;
                 block = opens(text);
@@ -90,7 +90,7 @@ impl SaveInfo {
 /// ReadSaveInfo: None when it can't be read, or nothing has been saved in it yet.
 pub fn read_save_info(file: &Path) -> Option<SaveInfo> {
     if !file.is_file() { return None; }
-    if file.extension().map_or(false, |e| e.eq_ignore_ascii_case("lua")) { return SaveInfo::from_slot(file).ok(); }
+    if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("lua")) { return SaveInfo::from_slot(file).ok(); }
     if crate::save_guard::is_blank(file) { return None; }
     let (o, code) = crate::save_guard::bridge(&format!("summary \"{}\"", file.display()));
     let f: Vec<&str> = o.trim_end_matches(['\r', '\n']).split('\t').collect();

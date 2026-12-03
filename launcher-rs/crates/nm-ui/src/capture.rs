@@ -33,7 +33,7 @@ fn resave_jpeg(from: &Path, to: &Path, quality: u8) -> Result<(), String> {
 /// Files in a folder with an extension (case-insensitive), sorted by name as StringComparer.Ordinal does.
 pub(crate) fn files(dir: &Path, prefix: &str, ext: &str) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path())
-        .filter(|p| p.is_file() && p.extension().map_or(false, |x| x.to_string_lossy().eq_ignore_ascii_case(ext)) && p.file_name().map_or(false, |n| n.to_string_lossy().starts_with(prefix)))
+        .filter(|p| p.is_file() && p.extension().is_some_and(|x| x.to_string_lossy().eq_ignore_ascii_case(ext)) && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix)))
         .collect();
     v.sort_by(|a, b| a.to_string_lossy().as_bytes().cmp(b.to_string_lossy().as_bytes()));
     v
@@ -388,7 +388,7 @@ fn fail_key(g: &GameEntry, town: bool) -> String {
 }
 fn failed(g: &GameEntry, town: bool) -> bool {
     let key = fail_key(g, town);
-    std::fs::read_to_string(failed_file()).map_or(false, |t| t.lines().any(|l| l == key))
+    std::fs::read_to_string(failed_file()).is_ok_and(|t| t.lines().any(|l| l == key))
 }
 fn note_failed(g: &GameEntry, town: bool) {
     use std::io::Write;

@@ -22,7 +22,7 @@ fn prepare_key(rom: &str) -> String {
     format!("{}|{}|{}", rom, len, nm_core::library::last_write_ticks(p))
 }
 fn prepare_failed(rom: &str) -> bool {
-    std::fs::read_to_string(prepare_failed_file()).map_or(false, |t| config::lines(&t).iter().any(|l| *l == prepare_key(rom)))
+    std::fs::read_to_string(prepare_failed_file()).is_ok_and(|t| config::lines(&t).iter().any(|l| *l == prepare_key(rom)))
 }
 fn note_prepare_failed(rom: &str) {
     use std::io::Write;
@@ -31,8 +31,8 @@ fn note_prepare_failed(rom: &str) {
 /// PrepareAll: every Gen1Recomp game not yet imported, three at once at most (Prepare3ds runs before it, in scan_all,
 /// as the C# PrepareAll starts with it).
 fn prepare_all(lib: &mut Library, stage: &Arc<Mutex<String>>) {
-    if saves::running_games(&lib.games) != "" { return; }
-    let todo: Vec<usize> = lib.games.iter().enumerate().filter(|(_, g)| g.gen1.is_some() && !g.imported && g.gen1_rom.as_deref().map_or(false, |r| !prepare_failed(r))).map(|(i, _)| i).collect();
+    if !saves::running_games(&lib.games).is_empty() { return; }
+    let todo: Vec<usize> = lib.games.iter().enumerate().filter(|(_, g)| g.gen1.is_some() && !g.imported && g.gen1_rom.as_deref().is_some_and(|r| !prepare_failed(r))).map(|(i, _)| i).collect();
     if todo.is_empty() { return; }
     let cpus = std::thread::available_parallelism().map(|n| n.get() as i32).unwrap_or(1);
     let lanes = (cpus / 6).clamp(1, 3);
@@ -53,7 +53,7 @@ fn prepare_all(lib: &mut Library, stage: &Arc<Mutex<String>>) {
     // Biggest ROMs first: a GBA game takes several times longer than a Game Boy one, so the slow ones overlap.
     let mut rest: Vec<usize> = todo[1..].to_vec();
     let size = |i: &usize| std::fs::metadata(lib.games[*i].gen1_rom.as_deref().unwrap_or("")).map(|m| m.len()).unwrap_or(0);
-    rest.sort_by(|a, b| size(b).cmp(&size(a)));
+    rest.sort_by_key(|i| std::cmp::Reverse(size(i)));
     let queue = Mutex::new(rest.into_iter());
     let results = Mutex::new(Vec::new());
     std::thread::scope(|s| {
@@ -188,7 +188,7 @@ impl Launcher {
         }
         if let Some(id) = self.jobs.choose.take() { let slot = self.jobs.direct_slot.clone(); self.request("show", &id, slot.as_deref()); }
         // The Rust-only test pages open as on a set-up install: no guided setup or start questions over them.
-        let test_open = std::env::var("NATIVEMONS_TEST_OPEN").map_or(false, |v| ["emu", "settings", "wallpapers"].contains(&v.as_str()) || v.starts_with("game:") || v.starts_with("boxes:"));
+        let test_open = std::env::var("NATIVEMONS_TEST_OPEN").is_ok_and(|v| ["emu", "settings", "wallpapers"].contains(&v.as_str()) || v.starts_with("game:") || v.starts_with("boxes:"));
         match std::env::var("NATIVEMONS_TEST_OPEN").as_deref() {
             Ok("move") => self.open_box_view(),
             Ok("credits") => self.push(pages::credits_page()),

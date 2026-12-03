@@ -55,7 +55,7 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
     if s == "clashbanner" {
         let c = l.ctx.as_ref().unwrap();
         let (mut first, mut count) = (None, 0);
-        for (i, mg) in c.lib.games.iter().enumerate().filter(|(_, x)| x.on_gen1() && preview_id.as_ref().map_or(true, |p| &x.id == p)) {
+        for (i, mg) in c.lib.games.iter().enumerate().filter(|(_, x)| x.on_gen1() && preview_id.as_ref().is_none_or(|p| &x.id == p)) {
             let n = nm_core::mods::read_clashes(mg).iter().filter(|c| c.active()).count() as i32;
             if n > 0 { count += n; if first.is_none() { first = Some(i); } }
         }
@@ -427,7 +427,7 @@ pub fn snapshot_anim(folder: &Path, screen: &str, w: i32, h: i32, t0: f32, t1: f
     let app = screen.strip_prefix("open-").and_then(|a| APP_NAMES.iter().position(|n| *n == a)).filter(|&a| a >= 1);
     if app.is_some() || screen == "poweroff" {
         if let Some(a) = app {
-            if let Some(p) = l.pages.last_mut() { if (a as usize) < p.items.len() { p.sel = a as i32; } }
+            if let Some(p) = l.pages.last_mut() { if a < p.items.len() { p.sel = a as i32; } }
         }
         l.hooks.t = Some(t0 - 1.0);
         let mut g = Graphics::new(Bitmap::new(w, h));
@@ -437,7 +437,7 @@ pub fn snapshot_anim(folder: &Path, screen: &str, w: i32, h: i32, t0: f32, t1: f
         l.render(&mut g, w, h);
         if let Some(m) = l.hooks.mask.as_mut() { m.clear(); }
         if let Some(a) = app {
-            let ok = l.pages.last().map_or(false, |p| p.main && a < p.items.len() && APP_NAMES[a] != "Move" && APP_NAMES[a] != "Exit");
+            let ok = l.pages.last().is_some_and(|p| p.main && a < p.items.len() && APP_NAMES[a] != "Move" && APP_NAMES[a] != "Exit");
             if ok && !l.app_rects[a].is_empty() {
                 l.open_run = l.pages.last().and_then(|p| p.items[a].run.clone());
                 l.open_app = a;

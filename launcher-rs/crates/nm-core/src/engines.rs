@@ -75,7 +75,7 @@ fn copy_checked(from: &Path, to: &Path) -> std::io::Result<usize> {
         let copy = to.join(f.strip_prefix(from).unwrap());
         std::fs::copy(f, &copy)?;
         if std::fs::metadata(&copy)?.len() != std::fs::metadata(f)?.len() || save_guard::hash_of(&copy) != save_guard::hash_of(f) {
-            return Err(std::io::Error::new(std::io::ErrorKind::Other, format!("A copy didn't match: {}", f.display())));
+            return Err(std::io::Error::other(format!("A copy didn't match: {}", f.display())));
         }
         n += 1;
     }

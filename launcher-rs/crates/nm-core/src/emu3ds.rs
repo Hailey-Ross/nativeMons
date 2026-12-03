@@ -93,7 +93,7 @@ pub fn remove(e: &Emu3ds) -> Option<String> {
 pub fn running(e: &Emu3ds) -> bool {
     let name = e.exe.trim_end_matches(".exe");
     let dir = format!("{}{}", e.dir().display(), std::path::MAIN_SEPARATOR).to_lowercase();
-    crate::proc::by_name(&crate::proc::processes(), name).iter().any(|p| p.exe.as_ref().map_or(true, |x| x.to_lowercase().starts_with(&dir)))
+    crate::proc::by_name(&crate::proc::processes(), name).iter().any(|p| p.exe.as_ref().is_none_or(|x| x.to_lowercase().starts_with(&dir)))
 }
 
 pub fn enabled() -> bool { config::read("3ds-games.txt", "off") == "on" }

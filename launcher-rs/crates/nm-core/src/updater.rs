@@ -48,13 +48,13 @@ pub fn choose(channel: &str) { config::write("update-channel.txt", channel); set
 /// The tags stay as published; players see Stable and Dev.
 pub fn name(channel: &str) -> &'static str { if channel == STABLE_TAG { "Stable" } else { "Dev" } }
 pub fn installed_name() -> &'static str { name(&installed().unwrap_or_else(|| DEV_TAG.into())) }
-pub fn switching() -> bool { installed().map_or(false, |i| i != channel()) }
+pub fn switching() -> bool { installed().is_some_and(|i| i != channel()) }
 /// A copy built here (version.txt's local=): no update is offered over it.
 pub fn local() -> Option<String> { version().get("local").cloned() }
 pub fn ready() -> bool {
     let Some(r) = latest() else { return false };
     let same = r.revision.as_deref() == Some(revision().as_str());
-    if local().is_some() || r.sha256.as_deref().map_or(true, |s| s.is_empty()) || same { return false; }
+    if local().is_some() || r.sha256.as_deref().is_none_or(|s| s.is_empty()) || same { return false; }
     match installed() {
         Some(i) if r.channel.as_deref() != Some(i.as_str()) => !same,
         _ => r.build > build(),
@@ -90,7 +90,7 @@ fn sha_hex(r: &mut dyn Read) -> std::io::Result<String> {
 
 /// Downloads, proves and applies the latest release. None when done. Nothing changes until the download has proved good.
 pub fn apply(report: &mut dyn FnMut(&str, f32)) -> Option<String> {
-    let Some(release) = latest().filter(|r| r.sha256.as_deref().map_or(false, |s| !s.is_empty())) else { return Some("There's no release to update to.".into()) };
+    let Some(release) = latest().filter(|r| r.sha256.as_deref().is_some_and(|s| !s.is_empty())) else { return Some("There's no release to update to.".into()) };
     let work = config::state().join("update");
     let zip = work.join("package.zip");
     let here = config::here();

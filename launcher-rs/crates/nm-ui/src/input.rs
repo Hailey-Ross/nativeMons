@@ -123,12 +123,12 @@ fn contains(r: &RectangleF, x: f32, y: f32) -> bool { x >= r.x && x < r.x + r.wi
 impl Launcher {
     pub fn invalidate(&mut self) { self.dirty = true; }
     pub fn morphing(&self) -> bool { self.tablet_k > 0.0 && self.tablet_k < 1.0 }
-    pub fn top_boxes(&self) -> bool { !self.job && self.pages.last().map_or(false, |p| p.boxes.is_some()) }
+    pub fn top_boxes(&self) -> bool { !self.job && self.pages.last().is_some_and(|p| p.boxes.is_some()) }
 
     /// Animating(): something on screen still moves by itself.
     pub fn animating(&self) -> bool {
         let t = self.now();
-        self.power_off >= 0.0 || t - self.setup_at < 1.4 || self.pages.last().map_or(false, |p| p.step == 0) || t - self.screen_at < 0.2
+        self.power_off >= 0.0 || t - self.setup_at < 1.4 || self.pages.last().is_some_and(|p| p.step == 0) || t - self.screen_at < 0.2
             || t - self.sel_at < 0.14 || self.open_run.is_some() || t - self.open_at < OPEN_TIME + 0.3 || t - self.bounce_at < 1.4 || self.jobs.splash_shot.is_some()
             || self.setup_leaving_active() || self.cover_busy()
     }
@@ -150,9 +150,9 @@ impl Launcher {
         if self.clash_showing() && (self.clash_at.is_nan() || t - self.clash_at < 0.4) { self.dirty = true; }
         let mut draw = false;
         if self.dirty || self.animating() { self.dirty = false; draw = true; }
-        let main = self.pages.last().map_or(false, |p| p.main);
+        let main = self.pages.last().is_some_and(|p| p.main);
         let st = &mut self.input;
-        if !self.job && main && self.pages.last().map_or(false, |p| p.sel >= 0) && st.frame % 2 == 0 && !self.light { draw = true; }
+        if !self.job && main && self.pages.last().is_some_and(|p| p.sel >= 0) && st.frame % 2 == 0 && !self.light { draw = true; }
         if self.panel_intro && st.frame % 6 == 0 { draw = true; }
         st.frame += 1;
         if st.frame % 2 == 0 && (self.job || self.starting || self.scrolling || self.spinning || self.recomp_banner.is_some() || main) { draw = true; }
@@ -324,7 +324,7 @@ impl Launcher {
         st.last_action_time = now;
         if self.pages.is_empty() || self.open_run.is_some() || self.power_off >= 0.0 { return; }
         let top = self.pages.len() - 1;
-        let holding = self.pages[top].boxes.as_ref().map_or(false, |v| v.holding());
+        let holding = self.pages[top].boxes.as_ref().is_some_and(|v| v.holding());
         if a == "back" && holding {
             // B puts a held Pokemon back where it was, before it leaves the boxes.
             let v = self.pages[top].boxes.as_mut().unwrap();

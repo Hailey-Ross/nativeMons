@@ -24,3 +24,6 @@ x11rb = { version = "0.13", default-features = false }
 [dev-dependencies]
 # The X11 module is type-checked and tested on Windows too.
 x11rb = { version = "0.13", default-features = false }
+
+[lints]
+workspace = true

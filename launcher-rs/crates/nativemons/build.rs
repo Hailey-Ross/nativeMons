@@ -32,10 +32,10 @@ fn entry(out: &mut Vec<u8>, kind: u16, name: u16, flags: u16, data: &[u8]) {
     u32le(out, 0);
     u32le(out, 0);
     out.extend_from_slice(data);
-    while out.len() % 4 != 0 { out.push(0); }
+    while !out.len().is_multiple_of(4) { out.push(0); }
 }
 
-fn pad4(v: &mut Vec<u8>) { while v.len() % 4 != 0 { v.push(0); } }
+fn pad4(v: &mut Vec<u8>) { while !v.len().is_multiple_of(4) { v.push(0); } }
 
 /// One VS_VERSIONINFO node: length, value length, type, key, value, then the children, each 4-byte aligned.
 fn vnode(key: &str, kind: u16, value: &[u8], value_len: u16, children: &[Vec<u8>]) -> Vec<u8> {

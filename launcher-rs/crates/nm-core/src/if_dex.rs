@@ -240,7 +240,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("Data")).unwrap();
         // species.dat: {252 => Species(@real_name "Oricorio"), 253 => Species(@real_name "Treecko")}, XOR-masked.
         let mut sp = vec![4u8, 8, b'{', 7, b'i', 1, 252];
-        sp.extend([b'o']); sp.extend(sym("Species")); sp.extend([6]); sp.extend(sym("@real_name")); sp.extend([b'"', 13]); sp.extend(b"Oricorio");
+        sp.extend(*b"o"); sp.extend(sym("Species")); sp.extend([6]); sp.extend(sym("@real_name")); sp.extend([b'"', 13]); sp.extend(b"Oricorio");
         sp.extend([b'i', 1, 253, b'o', b';', 0, 6, b';', 6, b'"', 12]); sp.extend(b"Treecko");
         let masked: Vec<u8> = sp.iter().enumerate().map(|(i, b)| b ^ KEY[i % 16]).collect();
         std::fs::write(dir.join("Data").join("species.dat"), masked).unwrap();

@@ -59,7 +59,7 @@ fn parse(text: &str) -> Result<Vec<Entry>, String> {
         if let Some(n) = num(zip.and_then(|z| z.get("size"))) { e.zip_size = n; }
         if let Some(n) = num(m.get("downloads").filter(|v| v.is_object()).and_then(|d| d.get("total"))) { e.downloads = n; }
         // Nothing installable without an https zip.
-        if !e.zip_url.as_deref().map_or(false, |u| u.to_lowercase().starts_with("https://")) { continue; }
+        if !e.zip_url.as_deref().is_some_and(|u| u.to_lowercase().starts_with("https://")) { continue; }
         list.push(e);
     }
     list.sort_by(|a, b| b.downloads.cmp(&a.downloads).then_with(|| crate::save_guard::ordinal(&a.title.to_uppercase(), &b.title.to_uppercase())));
@@ -72,7 +72,7 @@ pub fn load() -> Result<(Vec<Entry>, Option<String>), String> {
     let mut note = None;
     let mut text: Option<String> = None;
     let f = cache_file();
-    let fresh = std::fs::metadata(&f).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map_or(false, |a| a.as_secs() <= 6 * 3600);
+    let fresh = std::fs::metadata(&f).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a.as_secs() <= 6 * 3600);
     if !fresh {
         let got = crate::net::download_string(FEED, None).and_then(|t| { parse(&t)?; Ok(t) });
         match got {

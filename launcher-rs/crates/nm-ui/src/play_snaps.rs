@@ -106,7 +106,7 @@ pub fn save(game_id: &str, pic: &Bitmap) {
     let _ = std::fs::write(&file, &jpeg);
     if !crate::game_art::has_town(game_id) { let _ = std::fs::write(crate::game_art::town_file(game_id), &jpeg); }
     let mut old: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path())
-        .filter(|p| p.file_name().map_or(false, |n| { let n = n.to_string_lossy().to_lowercase(); n.starts_with("play-") && n.ends_with(".jpg") })).collect();
+        .filter(|p| p.file_name().is_some_and(|n| { let n = n.to_string_lossy().to_lowercase(); n.starts_with("play-") && n.ends_with(".jpg") })).collect();
     old.sort_by(|a, b| b.to_string_lossy().as_bytes().cmp(a.to_string_lossy().as_bytes()));
     for f in old.into_iter().skip(KEEP) { let _ = std::fs::remove_file(f); }
 }

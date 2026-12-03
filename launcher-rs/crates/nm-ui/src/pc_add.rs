@@ -62,7 +62,7 @@ impl Launcher {
         self.busy(title, work, |l, r| {
             let id = match r { Ok(e) => e.id.unwrap_or_default(), Err(e) => { l.show_text("Not added", &e); return; } };
             l.rescan();
-            while l.pages.len() > 1 && !l.pages.last().map_or(false, |p| p.main) { l.pages.pop(); }
+            while l.pages.len() > 1 && !l.pages.last().is_some_and(|p| p.main) { l.pages.pop(); }
             let gp = crate::pages::games_page(l.ctx(), None);
             l.push(gp);
             if let Some(g) = l.game(&id) { let p = crate::pages::game_page(l.ctx(), &g); l.push(p); }

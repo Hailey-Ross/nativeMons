@@ -123,7 +123,7 @@ impl Launcher {
             self.morph_bounds(l, top, pw, h);
             self.morph_region(0, pw, h);
             // Back into its icon on the home screen, else away; after the phone's first frames.
-            let home = self.pages.last().map_or(false, |p| p.main) && !self.app_rects[move_app()].is_empty();
+            let home = self.pages.last().is_some_and(|p| p.main) && !self.app_rects[move_app()].is_empty();
             self.morph.cover = if home { Cover::Shrink(f32::MAX) } else { Cover::Out(f32::MAX) };
             self.morph.cover_wait = 2;
             self.dirty = true;
@@ -144,7 +144,7 @@ impl Launcher {
     /// Once per tick: the tile opened over Move lets go once the boxes are up and the device has its shape.
     pub fn cover_tick(&mut self) {
         if self.morph.cover != Cover::Hold || self.job || (self.tablet_k > 0.0 && self.tablet_k < 1.0) { return; }
-        let boxes = self.pages.last().map_or(false, |p| p.boxes.is_some());
+        let boxes = self.pages.last().is_some_and(|p| p.boxes.is_some());
         if self.wide_window || self.tablet_k == 1.0 || !boxes {
             self.morph.cover = Cover::Out(f32::MAX);
             self.morph.cover_wait = 2;

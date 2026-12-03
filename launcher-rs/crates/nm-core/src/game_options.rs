@@ -22,6 +22,12 @@ pub fn generation(g: &GameEntry) -> i32 {
 }
 pub fn available(g: &GameEntry) -> bool { generation(g) <= 4 }
 fn has(g: &GameEntry, engine: bool, first_gen: i32) -> bool { engine || (available(g) && generation(g) >= first_gen) }
+/// Whether a game has this option: its generation's, plus Gen 2's text frame (eight of them, set in Gen1Recomp).
+pub fn offers(g: &GameEntry, key: &str, engine: bool, first_gen: i32) -> bool {
+    has(g, engine, first_gen) || (available(g) && key == "frame" && generation(g) == 2)
+}
+/// How many text frames a game has.
+pub fn frames(g: &GameEntry) -> usize { if generation(g) == 2 { 8 } else { 20 } }
 fn file_of(g: Option<&GameEntry>) -> std::path::PathBuf { config::state().join(match g { None => "game-options.txt".to_string(), Some(g) => format!("game-options-{}.txt", g.id) }) }
 fn read(g: Option<&GameEntry>) -> HashMap<String, String> {
     let mut d = HashMap::new();
@@ -43,14 +49,14 @@ pub fn for_game(g: &GameEntry) -> HashMap<String, String> { for_game_ordered(g).
 pub fn for_game_ordered(g: &GameEntry) -> Vec<(String, String)> {
     let mut r = Vec::new();
     for (key, engine, game_only, first) in ALL.iter() {
-        if !has(g, *engine, *first) { continue; }
+        if !offers(g, key, *engine, *first) { continue; }
         let mut v = stored(Some(g), key, *game_only);
         if v == FOLLOW { v = stored(None, key, *game_only); }
         if v != OWN { r.push((key.to_string(), v)); }
     }
     r
 }
-pub fn is_engine(key: &str) -> bool { ALL.iter().find(|o| o.0 == key).map_or(false, |o| o.1) }
+pub fn is_engine(key: &str) -> bool { ALL.iter().find(|o| o.0 == key).is_some_and(|o| o.1) }
 /// Nearest: a percent to the nearest step (int.TryParse, 0 when it isn't a number), within 0-100.
 pub fn nearest(percent: &str, step: i32) -> i32 { let v: i32 = percent.trim().parse().unwrap_or(0); ((v + step / 2) / step * step).clamp(0, 100) }
 /// SetIni: one key in one section, every other line kept; a new key goes at the end of its section.

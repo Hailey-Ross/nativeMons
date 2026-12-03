@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 type R<T> = Result<T, String>;
 fn io<T>(r: std::io::Result<T>) -> R<T> { r.map_err(|e| e.to_string()) }
-fn last_line(s: &str) -> String { s.trim().split('\n').last().unwrap_or("").trim().to_string() }
+fn last_line(s: &str) -> String { s.trim().split('\n').next_back().unwrap_or("").trim().to_string() }
 fn some_file(p: &Option<String>) -> Option<&Path> { p.as_deref().map(Path::new) }
 
 #[derive(Default, Debug)]
@@ -193,7 +193,7 @@ fn stem(p: &Path) -> String { p.file_stem().map(|s| s.to_string_lossy().into_own
 fn same_path(a: &str, b: &Path) -> bool { a.to_lowercase() == b.to_string_lossy().to_lowercase() }
 pub fn emu_running(all: &[proc::ProcInfo], e: &emu3ds::Emu3ds) -> bool {
     let root = format!("{}{}", e.dir().display(), std::path::MAIN_SEPARATOR).to_lowercase();
-    proc::by_name(all, &stem(Path::new(e.exe))).iter().any(|p| p.exe.as_ref().map_or(true, |x| x.to_lowercase().starts_with(&root)))
+    proc::by_name(all, &stem(Path::new(e.exe))).iter().any(|p| p.exe.as_ref().is_none_or(|x| x.to_lowercase().starts_with(&root)))
 }
 /// RunningGames: what could be writing to a save right now ("" when nothing). The CLI has no waiting game.
 /// The waiting quick-start game's and the snapshot maker's process ids (readyPid, snapPid): not running for the player.
@@ -234,10 +234,10 @@ pub fn running_games(games: &[GameEntry]) -> String {
     let counts = |p: &proc::ProcInfo| (!parallel || p.parent == me) && !own_helper(p);
     let mut names: Vec<String> = Vec::new();
     let port = config::platinum_port();
-    if proc::by_name(&all, "main").iter().any(|p| p.exe.as_deref().map_or(false, |x| same_path(x, &port)) && counts(p)) { names.push("the Platinum PC port".into()); }
+    if proc::by_name(&all, "main").iter().any(|p| p.exe.as_deref().is_some_and(|x| same_path(x, &port)) && counts(p)) { names.push("the Platinum PC port".into()); }
     if proc::by_name(&all, "nativeplat").iter().any(|p| p.id != ready && counts(p)) { names.push("nativeplat".into()); }
     let pc_running = games.iter().any(|g| {
-        g.pc.is_some() && pc_games::installed(g) && pc_games::exe(g).map_or(false, |exe| proc::by_name(&all, &stem(Path::new(&exe))).iter().any(|p| p.exe.as_deref().map_or(false, |x| same_path(x, Path::new(&exe)))))
+        g.pc.is_some() && pc_games::installed(g) && pc_games::exe(g).is_some_and(|exe| proc::by_name(&all, &stem(Path::new(&exe))).iter().any(|p| p.exe.as_deref().is_some_and(|x| same_path(x, Path::new(&exe)))))
     });
     if !parallel && pc_running { names.push("a PC game".into()); }
     // A 3DS emulator holds its game's save while it runs.
@@ -403,6 +403,16 @@ pub fn gen1_slot_file(g: &GameEntry, slot: Option<&str>) -> Option<PathBuf> {
     Some(PathBuf::from(win_sep(&row[1])).join("saves").join(gen1_gen(g)).join(format!("{}.lua", slot)))
 }
 
+/// Slot files already imported: <sha256>, <save set>, <slot> a line, tab-separated, so the same file isn't imported twice.
+fn adopted_file(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}-adopted.txt", g.id)) }
+/// The save that already holds this file, while that save still has the slot it went into.
+fn adopted_as(g: &GameEntry, sha: &str) -> Option<String> {
+    let text = std::fs::read_to_string(adopted_file(g)).ok()?;
+    let sets = save_sets::all(g);
+    config::lines(&text).iter().rev().map(|l| l.split('\t').collect::<Vec<_>>())
+        .find(|f| f.len() == 3 && f[0] == sha && sets.iter().any(|x| x == f[1]) && read_slot(g, f[1]).as_deref() == Some(f[2]))
+        .map(|f| save_sets::name(g, f[1]))
+}
 /// The file itself is only read. If the save in use has nothing in it yet this fills that one, otherwise it's a new save.
 pub fn adopt_slot(games: &[GameEntry], g: &GameEntry, file: Option<&str>, name: Option<&str>) -> Option<String> {
     let r = (|| -> R<Option<String>> {
@@ -410,6 +420,8 @@ pub fn adopt_slot(games: &[GameEntry], g: &GameEntry, file: Option<&str>, name: 
         let running = running_games(games);
         if !running.is_empty() { return Ok(Some(format!("Close {} first, so nothing is writing to the save.", running))); }
         if !g.imported { return Ok(Some(format!("Prepare {} first.", g.title))); }
+        let sha = save_guard::hash_of(Path::new(file.unwrap_or("")));
+        if let Some(n) = adopted_as(g, &sha) { return Ok(Some(format!("That save is already here, as {}.", n))); }
         let (current, why) = gen1_export(g);
         let empty = current.is_none() && why.is_none() && !(has_master(g) && master_of(g).is_file() && !save_guard::is_blank(&master_of(g)));
         let mut made_empty: Option<String> = None;
@@ -439,6 +451,11 @@ pub fn adopt_slot(games: &[GameEntry], g: &GameEntry, file: Option<&str>, name: 
             return Ok(Some(format!("Gen1Recomp couldn't take that save: {}", slot)));
         }
         io(std::fs::write(parked_slot(g, &save_sets::active(g)), &slot))?;
+        let record = adopted_file(g);
+        if let Some(d) = record.parent() { io(std::fs::create_dir_all(d))?; }
+        let mut kept = std::fs::read_to_string(&record).unwrap_or_default();
+        kept.push_str(&format!("{}\t{}\t{}\r\n", sha, save_sets::active(g), slot));
+        io(std::fs::write(&record, kept))?;
         // Only the empty slot made a moment ago goes. Slots holding a save are never removed.
         if let Some(m) = made_empty.as_deref().filter(|m| !m.is_empty() && *m != "nil" && *m != slot) { gen1_slot(g, &format!("delete {} {}", gen1_gen(g), m)); }
         if shares(g) {

@@ -5,7 +5,7 @@ use crate::game_entry::GameEntry;
 use crate::proc::{self, StartInfo};
 use crate::save_sets;
 use sha2::{Digest, Sha256};
-use std::io::{Error, ErrorKind};
+use std::io::Error;
 use std::path::{Path, PathBuf};
 
 /// string.CompareOrdinal: UTF-16 code units in order.
@@ -108,7 +108,7 @@ pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Resu
     std::fs::copy(file, &temp)?;
     if hash_of(&temp) != h {
         let _ = std::fs::remove_file(&temp);
-        return Err(Error::new(ErrorKind::Other, "A backup didn't match its save, so nothing was changed. Check the drive."));
+        return Err(Error::other("A backup didn't match its save, so nothing was changed. Check the drive."));
     }
     std::fs::rename(&temp, &target)?;
     // The newest 30 stay. The oldest healthy one is never the last to go, as only extras are removed.
@@ -124,7 +124,7 @@ pub fn write_bytes_in_place(data: &[u8], target: &Path) -> std::io::Result<()> {
     let r = write_in_place(&temp, target);
     let _ = std::fs::remove_file(&temp);
     r?;
-    if hash_of(target) != hash_of_bytes(data) { return Err(Error::new(ErrorKind::Other, "A save didn't match what was written.")); }
+    if hash_of(target) != hash_of_bytes(data) { return Err(Error::other("A save didn't match what was written.")); }
     Ok(())
 }
 pub fn write_in_place(source: &Path, target: &Path) -> std::io::Result<()> {
@@ -134,7 +134,7 @@ pub fn write_in_place(source: &Path, target: &Path) -> std::io::Result<()> {
     std::fs::copy(source, &temp)?;
     if hash_of(&temp) != h {
         let _ = std::fs::remove_file(&temp);
-        return Err(Error::new(ErrorKind::Other, "A copy didn't match its source, so nothing was changed."));
+        return Err(Error::other("A copy didn't match its source, so nothing was changed."));
     }
     std::fs::copy(&temp, target)?;
     std::fs::remove_file(&temp)

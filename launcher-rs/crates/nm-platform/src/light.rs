@@ -54,8 +54,8 @@ fn on_battery() -> bool {
 fn wine() -> bool {
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
     unsafe {
-        let h = GetModuleHandleA(b"ntdll.dll\0".as_ptr());
-        h != 0 && GetProcAddress(h, b"wine_get_version\0".as_ptr()).is_some()
+        let h = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+        h != 0 && GetProcAddress(h, c"wine_get_version".as_ptr().cast()).is_some()
     }
 }
 

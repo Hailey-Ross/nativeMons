@@ -12,7 +12,7 @@ const TILE_COLS: i32 = 4;
 pub fn background(l: &mut Launcher, g: &mut Graphics, w: i32, h: i32, m: f32, top: f32, bottom: f32, th: &Theme, t: f32, all: RectangleF) {
     let band_top = top + (bottom - top) * 0.31;
     let band_bottom = match l.pages.last() { Some(p) => apps_top(l, p, w, h, m, bottom), None => bottom };
-    let town = th.game_id.as_deref().map_or(false, |id| crate::game_art::draw_own(g, id, all)
+    let town = th.game_id.as_deref().is_some_and(|id| crate::game_art::draw_own(g, id, all)
         || (!crate::game_art::wallpaper_drawn() && crate::game_art::draw_town(g, id, all, RectangleF::new(0.0, band_top, w as f32, (band_bottom - band_top).max(1.0)))));
     if !town { crate::scenes::version_fill(g, all, 0.0, th, t); }
     g.fill_rectangle(&solid(Color::from_argb(if town { 30 } else { 80 }, 0, 0, 0)), all);
@@ -75,7 +75,8 @@ fn play_hop(l: &mut Launcher, g: &mut Graphics, r: RectangleF, c: Color, pill_h:
     l.hop_u = u;
     loop {
         let h = l.hops[l.hops.len() - 1];
-        if !(u > h.start + HOP_LENGTH[h.kind] * h.speed) { break; }
+        // Not past it, or not comparable (NaN), as the C#'s !(u > end).
+        if !matches!(u.partial_cmp(&(h.start + HOP_LENGTH[h.kind] * h.speed)), Some(std::cmp::Ordering::Greater)) { break; }
         let rnd = l.hop_random.as_mut().unwrap();
         let start = h.start + HOP_LENGTH[h.kind] * h.speed + 7.0 + rnd.next_double() as f32 * 13.0;
         let n = next_hop(rnd, start, h.kind as i32);

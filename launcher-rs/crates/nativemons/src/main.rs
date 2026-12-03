@@ -25,7 +25,6 @@ fn work_area() -> (i32, i32) {
 fn work_area() -> (i32, i32) { (1920, 1040) }
 
 #[cfg_attr(not(feature = "window"), allow(dead_code, unused_imports))]
-#[cfg_attr(not(feature = "window"), allow(dead_code))]
 mod live;
 
 fn main() {
@@ -95,7 +94,7 @@ fn main() {
         let wh: Vec<&str> = a[3].split('x').collect();
         let (w, h) = (wh[0].parse().unwrap_or(600), wh.get(1).and_then(|v| v.parse().ok()).unwrap_or(1000));
         let host = nm_ui::launcher::Host::new(work_area());
-        match nm_ui::snapshot::bench(&a[2], w, h, a[4].parse().unwrap_or(60), a.get(5).map_or(false, |s| s == "still"), host) {
+        match nm_ui::snapshot::bench(&a[2], w, h, a[4].parse().unwrap_or(60), a.get(5).is_some_and(|s| s == "still"), host) {
             Ok(b) => {
                 let n = b.full.len().max(1);
                 for (name, ms, k) in nm_draw::prof::take() { println!("  {:<16} {:8.3} ms/frame {:8} calls/frame", name, ms / n as f64, k / n as u64); }

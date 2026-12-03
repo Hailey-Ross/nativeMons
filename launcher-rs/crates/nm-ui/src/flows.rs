@@ -103,13 +103,13 @@ pub fn search(source: &str, query: &str, page: i32) -> Result<(Vec<WallResult>, 
     let mk = |title: String, thumb: String, full: String, page: String, credit: String| WallResult { title, thumb, full, page, credit, pic: Mutex::new(None), failed: AtomicBool::new(false) };
     let more;
     if source == FAN {
-        more = root.get("meta").and_then(|m| js(m.get("last_page")).parse::<i32>().ok()).map_or(false, |last| page < last);
+        more = root.get("meta").and_then(|m| js(m.get("last_page")).parse::<i32>().ok()).is_some_and(|last| page < last);
         for d in root.get("data").and_then(|x| x.as_array()).into_iter().flatten() {
             let url = js(d.get("url"));
             list.push(mk(js(d.get("resolution")), js(d.get("thumbs").and_then(|t| t.get("large"))), js(d.get("path")), url.clone(), format!("From wallhaven.cc, {}", url)));
         }
     } else {
-        more = js(root.get("page_count")).parse::<i32>().map_or(false, |count| page < count);
+        more = js(root.get("page_count")).parse::<i32>().is_ok_and(|count| page < count);
         for d in root.get("results").and_then(|x| x.as_array()).into_iter().flatten() {
             let lic_id = js(d.get("license"));
             let mut lic = format!("CC {} {}", lic_id.to_uppercase(), js(d.get("license_version")));
@@ -121,13 +121,13 @@ pub fn search(source: &str, query: &str, page: i32) -> Result<(Vec<WallResult>, 
     Ok((list, more))
 }
 pub fn load_thumb(r: &WallResult) {
-    let got = (|| -> Option<Bitmap> {
+    let got = {
         let tmp = nm_core::proc::temp_dir().join(format!("nativemons-thumb-{}.bin", nm_core::proc::new_guid()));
         let ok = nm_core::net::download_file(&r.thumb, &tmp, None, &mut |_| {}).is_ok();
         let b = if ok { std::fs::read(&tmp).ok().and_then(|d| picture_from(&d)) } else { None };
         let _ = std::fs::remove_file(&tmp);
         b
-    })();
+    };
     match got { Some(b) => *r.pic.lock().unwrap() = Some(Arc::new(b)), None => r.failed.store(true, Ordering::SeqCst) }
     crate::sprites::ARRIVED.fetch_add(1, Ordering::SeqCst);
 }
@@ -405,7 +405,7 @@ impl Launcher {
                 p.items.push(channel); l.push(p); return;
             }
             let latest = u::latest();
-            if local.is_some() && latest.as_ref().map_or(false, |r| r.sha256.as_deref().map_or(false, |s| !s.is_empty())) {
+            if local.is_some() && latest.as_ref().is_some_and(|r| r.sha256.as_deref().is_some_and(|s| !s.is_empty())) {
                 p.body = Some(format!("This copy is {}, so updates aren't offered: a release could replace newer work.\n\nThe newest on {} is {}. Updating replaces this copy's launcher and engines with it; your saves and settings stay.", here, chosen, u::latest_label()));
                 p.items.push(Item::new("Update anyway", "", true).icon('\u{E896}').run(|l| { l.pages.pop(); l.start_update(); }));
                 p.items.push(Item::new("Not now", "", true).icon('\u{E711}').run(|l| { l.pages.pop(); }));
@@ -547,7 +547,7 @@ impl Launcher {
                 wallpaper::set_credit(&gid, &credit);
                 // Back to the game's own picture page, which now shows it.
                 while l.pages.len() > 1 && l.pages.last().unwrap().title != gtitle { l.pages.pop(); }
-                if l.pages.last().map_or(false, |p| p.title == gtitle) { l.rebuild_game_top(&gid); }
+                if l.pages.last().is_some_and(|p| p.title == gtitle) { l.rebuild_game_top(&gid); }
                 l.dirty = true;
             }));
             let page = r.page.clone();
@@ -599,7 +599,7 @@ impl Launcher {
             } else if r.is_none() {
                 let f = self.fonts.item_bold.clone();
                 self.w(g, "More", &f, accent_c, c, Center, Center, false);
-            } else if r.map_or(false, |r| r.failed.load(Ordering::SeqCst)) {
+            } else if r.is_some_and(|r| r.failed.load(Ordering::SeqCst)) {
                 let f = self.fonts.small.clone();
                 self.w(g, "Couldn't load", &f, PHONE_SUB, c, Center, Center, false);
             } else {

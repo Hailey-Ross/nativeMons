@@ -68,7 +68,7 @@ impl Hfd {
         self.e3 >>= 2;
     }
     fn double(&mut self) {
-        self.e1 += self.e1 + self.e2;
+        self.e1 = 2 * self.e1 + self.e2;
         self.e3 <<= 2;
         self.e2 = (self.e2 << 3) - self.e3;
     }

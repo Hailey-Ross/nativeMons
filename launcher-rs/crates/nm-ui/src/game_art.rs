@@ -58,7 +58,7 @@ fn chosen_town(c: &mut Cache, id: &str) -> PathBuf {
     if let Some(f) = c.town_chosen.get(id) { if f.is_file() { return f.clone(); } }
     let mut all = vec![town_file(id)];
     if let Ok(rd) = std::fs::read_dir(towns_dir(id)) {
-        let mut more: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("jpg"))).collect();
+        let mut more: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("jpg"))).collect();
         more.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
         all.extend(more);
     }
@@ -75,7 +75,7 @@ fn town_view(c: &Cache, id: &str) -> Vec<f32> {
     vec![0.5, 0.5, 1.0]
 }
 fn load(path: &std::path::Path) -> Option<Bitmap> {
-    let png = path.extension().map_or(false, |x| x.eq_ignore_ascii_case("png"));
+    let png = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("png"));
     if png { Bitmap::load_png(path).ok() } else { Bitmap::load_jpeg(path).ok() }
 }
 
@@ -163,7 +163,7 @@ pub fn draw_town(g: &mut Graphics, game_id: &str, screen: RectangleF, band: Rect
         let file = chosen_town(c, &id);
         // games.json's framing is for the home town; the others are centered, a little closer than their whole width.
         let view = if file == town_file(&id) { town_view(c, &id) } else { vec![0.5, 0.5, 1.4] };
-        if c.framed.as_ref().map_or(true, |f| f.0 != file) { c.framed = Some((file, Arc::new(feathered(&pic)), Arc::new(blurred(&pic)))); }
+        if c.framed.as_ref().is_none_or(|f| f.0 != file) { c.framed = Some((file, Arc::new(feathered(&pic)), Arc::new(blurred(&pic)))); }
         let f = c.framed.as_ref().unwrap();
         (view, f.1.clone(), f.2.clone())
     });
@@ -193,7 +193,7 @@ pub fn draw_own(g: &mut Graphics, id: &str, screen: RectangleF) -> bool {
     let Some(f) = own(id) else { return false };
     let t = std::fs::metadata(&f).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
     let pic = with(|c| {
-        if c.own.as_ref().map_or(true, |o| o.0 != f || o.1 != t) {
+        if c.own.as_ref().is_none_or(|o| o.0 != f || o.1 != t) {
             let img = load(&f).map(|img| {
                 let k = (1600.0 / img.width.max(img.height) as f32).min(1.0);
                 if k >= 1.0 { return img; }

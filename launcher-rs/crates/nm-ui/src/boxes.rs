@@ -76,9 +76,9 @@ impl BoxView {
 }
 
 pub fn has_box_save(g: &GameEntry) -> bool {
-    if g.engine() != "gen1" { return std::fs::metadata(nm_core::saves::master_of(g)).map_or(false, |m| m.is_file() && m.len() > 0); }
+    if g.engine() != "gen1" { return std::fs::metadata(nm_core::saves::master_of(g)).is_ok_and(|m| m.is_file() && m.len() > 0); }
     let dir = nm_core::engines::gen1_root().join("saves").join(g.gen1.as_deref().unwrap_or(""));
-    std::fs::read_dir(dir).map_or(false, |rd| rd.flatten().any(|e| { let n = e.file_name().to_string_lossy().to_lowercase(); n.ends_with(".lua") && !n.ends_with(".bak.lua") }))
+    std::fs::read_dir(dir).is_ok_and(|rd| rd.flatten().any(|e| { let n = e.file_name().to_string_lossy().to_lowercase(); n.ends_with(".lua") && !n.ends_with(".bak.lua") }))
 }
 
 /// LoadSide: a game's boxes from its save, read with mon-bridge.
@@ -134,7 +134,7 @@ pub fn choose_box_game(c: &crate::pages::Ctx, v: &BoxView, pane: usize) -> crate
     let showing = v.side[pane].as_ref().map(|s| s.game_id.clone()).unwrap_or_default();
     for g in c.lib.games.iter().filter(|g| g.save_tools() || (g.ctr.is_some() && nm_core::ctr3ds_saves::main(g).is_file())) {
         let has = has_box_save(g);
-        let other = v.side[1 - pane].as_ref().map_or(false, |s| s.game_id == g.id);
+        let other = v.side[1 - pane].as_ref().is_some_and(|s| s.game_id == g.id);
         let hint = if g.id == showing { "Showing now." } else if !has { "No save yet. Play and save once first." } else if other { "On the other side too: move between its boxes." } else { "" };
         let id = g.id.clone();
         let mut it = crate::model::Item::new(&g.title, hint, has || g.id == showing).icon('\u{E8AB}').run(move |l| {
@@ -227,7 +227,7 @@ impl Launcher {
             for i in 0..s.slots {
                 let r = RectangleF::new(gx + (i % COLS) as f32 * cell, gy + (i / COLS) as f32 * cell, cell, cell);
                 let inner = inflate(r, -cell * 0.06, -cell * 0.06);
-                let from_here = v.holding() && v.side[v.held_pane as usize].as_ref().map_or(false, |x| x.game_id == s.game_id) && v.held_box == bn && v.held_slot == i;
+                let from_here = v.holding() && v.side[v.held_pane as usize].as_ref().is_some_and(|x| x.game_id == s.game_id) && v.held_box == bn && v.held_slot == i;
                 if let Some(mon) = s.at(bn, i).filter(|_| !from_here) {
                     let key = format!("{}{}", if mon.shiny { "shiny/" } else { "" }, mon.dex);
                     // Sprites carry wide empty margins: drawn larger than the slot, the Pokemon itself fills it.
@@ -353,7 +353,7 @@ pub fn box_drop(v: &mut BoxView, to_pane: usize, to_slot: i32) -> Option<BoxOut>
 /// BoxAct: the pad and keys on the box screen. Returns a later step's flow to run, by its C# name.
 pub fn box_act(v: &mut BoxView, a: &str) -> Option<BoxOut> {
     const COLS: i32 = 6;
-    let Some(side) = v.side[v.pane as usize].clone() else { return None };
+    let side = v.side[v.pane as usize].clone()?;
     let count = side.slots;
     let rows = (count + COLS - 1) / COLS;
     let p = v.pane as usize;
@@ -368,7 +368,7 @@ pub fn box_act(v: &mut BoxView, a: &str) -> Option<BoxOut> {
         if v.cursor < 0 { v.turn_box(p, d); v.note = None; }
         else {
             let col = v.cursor % COLS + d;
-            if col >= 0 && col < COLS && v.cursor + d < count { v.cursor += d; v.col = col; }
+            if (0..COLS).contains(&col) && v.cursor + d < count { v.cursor += d; v.col = col; }
             else if v.wide && ((d > 0 && v.pane == 0) || (d < 0 && v.pane == 1)) {
                 // Side by side, the edge of one box leads into the other game's, on the same row.
                 let row = v.cursor / COLS;
@@ -440,7 +440,7 @@ impl Launcher {
         let v = self.top_box_view().unwrap();
         v.pane = pane as i32; v.cursor = slot; v.col = slot % 6;
         if v.holding() { let r = box_drop(v, pane, slot); v.swallow_click = true; self.dirty = true; self.box_outcome(r); return true; }
-        if v.side[pane].as_ref().map_or(true, |s| s.at(v.boxn[pane], slot).is_none()) { return true; }
+        if v.side[pane].as_ref().is_none_or(|s| s.at(v.boxn[pane], slot).is_none()) { return true; }
         v.held_pane = pane as i32; v.held_box = v.boxn[pane]; v.held_slot = slot; v.note = None;
         v.dragging = true; v.dragged = false; v.drag_start = at; v.drag = at;
         v.swallow_click = true;
@@ -518,7 +518,7 @@ mod tests {
         for &k in mons { s.mons.insert(k, BoxMon { species: format!("m{}", k), dex: k + 1, ..Default::default() }); }
         s
     }
-    fn view() -> BoxView { let mut v = BoxView::default(); v.side = [Some(side("a", &[0, 1, 7])), Some(side("b", &[0]))]; v }
+    fn view() -> BoxView { BoxView { side: [Some(side("a", &[0, 1, 7])), Some(side("b", &[0]))], ..Default::default() } }
 
     #[test]
     fn cursor_moves() {
@@ -542,9 +542,7 @@ mod tests {
     }
     #[test]
     fn one_save_never_shows_one_box_twice() {
-        let mut v = BoxView::default();
-        v.side = [Some(side("a", &[0])), Some(side("a", &[0]))];
-        v.pane = 1;
+        let mut v = BoxView { side: [Some(side("a", &[0])), Some(side("a", &[0]))], pane: 1, ..Default::default() };
         v.keep_apart(1); assert_eq!(v.boxn, [1, 0]);
         box_act(&mut v, "boxnext"); assert_eq!(v.boxn, [1, 2]);
         box_act(&mut v, "boxprev"); assert_eq!(v.boxn, [1, 0]);

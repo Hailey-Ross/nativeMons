@@ -33,7 +33,7 @@ pub fn main_window(pid: u32) -> Option<isize> {
         let (list, wm_pid) = (atom(c, "_NET_CLIENT_LIST")?, atom(c, "_NET_WM_PID")?);
         for w in prop32(c, root, list) {
             if prop32(c, w, wm_pid).first() != Some(&pid) { continue; }
-            let viewable = c.get_window_attributes(w).ok()?.reply().ok().map_or(false, |a| a.map_state == MapState::VIEWABLE);
+            let viewable = c.get_window_attributes(w).ok()?.reply().ok().is_some_and(|a| a.map_state == MapState::VIEWABLE);
             if viewable && prop32(c, w, AtomEnum::WM_TRANSIENT_FOR.into()).is_empty() { return Some(w as isize); }
         }
         None
@@ -97,7 +97,7 @@ pub fn grab(pid: u32) -> Option<(i32, i32, Vec<u32>)> {
         Some((width, height, to_argb(&img.data, (width * height) as usize)))
     })
 }
-fn to_argb(data: &[u8], n: usize) -> Vec<u32> { data.chunks_exact(4).take(n).map(|p| u32::from_le_bytes([p[0], p[1], p[2], 0xFF])).collect() }
+fn to_argb(data: &[u8], n: usize) -> Vec<u32> { data.as_chunks::<4>().0.iter().take(n).map(|p| u32::from_le_bytes([p[0], p[1], p[2], 0xFF])).collect() }
 
 #[cfg(test)]
 mod tests {

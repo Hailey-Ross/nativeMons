@@ -92,7 +92,7 @@ impl Launcher {
     }
     /// ImproveFromShared: built games whose shared list grew since their build, rebuilt quietly when the launcher is idle.
     pub fn improve_from_shared(&mut self) {
-        if !recomp::installed() || self.job || saves::running_games(&self.ctx().lib.games) != "" { return; }
+        if !recomp::installed() || self.job || !saves::running_games(&self.ctx().lib.games).is_empty() { return; }
         let old: Vec<GameEntry> = self.ctx().lib.games.iter().filter(|g| g.on_recomp() && g.engine() == "recomp" && recomp::built(g) && recomp::state(g) == "old").cloned().collect();
         if !old.is_empty() { self.build_quietly(&old); }
     }
@@ -101,7 +101,7 @@ impl Launcher {
     pub fn ask_about_encrypted(&mut self) {
         let f = config::state().join("patch-asked.txt");
         let asked: Vec<String> = std::fs::read_to_string(&f).map(|t| config::lines(&t).into_iter().map(String::from).collect()).unwrap_or_default();
-        let found: Vec<GameEntry> = self.ctx().lib.games.iter().filter(|g| g.fulldex_rom.as_ref().map_or(false, |r| library::needs_patch(Some(r.as_str())) && !asked.contains(r))).cloned().collect();
+        let found: Vec<GameEntry> = self.ctx().lib.games.iter().filter(|g| g.fulldex_rom.as_ref().is_some_and(|r| library::needs_patch(Some(r.as_str())) && !asked.contains(r))).cloned().collect();
         if found.is_empty() { return; }
         append_lines(&f, &found.iter().map(|g| g.fulldex_rom.clone().unwrap_or_default()).collect::<Vec<_>>());
         let mut p = Page::new(&if found.len() == 1 { format!("Patch {}?", found[0].title) } else { format!("Patch {} games?", found.len()) });
@@ -158,7 +158,7 @@ impl Launcher {
         if !self.hooks.replay && self.ctx.is_some() {
             // A launcher left open still finds out (the C# does it with the 6-hourly update check).
             let now = std::time::Instant::now();
-            let due = self.jobs.hints_at.map_or(false, |at| now.duration_since(at).as_secs() >= 6 * 3600);
+            let due = self.jobs.hints_at.is_some_and(|at| now.duration_since(at).as_secs() >= 6 * 3600);
             if self.jobs.hints_at.is_none() { self.jobs.hints_at = Some(now); }
             if due && !self.job && recomp::installed() && self.jobs.hints_rx.is_none() {
                 self.jobs.hints_at = Some(now);
@@ -167,7 +167,7 @@ impl Launcher {
                 std::thread::spawn(move || { refresh_shared_hints(&games); let _ = tx.send(()); });
                 self.jobs.hints_rx = Some(rx);
             }
-            if self.jobs.hints_rx.as_ref().map_or(false, |r| r.try_recv().is_ok()) { self.jobs.hints_rx = None; self.improve_from_shared(); }
+            if self.jobs.hints_rx.as_ref().is_some_and(|r| r.try_recv().is_ok()) { self.jobs.hints_rx = None; self.improve_from_shared(); }
         }
         let b = recomp::banner();
         let Some(title) = b.title.clone() else { return };
@@ -188,7 +188,7 @@ impl Launcher {
             let lines: Vec<String> = std::fs::read_to_string(recomp::hints_file(&gw)).map(|t| config::lines(&t).into_iter().map(String::from).collect()).map_err(|e| e.to_string())?;
             Ok((true, nm_core::submit::zakuro_hints(&code, &lines)))
         }, move |l, r| {
-            if replay && r.as_ref().map_or(false, |x| x.0) { l.todo("Submit.ZakuroHints"); }
+            if replay && r.as_ref().is_ok_and(|x| x.0) { l.todo("Submit.ZakuroHints"); }
             match r.and_then(|x| x.1) {
                 Err(x) => l.show_text("Not sent", &format!("Your list wasn't sent: {}.\n\nIt's kept on this PC; you can share it again from the game's page, or through GitHub.", x)),
                 Ok(receipt) => l.show_text("Sent, thank you!", &format!("Your findings for {} are on their way. They're checked, then go into the shared lists every launcher downloads.\n\nReceipt: {}", title, receipt)),
@@ -205,7 +205,7 @@ impl Launcher {
             let file = match &id { Some(c) if !replay => Some(recomp::share_file(&gw, c).map_err(|e| e.to_string())?), _ => None };
             Ok((id, file))
         }, move |l, r| {
-            if replay && r.as_ref().map_or(false, |x| x.0.is_some()) { l.todo("Recomp.ShareFile"); }
+            if replay && r.as_ref().is_ok_and(|x| x.0.is_some()) { l.todo("Recomp.ShareFile"); }
             let (id, file) = match r { Ok((Some(i), Some(f))) => (i, f), Ok(_) => { l.show_text("Couldn't prepare it", "The game's code version couldn't be read."); return; } Err(x) => { l.show_text("Couldn't prepare it", &x); return; } };
             l.effects.push(Effect::OpenFolder(file.display().to_string()));
             let url = format!("https://github.com/Hailey-Ross/nativeMons/issues/new?template=zakuro-hints.yml&title={}&game={}&code={}&versions={}",

@@ -50,7 +50,7 @@ fn parent(f: &str) -> String { Path::new(f).parent().map(|d| d.to_string_lossy()
 pub fn dir(g: &GameEntry) -> Option<String> { exe(g).map(|e| parent(&e)) }
 /// OwnDir: the launcher's own copy's folder.
 pub fn own_dir(g: &GameEntry) -> Option<String> { own_exe(g).map(|e| parent(&e.to_string_lossy())) }
-pub fn installed(g: &GameEntry) -> bool { exe(g).map_or(false, |e| Path::new(&e).is_file()) }
+pub fn installed(g: &GameEntry) -> bool { exe(g).is_some_and(|e| Path::new(&e).is_file()) }
 /// GameSaveDir: where the game keeps its saves itself (the roaming application data folder).
 /// NATIVEMONS_TEST_PC_SAVES (tests only) stands in for the roaming folder, so a test never reads the player's saves.
 pub fn game_save_dir(g: &GameEntry) -> PathBuf {
@@ -160,7 +160,7 @@ fn run_git(args: &str, dir: Option<&Path>, line: &mut dyn FnMut(&str)) -> std::i
     Ok(child.wait()?.code().unwrap_or(-1))
 }
 fn rxdata(dir: &Path) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().map_or(false, |x| x.eq_ignore_ascii_case("rxdata"))).collect()).unwrap_or_default();
+    let mut v: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("rxdata"))).collect()).unwrap_or_default();
     v.sort();
     v
 }

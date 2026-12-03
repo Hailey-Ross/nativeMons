@@ -16,3 +16,6 @@ window = ["nm-platform/sdl"]
 # The exe packages ship as NativeMonsLauncher.exe: the window, and no console (Windows subsystem, as the C# winexe).
 shipped = ["window"]
 prof = ["nm-draw/prof"]
+
+[lints]
+workspace = true

@@ -484,7 +484,7 @@ impl Graphics {
                 // A linear gradient (no Blend) under a transform that keeps rows level: along a row its color is
                 // monotone per channel within one tile, so equal colors at two pixels hold for all between. Runs of one
                 // color are found by galloping and halving, then blended; the colors are the per-pixel ones.
-                let level = inv.as_ref().map_or(true, |mm| mm.0.ky == 0.0);
+                let level = inv.as_ref().is_none_or(|mm| mm.0.ky == 0.0);
                 if let (true, Prepared::Linear(lg, k, Some(e))) = (level, &prep) {
                     if lg.blend.is_empty() {
                         let (lg, k, e) = (*lg, *k, *e);
@@ -506,7 +506,7 @@ impl Graphics {
                         };
                         let mut row: Option<(i32, i32, i32, Option<&[u8]>)> = None;
                         for &(y, x, lo, packed) in runs.iter() {
-                            if row.map_or(true, |r| r.0 != y) { row = span(y).map(|(a, b, m)| (y, a, b, m)); }
+                            if row.is_none_or(|r| r.0 != y) { row = span(y).map(|(a, b, m)| (y, a, b, m)); }
                             let Some((_, x0, x1, m)) = row else { continue };
                             let crow = &cov.data[((y - cov.y0) * cov.w + (x0 - cov.x0)) as usize..((y - cov.y0) * cov.w + (x1 - cov.x0)) as usize];
                             let pm = [packed >> 24, (packed >> 16) & 255, (packed >> 8) & 255, packed & 255];
@@ -526,7 +526,7 @@ impl Graphics {
                     let crow = &cov.data[((y - cov.y0) * cov.w + (x0 - cov.x0)) as usize..((y - cov.y0) * cov.w + (x1 - cov.x0)) as usize];
                     for k in 0..crow.len() {
                         let n = crow[k];
-                        if n == 0 || m.map_or(false, |m| m[k] == 0) { continue; }
+                        if n == 0 || m.is_some_and(|m| m[k] == 0) { continue; }
                         let x = x0 + k as i32;
                         let dev = PointF::new(x as f32 - off, y as f32 - off);
                         let p = inv.as_ref().map_or(dev, |mm| mm.apply(dev));
@@ -557,7 +557,7 @@ impl Graphics {
             let mut run: Option<i32> = None;
             for x in cov.x0..=cov.x0 + cov.w {
                 let i = (y * self.bmp.width + x.min(self.bmp.width - 1)) as usize;
-                let inside = x < cov.x0 + cov.w && cov.get(x, y) > 0 && self.clip.as_ref().map_or(true, |c| c.at(x, y));
+                let inside = x < cov.x0 + cov.w && cov.get(x, y) > 0 && self.clip.as_ref().is_none_or(|c| c.at(x, y));
                 let stacked = inside && translucent && self.grad_mask[i];
                 if stacked && run.is_none() { run = Some(x); }
                 if !stacked { if let Some(s) = run.take() { self.accepted.push(("gradient-stack", s, y, x - s, 1)); } }
@@ -573,7 +573,7 @@ impl Graphics {
         let full = cov.full;
         for y in cov.y0..cov.y0 + cov.h {
             for x in cov.x0..cov.x0 + cov.w {
-                if cov.get(x, y) as i32 == full as i32 && self.clip.as_ref().map_or(true, |c| c.at(x, y)) { self.grad_mask[(y * self.bmp.width + x) as usize] = false; }
+                if cov.get(x, y) as i32 == full as i32 && self.clip.as_ref().is_none_or(|c| c.at(x, y)) { self.grad_mask[(y * self.bmp.width + x) as usize] = false; }
             }
         }
     }
@@ -700,7 +700,6 @@ impl Graphics {
                 }
             }
         }
-        drop(_w);
         let b = Brush::Solid(pen.color);
         self.fill_owned(polys, FillMode::Winding, &b);
     }
@@ -771,8 +770,8 @@ impl Graphics {
         let tf = if near { Matrix(tiny_skia::Transform::from_translate(m.0.tx, m.0.ty)) } else { m };
         let polys: Polys = flatten(path, &tf, self.offset(), &self.flat).into_iter().map(|p| p.0).collect();
         crate::flatten::ALIASED.with(|a| a.set(false));
-        let cov = if all_ceil { rasterize_aliased(&polys, path.fill_mode, self.bound()) } else { crate::raster::rasterize_region(&polys, path.fill_mode, self.bound()) };
-        cov
+        
+        if all_ceil { rasterize_aliased(&polys, path.fill_mode, self.bound()) } else { crate::raster::rasterize_region(&polys, path.fill_mode, self.bound()) }
     }
     fn intersect_clip(&mut self, cov: Coverage) {
         let _p = crate::prof::span("intersect_clip");
@@ -851,7 +850,7 @@ impl Graphics {
     }
     pub fn reset_clip(&mut self) { self.clip = None; }
     /// Whether device pixel (x, y) is inside the clip (true with none).
-    pub fn clip_at(&self, x: i32, y: i32) -> bool { self.clip.as_ref().map_or(true, |c| c.at(x, y)) }
+    pub fn clip_at(&self, x: i32, y: i32) -> bool { self.clip.as_ref().is_none_or(|c| c.at(x, y)) }
 
     /// VisibleClipBounds, in world coordinates.
     pub fn visible_clip_bounds(&self) -> RectangleF {
@@ -928,7 +927,7 @@ impl Graphics {
                     let cov = a[(j * gw + i) as usize] as u32;
                     if cov == 0 || x < lx0 || y < ly0 || x >= lx1 || y >= ly1 { continue; }
                     let k = (y * self.bmp.width + x) as usize;
-                    if self.clip.as_ref().map_or(false, |c| !c.at(x, y)) { continue; }
+                    if self.clip.as_ref().is_some_and(|c| !c.at(x, y)) { continue; }
                     self.bmp.data[k] = blend(self.bmp.data[k], c, cov);
                 }
             }
@@ -984,7 +983,7 @@ impl Graphics {
                 let v = (w.y - r.y) / r.height * sh;
                 if u < 0.0 || v < 0.0 || u >= sw || v >= sh { continue; }
                 let i = (dy * self.bmp.width + dx) as usize;
-                if self.clip.as_ref().map_or(false, |c| !c.at(dx, dy)) { continue; }
+                if self.clip.as_ref().is_some_and(|c| !c.at(dx, dy)) { continue; }
                 let src = img.get(pick(&ax, dx, u, img.width), match ay { Some((d0, start, step)) => ((start + (dy as i64 - d0) * step) >> 28).clamp(0, img.height as i64 - 1) as i32, None => v as i32 });
                 if src.a == 255 { self.unmark_px(i); }
                 self.bmp.data[i] = blend(self.bmp.data[i], img.get(pick(&ax, dx, u, img.width), match ay { Some((d0, start, step)) => ((start + (dy as i64 - d0) * step) >> 28).clamp(0, img.height as i64 - 1) as i32, None => v as i32 }), 255);
@@ -1032,7 +1031,7 @@ impl Graphics {
                 let v = if r.height == sh { w.y - r.y } else { (w.y - r.y) / r.height * sh };
                 if u < 0.0 || v < 0.0 || u >= sw || v >= sh { continue; }
                 let i = (dy * self.bmp.width + dx) as usize;
-                if self.clip.as_ref().map_or(false, |c| !c.at(dx, dy)) { continue; }
+                if self.clip.as_ref().is_some_and(|c| !c.at(dx, dy)) { continue; }
                 let (fu, fv) = (u, v);
                 let (ix, iy) = (fu.floor() as i32, fv.floor() as i32);
                 let (ax, ay) = (fu - ix as f32, fv - iy as f32);
@@ -1105,7 +1104,7 @@ impl Graphics {
                 for (x, l) in line.iter_mut().enumerate() { let p = pm[base + x]; for c in 0..4 { l[c] += p[c] * w; } }
             }
             for (xi, dx) in (x0..x1).enumerate() {
-                if self.clip.as_ref().map_or(false, |c| !c.at(dx, dy)) { continue; }
+                if self.clip.as_ref().is_some_and(|c| !c.at(dx, dy)) { continue; }
                 let (cx0, cw) = &cols[xi];
                 let mut acc = [0f64; 4];
                 for (k, w) in cw.iter().enumerate() {
@@ -1143,7 +1142,7 @@ impl Graphics {
                 let (x1, y1) = (((dx + dw).ceil() as i32).min(bounds.2).min(sx + img.width), ((dy + dh).ceil() as i32).min(bounds.3).min(sy + img.height));
                 for y in y0..y1 {
                     for x in x0..x1 {
-                        if self.clip.as_ref().map_or(false, |c| !c.at(x, y)) { continue; }
+                        if self.clip.as_ref().is_some_and(|c| !c.at(x, y)) { continue; }
                         let p = crate::bicubic::premul(img.data[((y - sy) * img.width + x - sx) as usize]).map(|v| v as u8);
                         self.put_pm(x, y, p);
                     }
@@ -1155,7 +1154,7 @@ impl Graphics {
             for y in y0..y1 {
                 for x in x0..x1 {
                     let p = px[(y - y0) as usize * w + (x - x0) as usize];
-                    if self.clip.as_ref().map_or(false, |c| !c.at(x, y)) { continue; }
+                    if self.clip.as_ref().is_some_and(|c| !c.at(x, y)) { continue; }
                     self.put_pm(x, y, p);
                 }
             }
@@ -1167,7 +1166,7 @@ impl Graphics {
         let pre = crate::bicubic::prescale(&img.data, img.width, img.height, pw, ph);
         for y in by0..by1 {
             for x in bx0..bx1 {
-                if self.clip.as_ref().map_or(false, |c| !c.at(x, y)) { continue; }
+                if self.clip.as_ref().is_some_and(|c| !c.at(x, y)) { continue; }
                 let q = inv.apply(PointF::new(x as f32, y as f32));
                 let (u, v) = ((q.x - r.x) as f64 * pw as f64 / r.width as f64, (q.y - r.y) as f64 * ph as f64 / r.height as f64);
                 if u <= -2.0 || v <= -2.0 || u >= pw as f64 + 1.0 || v >= ph as f64 + 1.0 { continue; }
@@ -1229,7 +1228,7 @@ impl Graphics {
             let src = &img.data[(sy * img.width) as usize..((sy + 1) * img.width) as usize];
             for sx in sx0..sx1 {
                 let dx = ox + sx;
-                if self.clip.as_ref().map_or(false, |c| !c.at(dx, dy)) { continue; }
+                if self.clip.as_ref().is_some_and(|c| !c.at(dx, dy)) { continue; }
                 let i = (dy * bw + dx) as usize;
                 let v = src[sx as usize];
                 if v >> 24 == 255 { self.unmark_px(i); }

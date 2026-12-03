@@ -18,7 +18,7 @@ const ZIG_SHA256: &str = "b5663f69581dcf391293fbf16c06cb80d81d806545ce618b4d0bab
 fn zakuro_dir() -> PathBuf { config::zakuro().parent().map(|p| p.to_path_buf()).unwrap_or_default() }
 pub fn tool() -> PathBuf { zakuro_dir().join(crate::config::paths().exe("nativemons-recomp")) }
 pub fn installed() -> bool { config::zakuro().is_file() && tool().is_file() }
-pub fn supports(g: &GameEntry) -> bool { g.ctr.as_deref().map_or(false, |c| TITLES.contains(&c.to_uppercase().as_str())) }
+pub fn supports(g: &GameEntry) -> bool { g.ctr.as_deref().is_some_and(|c| TITLES.contains(&c.to_uppercase().as_str())) }
 pub fn dir() -> PathBuf { crate::ctr3ds_saves::root().join("recomp") }
 fn ctr(g: &GameEntry) -> String { g.ctr.as_deref().unwrap_or("").to_uppercase() }
 fn plain(g: &GameEntry) -> String { g.ctr_plain_rom.clone().unwrap_or_default() }
@@ -57,7 +57,7 @@ pub fn state(g: &GameEntry) -> String {
     let lib = library_of(g);
     let stamp = if stamp_of(g).is_file() { match read_lines(&stamp_of(g)) { Some(x) => x, None => return "missing".into() } } else { Vec::new() };
     if !lib.is_file() || stamp.is_empty() || stamp[0].trim() != rom_key(g) { return "missing".into(); }
-    let mut better = stamp.len() > 1 && stamp[1].trim().parse::<i32>().map_or(false, |covered| hint_count(g) - covered >= IMPROVE_AFTER);
+    let mut better = stamp.len() > 1 && stamp[1].trim().parse::<i32>().is_ok_and(|covered| hint_count(g) - covered >= IMPROVE_AFTER);
     let sk = shared_key(g);
     if !sk.is_empty() && (stamp.len() < 3 || stamp[2].trim() != sk) { better = true; }
     let key = format!("{}|{}|{}", s(&lib), crate::library::last_write_ticks(&lib), crate::library::last_write_ticks(&tool()));
@@ -248,7 +248,7 @@ fn used_shared(library: &Path) -> String {
 }
 fn has_list_for(g: &GameEntry, dir: &Path) -> bool {
     let pre = format!("{}-", ctr(g));
-    hints_files(dir).iter().any(|p| p.file_name().map_or(false, |n| n.to_string_lossy().to_uppercase().starts_with(&pre)))
+    hints_files(dir).iter().any(|p| p.file_name().is_some_and(|n| n.to_string_lossy().to_uppercase().starts_with(&pre)))
 }
 /// A "?" left by a first build becomes the key of the list it took in (the code id is read now, once).
 fn settle_key(g: &GameEntry, used: String) -> String {
@@ -314,11 +314,11 @@ fn suspend_one(pid: u32, on: bool) {
 fn suspend_one(pid: u32, on: bool) { let _ = proc::run(&StartInfo::new("kill", &format!("-{} {}", if on { "STOP" } else { "CONT" }, pid)), 5); }
 pub fn quiet_progress() -> f32 { f32::from_bits(PROGRESS.load(Ordering::SeqCst)) }
 fn set_progress(p: f32) { PROGRESS.store(p.to_bits(), Ordering::SeqCst); }
-pub fn banner_showing() -> bool { let b = banner(); b.running || b.done_ago.map_or(false, |a| a < 5.0) }
+pub fn banner_showing() -> bool { let b = banner(); b.running || b.done_ago.is_some_and(|a| a < 5.0) }
 pub fn busy() -> bool { QUIET.lock().unwrap().is_some() }
 fn next(g: &GameEntry) -> PathBuf { plus(&library_of(g), ".next") }
 fn quiet_work() -> PathBuf { dir().join("work-quiet") }
-pub fn improving(g: &GameEntry) -> bool { QUIET.lock().unwrap().as_ref().map_or(false, |q| q.game.id == g.id) }
+pub fn improving(g: &GameEntry) -> bool { QUIET.lock().unwrap().as_ref().is_some_and(|q| q.game.id == g.id) }
 pub fn queued(g: &GameEntry) -> bool { QUEUED.lock().unwrap().iter().any(|x| x.id == g.id) }
 /// New games found at start-up, built one by one in the background.
 pub fn build_quietly(games: &[GameEntry]) {
@@ -428,7 +428,7 @@ pub fn stop(pid: u32) {
 fn prune_cache(cap: u64) {
     let Ok(rd) = std::fs::read_dir(cache()) else { return };
     let mut files: Vec<(PathBuf, u64, i64)> = rd.flatten().filter(|e| e.path().is_file()).map(|e| { let p = e.path(); let len = e.metadata().map(|m| m.len()).unwrap_or(0); let t = crate::library::last_write_ticks(&p); (p, len, t) }).collect();
-    files.sort_by(|a, b| b.2.cmp(&a.2));
+    files.sort_by_key(|f| std::cmp::Reverse(f.2));
     let mut total = 0u64;
     for (p, len, _) in files {
         total += len;
@@ -457,9 +457,7 @@ mod tests {
         // The same state folder as submit's test: both set it, so it must be the same value.
         std::env::set_var("NATIVEMONS_STATE", std::env::temp_dir().join(format!("nm-submit-{}", std::process::id())));
         let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
-        let mut g = GameEntry::default();
-        g.id = "y".into();
-        g.ctr = Some("0004000000055E00".into());
+        let mut g = GameEntry { id: "y".into(), ctr: Some("0004000000055E00".into()), ..Default::default() };
         let list = shared_dir().join("0004000000055E00-44AAED65F8BC70C9.hints");
         std::fs::create_dir_all(shared_dir()).unwrap();
         std::fs::write(&list, "00100000\n").unwrap();
@@ -503,8 +501,7 @@ mod pause_tests {
         std::thread::sleep(std::time::Duration::from_millis(400));
         assert_eq!(n.load(Ordering::SeqCst), a, "output while paused");
         // While paused, an improvement waits in the queue instead of starting.
-        let mut g = GameEntry::default();
-        g.id = "pause-test".into();
+        let g = GameEntry { id: "pause-test".into(), ..Default::default() };
         improve_quietly(&g);
         assert!(queued(&g));
         QUEUED.lock().unwrap().clear();

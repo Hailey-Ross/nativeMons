@@ -63,7 +63,7 @@ fn dex_print(g: &GameEntry) -> String {
 /// IfSaves: Infinite Fusion's saves (*.rxdata), in name order ignoring case.
 fn if_saves(g: &GameEntry) -> Vec<std::path::PathBuf> {
     let mut l: Vec<std::path::PathBuf> = std::fs::read_dir(nm_core::pc_games::save_dir(g)).map(|rd| rd.flatten().map(|e| e.path())
-        .filter(|p| p.is_file() && p.extension().map_or(false, |x| x.to_string_lossy().eq_ignore_ascii_case("rxdata"))).collect()).unwrap_or_default();
+        .filter(|p| p.is_file() && p.extension().is_some_and(|x| x.to_string_lossy().eq_ignore_ascii_case("rxdata"))).collect()).unwrap_or_default();
     l.sort_by_key(|p| p.to_string_lossy().to_uppercase());
     l
 }
@@ -122,7 +122,7 @@ fn load_dex_of(games: &[GameEntry], stop: Option<&dyn Fn() -> bool>) -> Result<D
     }
     let mut changed = false;
     for g in games.iter().filter(|g| reads_dex(g)) {
-        if stop.map_or(false, |f| f()) { break; }
+        if stop.is_some_and(|f| f()) { break; }
         let print = dex_print(g);
         if kept.iter().any(|k| k.0 == g.id && k.1 == print) { continue; }
         let d = if g.pc.is_some() { if_dex(g, &dex.names) } else { nm_core::saves::dex_in_all_saves(games, g) };
@@ -146,7 +146,7 @@ fn load_dex_of(games: &[GameEntry], stop: Option<&dyn Fn() -> bool>) -> Result<D
 impl Dex {
     pub fn name(&self, id: i32) -> String { self.names.get(&id).cloned().unwrap_or_else(|| format!("#{}", id)) }
     fn of<'a>(&'a self, c: &'a Ctx, only: Option<&'a str>) -> impl Iterator<Item = &'a DexGame> + 'a {
-        self.by.iter().filter(move |(id, _)| match only { Some(o) => id == o, None => c.lib.games.iter().find(|g| &g.id == id).map_or(false, counts_in_collection) }).map(|(_, d)| d)
+        self.by.iter().filter(move |(id, _)| match only { Some(o) => id == o, None => c.lib.games.iter().find(|g| &g.id == id).is_some_and(counts_in_collection) }).map(|(_, d)| d)
     }
     pub fn caught(&self, c: &Ctx, id: i32, only: Option<&str>) -> bool { self.of(c, only).any(|d| d.caught.contains(&id)) }
     pub fn seen(&self, c: &Ctx, id: i32, only: Option<&str>) -> bool { self.of(c, only).any(|d| d.seen.contains(&id) || d.caught.contains(&id)) }
@@ -248,7 +248,7 @@ pub fn dex_games_page(c: &Ctx, d: &Dex) -> Page {
         let saves = nm_core::save_sets::all(g).len();
         it.info = if has.is_some() { format!("{}, out of the {} entries in this game.", if saves > 1 { format!("Different Pokemon caught across your {} saves", saves) } else { "Caught in this save".into() }, g.dex) } else { "No save to read yet. Play and save once.".into() };
         if let Some(x) = has {
-            let only = x.caught.iter().filter(|n| !d.by.iter().any(|(o, od)| o != &g.id && c.lib.games.iter().find(|q| &q.id == o).map_or(false, counts_in_collection) && od.caught.contains(n))).count();
+            let only = x.caught.iter().filter(|n| !d.by.iter().any(|(o, od)| o != &g.id && c.lib.games.iter().find(|q| &q.id == o).is_some_and(counts_in_collection) && od.caught.contains(n))).count();
             it.records = vec![format!("Only here: {}", only)];
         }
         p.items.push(it);
@@ -496,7 +496,7 @@ pub fn dex_info(id: i32) -> Option<DexInfo> {
     let spaces = regex::Regex::new(" +").unwrap();
     for row in species["flavor_text_entries"].as_array().cloned().unwrap_or_default() {
         if name(&row, "language") != "en" { continue; }
-        let text = row["flavor_text"].as_str().unwrap_or("").replace("-\n", "-").replace('\n', " ").replace('\u{c}', " ").replace("\u{ad} ", "").replace("POK\u{e9}MON", "Pok\u{e9}mon").replace("POKeMON", "Pok\u{e9}mon");
+        let text = row["flavor_text"].as_str().unwrap_or("").replace("-\n", "-").replace(['\n', '\u{c}'], " ").replace("\u{ad} ", "").replace("POK\u{e9}MON", "Pok\u{e9}mon").replace("POKeMON", "Pok\u{e9}mon");
         let v = name(&row, "version");
         let t = spaces.replace_all(&text, " ").trim().to_string();
         match info.flavor.iter_mut().find(|(k, _)| *k == v) { Some(e) => e.1 = t, None => info.flavor.push((v, t)) }
@@ -602,7 +602,7 @@ pub fn dex_entry_page(c: &Ctx, d: &Dex, id: i32, only: Option<&str>) -> Page {
     let key = |g: &GameEntry| { let gid = g.base_id.clone().unwrap_or_else(|| g.id.clone()); if gid == "black2" { "black-2".to_string() } else if gid == "white2" { "white-2".to_string() } else { gid } };
     let mut from: Vec<(String, String, i32)> = d.by.iter().filter(|(_, x)| x.caught.contains(&id)).filter_map(|(gid, _)| c.lib.games.iter().find(|g| &g.id == gid)).map(|g| (key(g), g.title.clone(), g.dex)).collect();
     from.extend(c.lib.games.iter().rev().map(|g| (key(g), g.title.clone(), g.dex)));
-    let mut rows: Vec<(String, Theme, bool, bool)> = d.by.iter().filter(|(gid, x)| match only { Some(o) => gid == o, None => c.lib.games.iter().find(|g| &g.id == gid).map_or(false, counts_in_collection) } && (x.caught.contains(&id) || x.seen.contains(&id)))
+    let mut rows: Vec<(String, Theme, bool, bool)> = d.by.iter().filter(|(gid, x)| match only { Some(o) => gid == o, None => c.lib.games.iter().find(|g| &g.id == gid).is_some_and(counts_in_collection) } && (x.caught.contains(&id) || x.seen.contains(&id)))
         .filter_map(|(gid, x)| c.lib.games.iter().find(|g| &g.id == gid).map(|g| (g.title.clone(), theme_of(g), x.caught.contains(&id), x.shiny.contains(&id)))).collect();
     rows.sort_by_key(|r| if r.2 { 0 } else { 1 });
     p.dex_entry = Some(std::rc::Rc::new(DexEntry { caught: d.caught(c, id, only), flavor_from: from, rows, badges: Vec::new() }));

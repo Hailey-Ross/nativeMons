@@ -311,7 +311,7 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
     if engines.len() > 1 {
         p.items.push(Item::new(&format!("Engine: {}", engine_short(&engine, Some(g))), "", true).icon('\u{E72C}').info(&format!("{} plays with {}. Select to choose from its {} engines.", g.title, engine_name(&engine, Some(g)), engines.len())).run({ let id = id(); move |l| l.push_game(&id, |_, g| engine_page(g)) }));
     }
-    if g.ctr.is_some() && g.ctr_plain_rom.as_deref().map_or(false, nm_core::ctr_header_fix::needs) {
+    if g.ctr.is_some() && g.ctr_plain_rom.as_deref().is_some_and(nm_core::ctr_header_fix::needs) {
         p.items.push(Item::new("Fix 3DS header", "", true).icon('\u{E90F}').info("Your dump is decrypted, but its header still says encrypted, which 3DSrecomp+Zakuro refuses. The fix changes a few bytes, with a backup.").run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::more_pages::header_fix_page(&[g], None)) }));
     } else if g.ctr.is_some() && nm_core::ctr_header_fix::can_undo(g.ctr_plain_rom.as_deref()) {
         let (gid, rom) = (id(), g.ctr_plain_rom.clone().unwrap_or_default());
@@ -522,7 +522,7 @@ pub fn screenshots_page(c: &Ctx) -> Page {
     if config::nativeplat().is_file() { list.push(("nativeplat".into(), config::nativeplat().parent().map(|d| d.to_path_buf()).unwrap_or_default().join("userdata").join("screenshots"))); }
     let _ = c;
     for (key, dir) in list {
-        let n = std::fs::read_dir(&dir).map(|r| r.flatten().filter(|e| e.path().extension().map_or(false, |x| x.eq_ignore_ascii_case("png"))).count()).unwrap_or(0);
+        let n = std::fs::read_dir(&dir).map(|r| r.flatten().filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("png"))).count()).unwrap_or(0);
         let k = if key == "nativeplat" { "F12" } else { "F8" };
         let count = if n == 0 { format!("None yet: press {} in the game.", k) } else { format!("{}{}, taken with {}.", n, if n == 1 { " picture" } else { " pictures" }, k) };
         let d = dir.to_string_lossy().into_owned();
@@ -560,7 +560,7 @@ pub fn emu_page() -> Page {
     let chosen = emu3ds::default();
     for e in emu3ds::ALL.iter() {
         let (upstream, _, rec, notes) = emu_info(e.id);
-        let state = if e.installed() { if chosen.map_or(false, |c| c.id == e.id) { "Plays your 3DS games" } else { "Installed" } } else { "Not installed" };
+        let state = if e.installed() { if chosen.is_some_and(|c| c.id == e.id) { "Plays your 3DS games" } else { "Installed" } } else { "Not installed" };
         let mut it = Item::new(&format!("{}{}", e.short, if rec { " (recommended)" } else { " (backup)" }), &format!("{}.", state), true).run({ let id = e.id.to_string(); move |l| if let Some(e) = emu3ds::ALL.iter().find(|x| x.id == id) { l.push(emu_detail_page(e)); } }).icon('\u{E7F4}').tint(APP_COLORS[app("Emu")]).info(notes);
         it.tile_hint = state.into();
         it.records = vec![format!("Name: {}", e.name), format!("Based on: github.com/{}", upstream), format!("Built at: github.com/{}", e.repo.unwrap_or(""))];
@@ -573,7 +573,7 @@ pub fn emu_detail_page(e: &emu3ds::Emu3ds) -> Page {
     let mut p = Page::new(e.short);
     let (_, size, _, notes) = emu_info(e.id);
     let have = e.installed();
-    let is_default = have && emu3ds::default().map_or(false, |d| d.id == e.id);
+    let is_default = have && emu3ds::default().is_some_and(|d| d.id == e.id);
     p.body = Some(format!("{}\n\n{}", e.name, notes));
     p.fit_body = true;
     let can = emu3ds::can_download(e);
@@ -693,19 +693,28 @@ fn options_again(l: &mut crate::launcher::Launcher, gid: &Option<String>) {
     again.scroll_row = was.scroll_row;
     l.push(again);
 }
-fn option_by_key(key: &str) -> Option<GameOption> { game_options_all().into_iter().find(|o| o.key == key) }
+fn option_by_key(key: &str, g: Option<&GameEntry>) -> Option<GameOption> { game_options_for(g).into_iter().find(|o| o.key == key) }
+/// The options with a game's own choices: Gen 2 has eight text frames.
+fn game_options_for(g: Option<&GameEntry>) -> Vec<GameOption> {
+    let mut all = game_options_all();
+    if let Some(g) = g {
+        let n = nm_core::game_options::frames(g);
+        if let Some(o) = all.iter_mut().find(|o| o.key == "frame") { o.values.truncate(n); o.labels.truncate(n); }
+    }
+    all
+}
 fn with_option(l: &mut crate::launcher::Launcher, gid: &Option<String>, key: &str, f: impl FnOnce(&mut crate::launcher::Launcher, Option<&GameEntry>, &GameOption)) {
-    let Some(o) = option_by_key(key) else { return };
     let g = gid.as_ref().and_then(|id| l.game_index(id)).map(|i| l.ctx().lib.games[i].clone());
+    let Some(o) = option_by_key(key, g.as_ref()) else { return };
     f(l, g.as_ref(), &o);
 }
 
-fn option_has(g: &GameEntry, o: &GameOption) -> bool { o.engine || (nm_core::game_options::available(g) && nm_core::game_options::generation(g) >= o.first_gen) }
+fn option_has(g: &GameEntry, o: &GameOption) -> bool { nm_core::game_options::offers(g, o.key, o.engine, o.first_gen) }
 
 pub fn game_options_page(g: Option<&GameEntry>) -> Page {
     let mut p = Page::new(&match g { None => "Game options".to_string(), Some(g) => format!("Options: {}", g.title) });
     if let Some(g) = g { p.theme = Some(theme_of(g)); }
-    for o in game_options_all() {
+    for o in game_options_for(g) {
         if match g { None => o.game_only, Some(g) => !option_has(g, &o) } { continue; }
         let pick = o.values.len() > 6;
         let note = o.note.map(|n| format!("{} ", n)).unwrap_or_default();

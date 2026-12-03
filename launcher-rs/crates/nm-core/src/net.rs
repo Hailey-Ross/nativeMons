@@ -113,7 +113,7 @@ fn file(url: &str, to: &Path, max: Option<u64>, progress: &mut dyn FnMut(f32), n
         let n = input.read(&mut buf).map_err(|e| e.to_string())?;
         if n == 0 { break; }
         got += n as u64;
-        if max.map_or(false, |m| got > m) { return Err("the download is larger than nativeMons installs from the index".into()); }
+        if max.is_some_and(|m| got > m) { return Err("the download is larger than nativeMons installs from the index".into()); }
         std::io::Write::write_all(&mut out, &buf[..n]).map_err(|e| e.to_string())?;
         progress(got as f32);
     }
@@ -158,8 +158,7 @@ mod tests {
             let mut s = rustls::StreamOwned::new(rustls::ServerConnection::new(cfg.clone()).unwrap(), c);
             let mut raw = Vec::new();
             let mut b = [0u8; 4096];
-            loop {
-                let n = match s.read(&mut b) { Ok(n) => n, Err(_) => break };
+            while let Ok(n) = s.read(&mut b) {
                 raw.extend_from_slice(&b[..n]);
                 let Some(end) = raw.windows(4).position(|w| w == b"\r\n\r\n") else { if n == 0 { break } else { continue } };
                 let head = String::from_utf8_lossy(&raw[..end]).to_ascii_lowercase();

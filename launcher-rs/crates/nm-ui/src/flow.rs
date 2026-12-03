@@ -86,7 +86,7 @@ impl Launcher {
         if self.after_capture(|l| l.open_collection()) { return; }
         self.push_dex(crate::dex::dex_home_page);
     }
-    pub fn dex_shiny_of(&self, id: i32, only: Option<&str>) -> bool { self.dex.as_ref().map_or(false, |d| d.shiny(self.ctx(), id, only)) }
+    pub fn dex_shiny_of(&self, id: i32, only: Option<&str>) -> bool { self.dex.as_ref().is_some_and(|d| d.shiny(self.ctx(), id, only)) }
     pub fn dex_entry_page_now(&mut self, id: i32, order: Vec<i32>, only: Option<String>) -> Page {
         let _ = self.ensure_dex();
         let mut p = crate::dex::dex_entry_page(self.ctx(), self.dex.as_ref().unwrap(), id, only.as_deref());

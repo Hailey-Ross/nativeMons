@@ -28,7 +28,7 @@ pub fn grab_client(pid: u32) -> Option<(i32, i32, Vec<u32>)> {
         bi.bmiHeader.biHeight = -ht;
         bi.bmiHeader.biPlanes = 1;
         bi.bmiHeader.biBitCount = 32;
-        bi.bmiHeader.biCompression = BI_RGB as u32;
+        bi.bmiHeader.biCompression = BI_RGB;
         let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
         let dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &mut bits, 0, 0);
         let mut out = None;

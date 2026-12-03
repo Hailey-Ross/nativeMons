@@ -414,7 +414,7 @@ pub fn gba_player_start(g: &GameEntry, games: &[GameEntry], saves: &Path, rom: &
         let fr = b.and_then(|b| b.roms.iter().find(|r| r.revision == 0 && library::ext_lower(&r.file) == ".gba"));
         if let Some(fr) = fr { if let Some(p) = base(&fr.file) { args += &format!(" --base \"{}\"", p); } }
     }
-    if read_fulldex().get("fullscreen").map_or(true, |v| v == "1") { args += " --fullscreen"; }
+    if read_fulldex().get("fullscreen").is_none_or(|v| v == "1") { args += " --fullscreen"; }
     let mut psi = StartInfo::new(config::gba_player(), &args);
     psi.cwd = Some(dir);
     psi
@@ -447,7 +447,7 @@ pub fn pc_backup(g: &GameEntry) -> std::io::Result<()> {
     if crate::pc_games::is_custom(g) { return Ok(()); }
     let from = crate::pc_games::save_dir(g);
     if !from.is_dir() { return Ok(()); }
-    let files: Vec<PathBuf> = std::fs::read_dir(&from)?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && p.extension().map_or(false, |x| x.eq_ignore_ascii_case("rxdata"))).collect();
+    let files: Vec<PathBuf> = std::fs::read_dir(&from)?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("rxdata"))).collect();
     if files.is_empty() { return Ok(()); }
     let root = config::state().join("save-backups").join(&g.id);
     let to = root.join(chrono::Local::now().format("%Y%m%d-%H%M%S").to_string());
@@ -468,7 +468,7 @@ pub fn emu3ds_start(g: &GameEntry, e: &crate::emu3ds::Emu3ds) -> StartInfo {
 /// title-screen snapshot when it's good. (start, quick-start note).
 pub fn zakuro_start(g: &GameEntry, e: &crate::emu3ds::Emu3ds, area: (i32, i32, i32, i32), quick_start: bool) -> (StartInfo, Option<String>) {
     use crate::ctr3ds_saves as c3;
-    let full = game_options::for_game(g).get("full").map_or(false, |v| v == "on");
+    let full = game_options::for_game(g).get("full").is_some_and(|v| v == "on");
     let place = format!(" --at {},{} --scale {} --focus-pad --fast-forward 4", area.0 + 40, area.1 + 30, c3::zakuro_scale(area.2, area.3));
     let mut args = format!("\"{}\" --recompiled \"{}\" --data \"{}\"{}{}", g.ctr_plain_rom.as_deref().unwrap_or(""), s(&crate::recomp::library_of(g)), s(&c3::emu_data(e)), place, if full { " --fullscreen" } else { "" });
     let mut note = None;

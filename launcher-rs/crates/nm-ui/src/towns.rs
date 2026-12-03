@@ -199,7 +199,7 @@ fn capture_town_opening(g: &GameEntry) -> Option<String> {
 // gave up on (its log: "stop N never arrived"): their pictures are of somewhere else.
 static STOP_TIMES: Mutex<String> = Mutex::new(String::new());
 static STOPS_MISSED: Mutex<Option<HashSet<i32>>> = Mutex::new(None);
-fn missed(n: i32) -> bool { STOPS_MISSED.lock().unwrap().as_ref().map_or(false, |s| s.contains(&n)) }
+fn missed(n: i32) -> bool { STOPS_MISSED.lock().unwrap().as_ref().is_some_and(|s| s.contains(&n)) }
 
 fn warp_list(home: &str, towns: &[&str]) -> String {
     let mut s = home.to_string();

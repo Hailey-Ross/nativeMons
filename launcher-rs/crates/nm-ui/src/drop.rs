@@ -13,7 +13,7 @@ impl Launcher {
             hint: "Open the folder with your ROM and select it. Select several to add them together. A .zip works too: its ROMs are copied out.".into(), done: "addrom".into(), ..Default::default() });
     }
     /// CanTakeDrop.
-    pub fn can_take_drop(&self) -> bool { !self.job && !self.starting && self.pages.last().map_or(false, |p| p.boxes.is_none()) }
+    pub fn can_take_drop(&self) -> bool { !self.job && !self.starting && self.pages.last().is_some_and(|p| p.boxes.is_none()) }
     /// TakeDrop: nothing dropped changes; what each ROM turned out to be is said after.
     pub fn take_drop(&mut self, paths: Vec<String>) {
         if !self.can_take_drop() { return; }
@@ -54,7 +54,7 @@ impl Launcher {
             l.replace_main();
             // During setup the step itself says what was found.
             if l.pages.iter().any(|p| p.step >= 0) {
-                while l.pages.len() > 1 && !l.pages.last().map_or(false, |p| p.main) { l.pages.pop(); }
+                while l.pages.len() > 1 && !l.pages.last().is_some_and(|p| p.main) { l.pages.pop(); }
                 let step = crate::setup::setup_page(l.ctx(), 1, false);
                 l.push(step);
                 if !saves.is_empty() { l.import_save_files(saves.clone()); }

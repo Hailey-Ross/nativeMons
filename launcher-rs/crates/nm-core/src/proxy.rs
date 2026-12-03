@@ -53,7 +53,7 @@ pub fn bypassed_ie(list: &str, url: &url::Url) -> bool {
     list.split(';').map(str::trim).filter(|e| !e.is_empty()).any(|e| {
         if e.eq_ignore_ascii_case("<local>") { return !host.contains('.') && !host.contains(':'); }
         let (scheme, rest) = match e.find("://") { Some(i) => (Some(&e[..i]), &e[i + 3..]), None => (None, e) };
-        if scheme.map_or(false, |s| !s.eq_ignore_ascii_case(url.scheme())) { return false; }
+        if scheme.is_some_and(|s| !s.eq_ignore_ascii_case(url.scheme())) { return false; }
         let (pat, port) = match rest.rfind(':') { Some(i) if !rest[i..].contains(']') => (&rest[..i], Some(&rest[i + 1..])), _ => (rest, None) };
         // The URL's port only counts when it isn't the default, as .NET matches "scheme://host[:port]".
         let port_ok = match (port, url.port()) { (None, _) => true, (Some(p), Some(u)) => glob(p, &u.to_string()), (Some(_), None) => false };
@@ -92,7 +92,7 @@ pub fn from_env(url: &url::Url, get: &dyn Fn(&str) -> Option<String>) -> Option<
     let var = |n: &str| get(n).or_else(|| get(&n.to_ascii_uppercase())).filter(|v| !v.trim().is_empty());
     // Like curl, http_proxy is only read in lowercase.
     let p = if url.scheme() == "https" { var("https_proxy") } else { get("http_proxy").filter(|v| !v.trim().is_empty()) }.or_else(|| var("all_proxy"))?;
-    if var("no_proxy").map_or(false, |l| bypassed_env(&l, url)) { return None; }
+    if var("no_proxy").is_some_and(|l| bypassed_env(&l, url)) { return None; }
     parse_server(&p)
 }
 
@@ -131,7 +131,7 @@ mod win {
             if let Some(found) = auto(url, detect, pac.as_deref()) { return found; }
         }
         let list = list?;
-        if bypass.as_deref().map_or(false, |b| bypassed_ie(b, url)) { return None; }
+        if bypass.as_deref().is_some_and(|b| bypassed_ie(b, url)) { return None; }
         pick_ie(&list, url.scheme())
     }
 
@@ -157,7 +157,7 @@ mod win {
             }
             let (list, bypass) = (take(info.lpszProxy), take(info.lpszProxyBypass));
             if info.dwAccessType != WINHTTP_ACCESS_TYPE_NAMED_PROXY { return Some(None); }
-            if bypass.as_deref().map_or(false, |b| bypassed_ie(b, url)) { return Some(None); }
+            if bypass.as_deref().is_some_and(|b| bypassed_ie(b, url)) { return Some(None); }
             Some(list.and_then(|l| pick_ie(&l, url.scheme())))
         }
     }

@@ -217,7 +217,7 @@ fn layout_new(text: &str, f: &Font, width: f32, wrap: bool) -> Layout {
                 }
             } else {
                 // words start where the nominal layout puts them, glyphs inside at hinted widths
-                if cur.last().map_or(false, |c| c.1 == ' ') { x = x.max((nx / LAYOUT_K).round()); }
+                if cur.last().is_some_and(|c| c.1 == ' ') { x = x.max((nx / LAYOUT_K).round()); }
                 for &(bi, c) in word {
                     cur.push((bi, c, x, f.advance(c)));
                     x += f.advance(c);

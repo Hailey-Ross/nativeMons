@@ -744,7 +744,7 @@ impl Launcher {
             }
         }
         let (wf, hf) = (w as f32, h as f32);
-        let home = !self.job && self.pages.last().map_or(false, |p| p.main);
+        let home = !self.job && self.pages.last().is_some_and(|p| p.main);
         let all = RectangleF::new(0.0, 0.0, wf, hf);
         let m = wf * 0.045;
         let top = hf * 0.055;
@@ -774,7 +774,7 @@ impl Launcher {
             self.screen_fresh = false;
             self.screen_at = t - 0.016;
         }
-        let setup = !self.job && self.pages.last().map_or(false, |p| p.step >= 0);
+        let setup = !self.job && self.pages.last().is_some_and(|p| p.step >= 0);
         let ease_v = ease((t - self.screen_at) / 0.18);
         let content = g.save();
         // Rust only: whole pixels, so pictures slide as straight copies instead of being resampled every frame.
@@ -868,7 +868,7 @@ impl Launcher {
         const INSTALL_TIME: f32 = 2.4;
         let a = t - self.emu_install_at;
         let out_time = 0.45;
-        if a < 0.0 || a > INSTALL_TIME + out_time || self.pages.last().map_or(true, |p| p.main) { return; }
+        if a < 0.0 || a > INSTALL_TIME + out_time || self.pages.last().is_none_or(|p| p.main) { return; }
         self.spinning = true;
         let (wf, hf) = (w as f32, h as f32);
         let come = smooth(a / 0.3);

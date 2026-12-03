@@ -45,7 +45,7 @@ fn kind_icon(c: &str) -> char {
 fn n0(v: i64) -> String {
     let s = v.abs().to_string();
     let mut out = String::new();
-    for (i, ch) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { out.push(','); } out.push(ch); }
+    for (i, ch) in s.chars().enumerate() { if i > 0 && (s.len() - i).is_multiple_of(3) { out.push(','); } out.push(ch); }
     if v < 0 { format!("-{}", out) } else { out }
 }
 fn warn(mut it: Item) -> Item { it.tint = WARN; it }
@@ -87,7 +87,7 @@ pub fn find_mods(l: &mut crate::launcher::Launcher, id: &str, installed: Shared<
 /// FindModsPage with the launcher's view (a kind no longer listed goes back to all).
 pub fn find_mods_view(l: &mut crate::launcher::Launcher, g: &GameEntry, installed: Shared<Vec<(String, String)>>, all: Shared<Vec<Entry>>, note: Option<String>) -> Page {
     let kinds = kinds_of(g, &all);
-    if l.mod_kind.as_ref().map_or(false, |k| !kinds.contains(k)) { l.mod_kind = None; }
+    if l.mod_kind.as_ref().is_some_and(|k| !kinds.contains(k)) { l.mod_kind = None; }
     let mut p = find_mods_page_with(g, &installed, &all, note.as_deref(), l.mod_kind.as_deref(), l.mod_alphabetical);
     let again = { let (gid, inst, all, note) = (g.id.clone(), installed.clone(), all.clone(), note.clone()); move |l: &mut crate::launcher::Launcher| {
         let Some(g) = l.game(&gid) else { return };
@@ -122,12 +122,12 @@ fn kinds_of(g: &GameEntry, all: &[Entry]) -> Vec<String> {
     for c in fits.iter().flat_map(|x| x.categories.iter()) {
         match kinds.iter_mut().find(|(k, _)| k == c) { Some(e) => e.1 += 1, None => kinds.push((c.clone(), 1)) }
     }
-    kinds.sort_by(|a, b| b.1.cmp(&a.1));
+    kinds.sort_by_key(|k| std::cmp::Reverse(k.1));
     kinds.into_iter().map(|k| k.0).collect()
 }
 fn shown_mods<'a>(g: &GameEntry, all: &'a [Entry], kind: Option<&str>, alpha: bool) -> Vec<&'a Entry> {
-    let mut shown: Vec<&Entry> = all.iter().filter(|x| mod_index::fits(x, g.gen1.as_deref())).filter(|x| kind.map_or(true, |k| x.categories.iter().any(|c| c == k))).collect();
-    if alpha { shown.sort_by(|a, b| a.title.to_uppercase().cmp(&b.title.to_uppercase())); }
+    let mut shown: Vec<&Entry> = all.iter().filter(|x| mod_index::fits(x, g.gen1.as_deref())).filter(|x| kind.is_none_or(|k| x.categories.iter().any(|c| c == k))).collect();
+    if alpha { shown.sort_by_key(|a| a.title.to_uppercase()); }
     else { shown.sort_by(|a, b| b.downloads.cmp(&a.downloads).then_with(|| a.title.to_uppercase().cmp(&b.title.to_uppercase()))); }
     shown
 }
@@ -232,7 +232,7 @@ pub fn mods_page(g: &GameEntry) -> Page {
             let Some(g) = l.game(&gid) else { return };
             // Switching on beside a mod it clashes with: ask first (the clashes this page was made with).
             if !on {
-                if let Some(against) = known.iter().cloned().find(|c| (c.mod_id == mid && c.other_on) || (c.other_id == mid && c.mod_on)) {
+                if let Some(against) = known.iter().find(|&c| (c.mod_id == mid && c.other_on) || (c.other_id == mid && c.mod_on)).cloned() {
                     l.push(clash_choice_page(&g, &mid, &mname, &against));
                     return;
                 }

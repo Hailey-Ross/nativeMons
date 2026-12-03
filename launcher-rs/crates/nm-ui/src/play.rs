@@ -133,7 +133,7 @@ impl Launcher {
         self.jobs.cancel = None;
         // The game is over: paused background builds go on (and the queue), before the after-play steps; a PC game
         // still running from its folder resumes them after that wait.
-        self.jobs.in_folder_wait = self.jobs.folder_wait.take().map_or(false, |f| f());
+        self.jobs.in_folder_wait = self.jobs.folder_wait.take().is_some_and(|f| f());
         if self.job_is_game && !self.jobs.in_folder_wait { nm_core::recomp::set_paused(false); }
         if self.job_is_game { nm_core::discord::stop(); self.read_clashes(); }
         if self.jobs.extra.gba_closed { code = 0; }
@@ -213,10 +213,10 @@ impl Launcher {
         if (self.power_off >= 0.0 || self.closing) && !self.jobs.quick.stopped_for_close { self.jobs.quick.stopped_for_close = true; self.quick_stop_all(false); }
         if self.power_off >= 0.0 || self.closing { return; }
         let now = std::time::Instant::now();
-        if self.jobs.scanned_at.map_or(true, |at| now.duration_since(at).as_millis() >= 250) {
+        if self.jobs.scanned_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250) {
             self.jobs.scanned_at = Some(now);
             if let Some(id) = self.jobs.waiting.clone() {
-                if !self.job && saves::running_games(self.games()) == "" { self.jobs.waiting = None; self.pages.pop(); self.play(&id); }
+                if !self.job && saves::running_games(self.games()).is_empty() { self.jobs.waiting = None; self.pages.pop(); self.play(&id); }
             }
             self.watch_game();
             self.quick_start_tick();
@@ -277,8 +277,8 @@ impl Launcher {
     }
     /// Request: back to the home screen, then play the game (a shortcut while open) or show its page.
     pub fn request(&mut self, what: &str, id: &str, slot: Option<&str>) {
-        while self.pages.len() > 1 && !self.pages.last().map_or(false, |p| p.main) { self.pages.pop(); }
-        if !self.game(id).map_or(false, |g| g.playable()) {
+        while self.pages.len() > 1 && !self.pages.last().is_some_and(|p| p.main) { self.pages.pop(); }
+        if !self.game(id).is_some_and(|g| g.playable()) {
             self.show_text(&format!("Can't start {}", id), "That game is not in the list, or its ROM was not found.");
             return;
         }
@@ -400,7 +400,7 @@ impl Launcher {
                 if stale.is_file() && !same(&stale, &copy) && nm_core::library::sha1_of(&stale.to_string_lossy()).ok().as_deref() == Some(mine.sha1.as_str()) { let _ = std::fs::remove_file(&stale); }
             }
             // A hack shares its base game's code, so --game would start the clean game: its list starts the hack instead.
-            let modified = g.chosen_rom().map_or(false, |r| g.is_modified(r));
+            let modified = g.chosen_rom().is_some_and(|r| g.is_modified(r));
             let args = if g.is_hack() || modified { String::new() } else { format!("--game {}", g.fulldex_code.as_deref().unwrap_or("")) };
             let mut press = g.is_hack() || modified;
             if press && std::fs::write(dir.join("last-game.txt"), format!("{}/roms/{}\r\n", dir.display(), Path::new(&rom).file_name().unwrap_or_default().to_string_lossy())).is_err() { press = false; }
@@ -531,7 +531,7 @@ impl Launcher {
             let Some(g) = l.game(&id) else { return };
             if !l.jobs.in_folder_wait { l.finished(&id, code); return; }
             let dir = nm_core::pc_games::dir(&g).unwrap_or_default().to_lowercase();
-            let probe = move || nm_core::proc::processes().iter().any(|p| p.exe.as_deref().map_or(false, |x| x.to_lowercase().starts_with(&format!("{}{}", dir, std::path::MAIN_SEPARATOR))));
+            let probe = move || nm_core::proc::processes().iter().any(|p| p.exe.as_deref().is_some_and(|x| x.to_lowercase().starts_with(&format!("{}{}", dir, std::path::MAIN_SEPARATOR))));
             l.folder_wait_busy(&format!("Playing {}", g.title), 3.0, probe, Box::new(move |l| l.finished(&id, 0)));
         }));
         if self.job {

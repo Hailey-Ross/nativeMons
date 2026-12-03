@@ -72,7 +72,7 @@ impl Launcher {
     pub fn watch_gba(&mut self) {
         let x = &mut self.jobs.extra;
         if !x.watch_gba || !self.job { return; }
-        if x.gba_watched_at.map_or(false, |t| t.elapsed() < Duration::from_millis(50)) { return; }
+        if x.gba_watched_at.is_some_and(|t| t.elapsed() < Duration::from_millis(50)) { return; }
         x.gba_watched_at = Some(Instant::now());
         let Some(p) = self.jobs.proc.as_mut() else { return };
         let Some((_, title)) = p.main_window() else { return };

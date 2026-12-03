@@ -7,6 +7,14 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[workspace.lints.clippy]
+# The port keeps the C# launcher's signatures, Math.Max(Math.Min()) pairs and for-loops line for line
+# (notes/rust-launcher.md); clamp would panic where the C#'s bounds can cross.
+too_many_arguments = "allow"
+type_complexity = "allow"
+manual_clamp = "allow"
+needless_range_loop = "allow"
+
 [workspace.dependencies]
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }

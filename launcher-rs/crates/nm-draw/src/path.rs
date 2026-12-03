@@ -28,7 +28,7 @@ impl Default for GraphicsPath {
     fn default() -> Self { GraphicsPath::new() }
 }
 
-const KAPPA: f32 = 0.5522847498;
+const KAPPA: f32 = 0.552_284_8;
 
 impl GraphicsPath {
     pub fn new() -> GraphicsPath { GraphicsPath { pts: Vec::new(), fill_mode: FillMode::Alternate, new_figure: true } }
@@ -147,14 +147,14 @@ pub fn arc_beziers(r: RectangleF, start: f32, sweep: f32) -> Vec<PointF> {
     let half_pi = std::f64::consts::FRAC_PI_2;
     let mut out: Vec<PointF> = Vec::new();
     for _ in 0..8 {
-        let b;
-        if sweep > 0.0 {
+        
+        let b = if sweep > 0.0 {
             if a >= end - 1e-12 { break; }
-            b = (a + half_pi).min(end);
+            (a + half_pi).min(end)
         } else {
             if a <= end + 1e-12 { break; }
-            b = (a - half_pi).max(end);
-        }
+            (a - half_pi).max(end)
+        };
         let half = (b - a) / 2.0;
         let k = 4.0 / 3.0 * (1.0 - half.cos()) / half.sin();
         let (cs, ss, ce, se) = (a.cos(), a.sin(), b.cos(), b.sin());

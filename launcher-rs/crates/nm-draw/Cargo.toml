@@ -15,3 +15,6 @@ mozjpeg = { version = "=0.10.13", default-features = false }
 [features]
 # Time per drawing stage (nm_draw::prof).
 prof = []
+
+[lints]
+workspace = true

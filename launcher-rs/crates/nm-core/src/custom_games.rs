@@ -79,7 +79,7 @@ const NOT_THE_GAME: [&str; 11] = ["unins", "setup", "install", "crash", "redist"
 pub fn programs(dir: &str) -> Vec<String> {
     let root = dir.trim_end_matches('\\').to_string();
     let mut l: Vec<String> = crate::library::files_under(&root).into_iter().filter(|f| crate::library::ext_lower(f) == ".exe").filter(|f| {
-        let n = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default().replace(' ', "").replace('_', "");
+        let n = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default().replace([' ', '_'], "");
         !NOT_THE_GAME.iter().any(|x| n.contains(x))
     }).collect();
     l.sort_by(|a, b| {

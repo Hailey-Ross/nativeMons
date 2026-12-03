@@ -43,7 +43,7 @@ pub fn single_instance(argv: &[String]) -> Result<instance::Instance, i32> {
     if let Some(i) = instance::acquire(&name, &state) { return Ok(i); }
     // Right after an update (the old exe still beside us) the launcher that started us may still be closing: wait for it.
     let old = std::env::current_exe().map(|e| std::path::PathBuf::from(format!("{}.old", e.display())));
-    if old.map_or(false, |o| o.is_file()) {
+    if old.is_ok_and(|o| o.is_file()) {
         for _ in 0..50 {
             std::thread::sleep(std::time::Duration::from_millis(100));
             if let Some(i) = instance::acquire(&name, &state) { return Ok(i); }
@@ -68,8 +68,7 @@ impl LiveLog {
     pub fn line(&mut self, s: &str) {
         use std::io::Write;
         let ms = self.t0.elapsed().as_millis();
-        if let Some(f) = self.file.as_mut() { let _ = write!(f, "{} {}
-", ms, s); }
+        if let Some(f) = self.file.as_mut() { let _ = writeln!(f, "{} {}", ms, s); }
     }
     /// After a frame: a page change is noted, and its frame saved 0.6 s after it settles. A frame over 16 ms says why it
     /// may have been slow (`redrawn`: the share of the window redrawn; `items`: the top page's items, logged when they change).
@@ -92,7 +91,7 @@ impl LiveLog {
             self.items = items.to_vec();
             self.line(&format!("items {}", items.iter().enumerate().map(|(i, t)| format!("{}: {}", i, t)).collect::<Vec<_>>().join(" | ")));
         }
-        if self.changed.map_or(false, |c| c.elapsed() >= Duration::from_millis(600)) { self.changed = None; self.save(bmp, "page"); }
+        if self.changed.is_some_and(|c| c.elapsed() >= Duration::from_millis(600)) { self.changed = None; self.save(bmp, "page"); }
     }
     pub fn on(&self) -> bool { self.file.is_some() }
     pub fn save(&mut self, bmp: &nm_draw::Bitmap, what: &str) {
@@ -217,7 +216,7 @@ impl ScriptedInput {
                 else { break; }
                 self.waiting = None;
             }
-            if !self.steps.front().map_or(false, |s| s.0 + self.shift <= ms) { break; }
+            if !self.steps.front().is_some_and(|s| s.0 + self.shift <= ms) { break; }
             let (at, st) = self.steps.pop_front().unwrap();
             match st {
                 Step::WaitPage(t) => self.waiting = Some((t, at + self.shift, ms)),
@@ -473,7 +472,7 @@ pub fn run_loop<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, plac
                 Event::Drop(paths) => l.take_drop(paths),
             }
         }
-        if instance.map_or(false, |i| i.rang()) { if let Some(r) = instance::take_request(&state) { pending = Some(r); } }
+        if instance.is_some_and(|i| i.rang()) { if let Some(r) = instance::take_request(&state) { pending = Some(r); } }
         if !l.starting { if let Some(r) = pending.take() { if !l.job { l.request(&r.what, &r.id, r.slot.as_deref()); } } }
         // Light mode follows the Settings switch, read every 2 s instead of every tick.
         if light_read.elapsed() >= Duration::from_secs(2) {
@@ -845,7 +844,7 @@ mod tests {
         // In between only the outline moves: wider each tick while it opens, ~0.35 s at 16 ms ticks.
         let open: Vec<i32> = f.outlines.iter().take_while(|o| o.1 < 1500).map(|o| o.1).collect();
         assert!(open.windows(2).all(|w| w[1] >= w[0]) && (18..=26).contains(&open.len()), "{:?}", open);
-        assert!(f.outlines.iter().any(|o| *o == (0, 1500, 1000)));
+        assert!(f.outlines.contains(&(0, 1500, 1000)));
         assert_eq!(f.outlines.last(), Some(&(0, 600, 1000)));
     }
     #[test]

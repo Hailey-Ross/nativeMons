@@ -209,7 +209,7 @@ pub fn exif_of(path: &std::path::Path) -> Option<Vec<u8>> {
         out.extend_from_slice(&0u32.to_be_bytes());
         out.extend_from_slice(&uc);
         // Two zero bytes more when its length is a multiple of 4 (probed: 1 to 5 characters).
-        if uc.len() % 4 == 0 { out.extend_from_slice(&[0, 0]); }
+        if uc.len().is_multiple_of(4) { out.extend_from_slice(&[0, 0]); }
     }
     Some(out)
 }

@@ -238,7 +238,7 @@ fn cap_points(p: P, d: P, c: LineCap, hw: f64, cfg: &FlattenCfg) -> Vec<P> {
 pub fn widen_outline(line: &[P], closed: bool, st: &StrokeStyle, cfg: &FlattenCfg, out: &mut Vec<Vec<P>>) {
     let mut pts: Vec<P> = Vec::new();
     for &p in line {
-        if pts.last().map_or(true, |&q: &P| (q.0 - p.0).abs() > 1e-9 || (q.1 - p.1).abs() > 1e-9) { pts.push(p); }
+        if pts.last().is_none_or(|&q: &P| (q.0 - p.0).abs() > 1e-9 || (q.1 - p.1).abs() > 1e-9) { pts.push(p); }
     }
     if closed && pts.len() > 1 && pts[0] == *pts.last().unwrap() { pts.pop(); }
     let hw = st.width / 2.0;

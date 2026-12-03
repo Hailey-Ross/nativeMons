@@ -109,7 +109,7 @@ impl Launcher {
         }, move |l, r: Result<(Option<String>, Option<String>, String, i32), String>| {
             let (target, why, plan, code) = match r { Err(e) => { l.show_text("Not moved", &e); return; } Ok(x) => x };
             let Some(target) = target else { l.show_text("Not moved", &why.unwrap_or_default()); return };
-            let rows: Vec<Vec<String>> = plan.split('\n').map(|x| x.trim_end_matches('\r').split('\t').map(|s| s.to_string()).collect::<Vec<_>>()).filter(|f| f[0] != "").collect();
+            let rows: Vec<Vec<String>> = plan.split('\n').map(|x| x.trim_end_matches('\r').split('\t').map(|s| s.to_string()).collect::<Vec<_>>()).filter(|f| !f[0].is_empty()).collect();
             if code != 0 {
                 let n = rows.iter().find(|f| f[0] == "nope");
                 l.show_text("Not moved", &match n { Some(n) if n.len() > 1 => n[1].clone(), _ => plan.trim().to_string() });
@@ -142,7 +142,7 @@ impl Launcher {
             Rc::new(move |l: &mut Launcher| {
                 let s = st.borrow();
                 let ans = |k: &str| s.answers.iter().find(|a| a.0 == k).map(|a| a.1.clone());
-                let left = kept + conflicts.iter().filter(|c| ans(&c[1]).map_or(false, |a| a != "0")).count();
+                let left = kept + conflicts.iter().filter(|c| ans(&c[1]).is_some_and(|a| a != "0")).count();
                 let done = conflicts.iter().all(|c| ans(&c[1]).is_some()) && (!has_item || s.drop_item);
                 let Some(page) = l.pages.iter_mut().rev().find(|p| p.title == title) else { return };
                 let r = &mut page.items[retry_at];

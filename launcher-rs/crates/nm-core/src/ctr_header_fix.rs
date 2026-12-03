@@ -15,7 +15,7 @@ pub struct Spot {
 }
 
 fn backup_of(file: &str) -> PathBuf { ctr3ds_saves::root().join("header-backups").join(format!("{}.txt", file_name(file))) }
-pub fn can_undo(file: Option<&str>) -> bool { file.map_or(false, |f| backup_of(f).is_file()) }
+pub fn can_undo(file: Option<&str>) -> bool { file.is_some_and(|f| backup_of(f).is_file()) }
 pub fn needs(file: &str) -> bool { matches!(needed(file), Ok(Some(n)) if !n.is_empty()) }
 fn u32_at(b: &[u8], at: usize) -> u32 { u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]) }
 fn read_full(f: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {

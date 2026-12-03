@@ -40,7 +40,7 @@ impl Launcher {
     pub(crate) fn quick_note_line(&self, what: &str) {
         if let Ok(f) = std::env::var("NATIVEMONS_TEST_LOG") { use std::io::Write; if let Ok(mut o) = std::fs::OpenOptions::new().create(true).append(true).open(f) { let _ = write!(o, "quick-start: {}\r\n", what); } }
     }
-    fn on_main(&self) -> bool { self.pages.last().map_or(false, |p| p.main) }
+    fn on_main(&self) -> bool { self.pages.last().is_some_and(|p| p.main) }
     fn quick_save(g: &GameEntry) -> String {
         nm_core::save_guard::hash_of(&if g.engine() == "nativeplat" { pp::nativeplat_slot(g) } else { saves::save_of(g).0.map(Into::into).unwrap_or_default() })
     }
@@ -49,7 +49,7 @@ impl Launcher {
     /// ReadyFor: the waiting game is used only if its options and save haven't changed since it loaded.
     pub fn ready_for(&mut self, g: &GameEntry) -> bool {
         let q = &mut self.jobs.quick;
-        let alive = q.ready.as_mut().map_or(false, |p| p.exit_code().is_none());
+        let alive = q.ready.as_mut().is_some_and(|p| p.exit_code().is_none());
         alive && q.ready_up && q.ready_for.as_deref() == Some(g.id.as_str()) && q.ready_options == pp::quick_options(g) && q.ready_save == Self::quick_save(g)
     }
     /// Play: the waiting game is kept through everything before it starts; a snapshot being made stops.
@@ -74,9 +74,9 @@ impl Launcher {
         let idle = menu && self.since_menu() >= 1.5;
         self.snapshot_tick(idle);
         let cur = self.quick_current();
-        let wanted = menu && self.quick_on() && cur.as_ref().map_or(false, pp::can_quick_start);
+        let wanted = menu && self.quick_on() && cur.as_ref().is_some_and(pp::can_quick_start);
         if self.jobs.quick.ready.is_some() {
-            let exited = self.jobs.quick.ready.as_mut().map_or(true, |p| p.exit_code().is_some());
+            let exited = self.jobs.quick.ready.as_mut().is_none_or(|p| p.exit_code().is_some());
             let stale = match &cur { None => true, Some(c) => self.jobs.quick.ready_for.as_deref() != Some(c.id.as_str()) || self.jobs.quick.ready_options != pp::quick_options(c) || exited };
             if (!wanted && !self.jobs.quick.ready_held) || stale { self.drop_ready(false); }
             return;
@@ -107,7 +107,7 @@ impl Launcher {
                     if let Some(p) = problem { self.quick_note_line(&format!("failed {}: {}", id, p)); self.jobs.quick.ready_failed = Some(key); }
                     else {
                         let cur = self.quick_current();
-                        let still = !self.job && self.on_main() && cur.as_ref().map_or(false, |c| c.id == id) && self.quick_on() && saves::running_games(&self.ctx().lib.games).is_empty();
+                        let still = !self.job && self.on_main() && cur.as_ref().is_some_and(|c| c.id == id) && self.quick_on() && saves::running_games(&self.ctx().lib.games).is_empty();
                         if still && self.jobs.quick.ready.is_none() { let g = cur.unwrap(); self.start_ready(&g, &key); }
                     }
                 }

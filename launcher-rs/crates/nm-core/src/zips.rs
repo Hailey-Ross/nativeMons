@@ -39,7 +39,7 @@ pub fn extract_all(zip: &str, to: &Path) -> Result<(), String> {
 pub fn missing(e: &std::io::Error, path: &str) -> String {
     if e.kind() == std::io::ErrorKind::NotFound {
         let full = crate::paths::full_path(Path::new(path));
-        let parent_ok = full.parent().map_or(true, |p| p.is_dir());
+        let parent_ok = full.parent().is_none_or(|p| p.is_dir());
         if parent_ok { format!("Could not find file '{}'.", full.display()) } else { format!("Could not find a part of the path '{}'.", full.display()) }
     } else {
         e.to_string()

@@ -96,7 +96,7 @@ pub fn clash_pair_page(g: &GameEntry, c: &Clash) -> Page {
     let keep = |off: String, gid: String| move |l: &mut Launcher| {
         let Some(g) = game_of(l, &gid) else { return };
         nm_core::engines::gen1_cli(&format!("set {} {} off", g.gen1.as_deref().unwrap_or(""), off));
-        while l.pages.last().map_or(false, |p| p.title != "Mods that clash") { l.pages.pop(); }
+        while l.pages.last().is_some_and(|p| p.title != "Mods that clash") { l.pages.pop(); }
         l.pages.pop();
         l.push(crate::mods_pages::clashes_page(&g, None));
     };
@@ -374,13 +374,7 @@ mod tests {
         std::fs::create_dir_all(&out).unwrap();
         nm_core::config::load();
         let lib = nm_core::library::Library::scan(&|_| None).unwrap();
-        let mut g = GameEntry::default();
-        g.id = "crystal".into();
-        g.title = "Pokemon Crystal".into();
-        g.console = Some("Game Boy Color".into());
-        g.theme = nm_core::game_entry::Theme { main: "#4FA3C7".into(), deep: "#1E5F7A".into(), light: "#BFE6F5".into(), finish: "crystal".into(), game_id: Some("crystal".into()) };
-        g.ctr_plain_rom = Some("C:\\Games\\roms\\Pokemon X (decrypted).3ds".into());
-        g.fulldex_rom = Some("C:\\Games\\roms\\Pokemon Platinum.nds".into());
+        let g = GameEntry { id: "crystal".into(), title: "Pokemon Crystal".into(), console: Some("Game Boy Color".into()), theme: nm_core::game_entry::Theme { main: "#4FA3C7".into(), deep: "#1E5F7A".into(), light: "#BFE6F5".into(), finish: "crystal".into(), game_id: Some("crystal".into()) }, ctr_plain_rom: Some("C:\\Games\\roms\\Pokemon X (decrypted).3ds".into()), fulldex_rom: Some("C:\\Games\\roms\\Pokemon Platinum.nds".into()), ..Default::default() };
         let clash = Clash { mod_id: "kanto_colors".into(), mod_name: "Kanto Colors".into(), other_id: "mono_palette".into(), other_name: "Mono Palette".into(), range: String::new(), mod_on: true, other_on: true };
         let pages: Vec<(&str, Page)> = vec![
             ("savepage", save_pages::save_page(&g, "2")),

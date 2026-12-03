@@ -100,7 +100,7 @@ pub fn stash_states(g: &GameEntry, reason: &str) -> std::io::Result<()> {
 }
 
 fn session_file(e: &Emu3ds) -> PathBuf { emu_data(e).join("nativemons-session.txt") }
-fn io_err(s: String) -> std::io::Error { std::io::Error::new(std::io::ErrorKind::Other, s) }
+fn io_err(s: String) -> std::io::Error { std::io::Error::other(s) }
 /// A session the launcher never saw end (a crash, a power cut): its save is collected before anything else.
 pub fn collect_leftover(games: &[GameEntry], e: &Emu3ds) -> Option<String> {
     let r = (|| -> std::io::Result<Option<String>> {
@@ -325,7 +325,7 @@ pub fn write_citra_config(e: &Emu3ds, g: &GameEntry) -> std::io::Result<()> {
         for k in KEY_MAP { set_ini(&mut lines, "Controls", &format!("profiles\\2\\{}", k[0]), &format!("\"code:{},engine:keyboard\"", k[1])); }
         set_ini(&mut lines, "Controls", "profiles\\2\\name", "Keyboard (Fulldex keys)");
         let have = lines.iter().find(|l| l.starts_with("profiles\\size=")).and_then(|s| s[14..].trim().parse::<i32>().ok());
-        if have.map_or(true, |h| h < 2) { set_ini(&mut lines, "Controls", "profiles\\size", "2"); }
+        if have.is_none_or(|h| h < 2) { set_ini(&mut lines, "Controls", "profiles\\size", "2"); }
         // Vulkan (2), and shaders compiled in the background so a new effect doesn't freeze the game.
         set_ini(&mut lines, "Renderer", "graphics_api", "2");
         set_ini(&mut lines, "Renderer", "async_shader_compilation", "true");

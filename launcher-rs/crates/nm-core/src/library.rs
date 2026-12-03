@@ -230,7 +230,7 @@ fn header_of(file: &str, ext: &str) -> std::io::Result<String> {
     let mut b = vec![0u8; count];
     f.seek(SeekFrom::Start(offset as u64))?;
     let n = f.read(&mut b)?;
-    b.truncate(n.max(0));
+    b.truncate(n);
     b.resize(count, 0);
     Ok(ascii(&b).trim_end_matches(['\0', ' ']).to_string())
 }

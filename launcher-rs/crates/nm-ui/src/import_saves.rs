@@ -41,7 +41,7 @@ fn game_by_name<'a>(games: &'a [GameEntry], file: &str) -> Option<&'a GameEntry>
     let padded = format!(" {} ", name);
     let mut best: Option<&GameEntry> = None;
     for g in games.iter().filter(|g| padded.contains(&format!(" {} ", g.title.replace("Pokemon ", "").to_lowercase()))) {
-        if best.map_or(true, |b| g.title.encode_utf16().count() > b.title.encode_utf16().count()) { best = Some(g); }
+        if best.is_none_or(|b| g.title.encode_utf16().count() > b.title.encode_utf16().count()) { best = Some(g); }
     }
     best
 }
@@ -63,7 +63,7 @@ pub fn identify(games: &[GameEntry], file: &str) -> Option<FoundSave> {
 pub fn identify_slot(games: &[GameEntry], file: &str) -> Option<FoundSave> {
     if !regex::Regex::new(r"(?i)^slot\d+\.lua$").unwrap().is_match(&file_name(file)) { return None; }
     let version = file_name(&parent(file));
-    let g = games.iter().find(|g| g.gen1.as_deref().map_or(false, |v| v.eq_ignore_ascii_case(&version)))?;
+    let g = games.iter().find(|g| g.gen1.as_deref().is_some_and(|v| v.eq_ignore_ascii_case(&version)))?;
     Some(FoundSave { file: file.into(), game: Some(g.id.clone()), slot: true, ..Default::default() })
 }
 /// SaveFolders: the ROM folders and the player's extra save folders.
@@ -106,7 +106,7 @@ pub fn find_slots(games: &[GameEntry]) -> Vec<FoundSave> {
 /// SaveRow: what's in the save comes first, as that's how the player tells two of the same game apart.
 pub fn save_row(games: &[GameEntry], one: &FoundSave) -> Item {
     let game = one.game.as_ref().and_then(|id| games.iter().find(|g| &g.id == id));
-    let ready = game.map_or(false, |g| g.playable());
+    let ready = game.is_some_and(|g| g.playable());
     let title = game.map(|g| g.title.clone()).unwrap_or_else(|| "Unknown game".into());
     let mut info = if !ready { if game.is_none() { String::new() } else { "Its ROM isn't in your ROM folders, so there's nowhere to put it yet. ".into() } }
         else { let g = game.unwrap(); format!("Copies it to {}. The file here isn't changed. ", engine_name(&g.engine(), Some(g))) };
@@ -142,7 +142,7 @@ impl Launcher {
             let games = l.ctx().lib.games.clone();
             l.busy("Reading the save", move || Ok(identify(&games, &file)), |l, r| {
                 let save = match r { Ok(Some(s)) => s, Ok(None) => { l.show_text("Can't read that save", "PKHeX doesn't recognise this file as a save."); return; } Err(e) => { l.show_text("Can't read that save", &e); return; } };
-                if !save.game.as_ref().and_then(|id| l.game(id)).map_or(false, |g| g.playable()) { l.show_text("Can't import that save", &format!("{} Its game isn't in your ROM folders.", save.note.clone().unwrap_or_default())); return; }
+                if !save.game.as_ref().and_then(|id| l.game(id)).is_some_and(|g| g.playable()) { l.show_text("Can't import that save", &format!("{} Its game isn't in your ROM folders.", save.note.clone().unwrap_or_default())); return; }
                 l.import_save(save);
             });
         }));
@@ -174,7 +174,7 @@ impl Launcher {
             if found.is_empty() { l.show_text("Can't read that save", &format!("PKHeX doesn't recognise {} as a save.", if n == 1 { "this file" } else { "these files" })); return; }
             if found.len() == 1 && n == 1 {
                 let one = found[0].clone();
-                if !one.game.as_ref().and_then(|id| l.game(id)).map_or(false, |g| g.playable()) {
+                if !one.game.as_ref().and_then(|id| l.game(id)).is_some_and(|g| g.playable()) {
                     l.show_text("Can't import that save", format!("{} Its game isn't in your ROM folders.", one.note.clone().unwrap_or_default()).trim());
                     return;
                 }
@@ -308,6 +308,6 @@ fn restore_work(g: &GameEntry, file: &str) -> Option<String> {
 fn group(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
-    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { out.push(','); } out.push(c); }
+    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i).is_multiple_of(3) { out.push(','); } out.push(c); }
     out
 }
