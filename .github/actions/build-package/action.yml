@@ -90,9 +90,9 @@ runs:
         Expand-Archive mgba.zip "$dist\tools\mgba"
         Invoke-WebRequest "https://raw.githubusercontent.com/mgba-emu/mgba/master/LICENSE" -OutFile "$dist\tools\mgba\LICENSE-mGBA.txt"
 
-        # hails.nds-Patcher.
+        # hails.nds-Patcher is built into the launcher: its license, and its folder for backups and key1.bin.
         New-Item -ItemType Directory -Force "$dist\tools\nds-patcher" | Out-Null
-        Copy-Item tools\nds-patcher\*.py, tools\nds-patcher\LICENSE "$dist\tools\nds-patcher"
+        Copy-Item tools\nds-patcher\LICENSE "$dist\tools\nds-patcher"
 
     - uses: actions/setup-dotnet@v6
       with:

@@ -23,7 +23,7 @@ with the Rust launcher as `NativeMonsLauncher.exe`, as releases ship it.
 at them: beside the exe, `state\nativemons.cfg` can set these paths, one `name=path` a line:
 
 `love`, `gen1recomp`, `fulldex`, `gbawide`, `mgbacore`, `pokeplatinum`, `nativeplat`, `zakuro`, `infinitefusion`,
-`infinitefusion2`, `games`, `openhome`, `node`, `monbridge`, `patcher`, `python`, `pythondir` and `emulators` (where
+`infinitefusion2`, `games`, `openhome`, `node`, `monbridge`, `patcher` and `emulators` (where
 3DS emulators are installed).
 
 Each game version's colors and finishes live in `launcher\games.json`.

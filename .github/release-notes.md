@@ -13,7 +13,7 @@
 
 **Already have saves from another emulator?** Choose **Settings**, then **Import saves**. Your original save files aren't changed.
 
-**A DS game that won't start?** Some DS ROMs need a small fix first. nativeMons offers it when it finds one, and if your PC doesn't have Python (which the fix needs), it can download it for you.
+**A DS game that won't start?** Some DS ROMs need a small fix first. nativeMons offers it when it finds one, and the fix is built in.
 
 ## Games
 
@@ -57,7 +57,7 @@ Where several engines have a game, it starts in Fulldex if Fulldex has it, other
 - **Discord status:** while you play, Discord shows "Playing nativeMons" with the game, a play timer and a button to nativeMons on GitHub. It clears when the game closes. Turn it off in Settings.
 - **Drop files on the window:** ROM folders, single ROMs, `.zip` files of ROMs (copied out, the zip unchanged) and `.sav` saves. A page says what each ROM turned out to be.
 - **Shortcuts:** `NativeMonsLauncher.exe --game <id> [--slot <save>] [--launcher]` starts a game, optionally on a chosen save, or opens its page. If the launcher is already open, it takes the request.
-- **Mods** for Gen1Recomp games, from a `.zip` or straight from the Gen1Recomp community mod index (**Find mods**), with the mods they need installed from where you choose and the ones they clash with pointed out, and **hails.nds-Patcher** for `.nds` ROMs that won't load (no Python 3 on the PC? the launcher can fetch python.org's own package just for it). When mods clash, a red banner says so until you settle it.
+- **Mods** for Gen1Recomp games, from a `.zip` or straight from the Gen1Recomp community mod index (**Find mods**), with the mods they need installed from where you choose and the ones they clash with pointed out, and **hails.nds-Patcher** for `.nds` ROMs that won't load, built into the launcher. When mods clash, a red banner says so until you settle it.
 - **ROM hacks known by their hash:** Rocket Edition, BugLime, Unbound, Adventure Red Chapter, FireRed Evolved, Emerald Imperium, Elite Redux, True Black and more get their proper name whatever their file is called. A GBA hack's title screen plays in its Play button, captured with mGBA; until then, and for its wallpaper, it shows its base game's.
 - **Our own GBA player:** GBA games and hacks now play in `engines\gbawide`, built from our Fulldex fork: FireRed, LeafGreen and Emerald in widescreen (the window's shape, or a ratio you choose), hacks at 3:2, with a pause menu (Esc, Guide, or Start and Select) for widescreen, scaling, volume, FPS and fast forward, and RetroAchievements with the account you log in to in Fulldex. Romhacks and versions our patches don't cover (Ruby, Sapphire, other languages, Unbound, Radical Red, Rocket Edition, BugLime, Adventure Red, FireRed Evolved, Elite Redux and more) are widened by PokeDaisy's EXPAND. Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy. Ultra Violet plays too, from its `.gba` or its `.ips` (with your FireRed 1.0), saved as `ultraviolet.sav` as in Fulldex. Saves stay where Fulldex keeps them. DS games still play in Fulldex.
 - **Rebuilt in Rust:** the launcher is now a Rust program, with the same look, folders, saves and settings. Pages change more smoothly, and a **Light mode** for low-end PCs and handhelds runs animations at 30 frames a second (on by itself where it helps, with a switch in Settings).

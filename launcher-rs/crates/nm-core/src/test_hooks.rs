@@ -92,7 +92,5 @@ pub fn art_run(psi: &crate::proc::StartInfo) -> Option<String> {
     Some(said.and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default())
 }
 
-/// TestHooks.Python: whether Python 3 works (NATIVEMONS_TEST_PYTHON=yes), in a flows replay only.
-pub fn python() -> Option<bool> { if flows() { Some(var("NATIVEMONS_TEST_PYTHON").as_deref() == Some("yes")) } else { None } }
 /// TestHooks.Sha: a download's expected SHA-256 (NATIVEMONS_TEST_SHA256 in a flows replay), else the real one.
 pub fn sha(real: &str) -> String { if flows() { if let Some(s) = var("NATIVEMONS_TEST_SHA256") { return s; } } real.to_string() }

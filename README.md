@@ -88,8 +88,7 @@ The first engine listed is the default; a game's page switches it to another.
 **Saves from another emulator?** **Settings > Import saves** brings them in and leaves the originals as they are.
 
 **A DS game that won't start?** Some DS ROMs need a small fix first (their secure area decrypted), and the launcher
-offers it when it finds one. The fix uses Python 3; if your PC doesn't have it, the launcher fetches Python's
-official package from python.org into its own `tools\python` folder, without installing anything in Windows.
+offers it when it finds one. The fix is built into the launcher, so nothing else needs installing.
 
 ## Guides
 
@@ -142,7 +141,6 @@ Parts of Gen1Recomp inspired this project and helped with research along the way
 - Widescreen for romhacks and other versions in the GBA player: PokeDaisy's EXPAND (GPL-3.0), unchanged. Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy
 - [rcheevos](https://github.com/RetroAchievements/rcheevos) by the RetroAchievements team (MIT), for RetroAchievements in the GBA player, through Pokémon Fulldex's achievements code.
 - [LÖVE](https://github.com/love2d/love), which runs Gen1Recomp.
-- [Python](https://www.python.org) by the Python Software Foundation (PSF License), fetched from python.org only when you patch a ROM and have no Python 3.
 - The [Gen1Recomp community mod index](https://github.com/bryanthaboi/gen1recomp-mod-index), read for **Find mods**. Its listings are by the mods' authors, and the mods are theirs.
 - [hails.nds-Patcher](https://github.com/Hailey-Ross/hails.nds-Patcher) by Hails.
 - Pokédex entries from [PokéAPI](https://pokeapi.co).

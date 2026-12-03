@@ -60,13 +60,6 @@ pub fn patcher() -> PathBuf { get("patcher", "tools\\nds-patcher\\hails_patcher.
 pub fn mon_bridge() -> PathBuf { get("monbridge", &exe_in("tools\\mon-bridge", "mon-bridge")) }
 pub fn mgba_core() -> PathBuf { get("mgbacore", if cfg!(windows) { "tools\\mgba\\mgba_libretro.dll" } else { "tools\\mgba\\mgba_libretro.so" }) }
 pub fn games_file() -> PathBuf { get("games", "games.json") }
-pub fn python_dir() -> PathBuf { get("pythondir", "tools\\python") }
-/// A python= setting, else the Python the launcher fetched for the patcher, else the system's.
-pub fn python() -> String {
-    if let Some(v) = values().read().unwrap().get("python") { return v.clone(); }
-    let own = python_dir().join(paths().exe("python"));
-    if own.exists() { own.to_string_lossy().into_owned() } else if cfg!(windows) { "python".into() } else { "python3".into() }
-}
 pub fn fulldex_dir() -> PathBuf { fulldex().parent().map(Path::to_path_buf).unwrap_or_default() }
 
 pub fn rom_folders() -> Vec<String> {

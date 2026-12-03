@@ -32,7 +32,7 @@ Write-Host "Building nativeMons into $out"
 New-Item -ItemType Directory -Force $out | Out-Null
 
 Step 'Source'
-foreach ($needed in 'engines\gen1recomp\main.lua', 'tools\nds-patcher\hails_patcher.py') {
+foreach ($needed in 'engines\gen1recomp\main.lua', 'tools\nds-patcher\LICENSE') {
     if (-not (Test-Path -LiteralPath (Join-Path $repo $needed))) {
         & git -C $repo submodule update --init
         if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the engine source. Is Git installed?' }
@@ -152,7 +152,6 @@ else {
 Step 'hails.nds-Patcher\'
 $patcher = Join-Path $out 'tools\nds-patcher'
 New-Item -ItemType Directory -Force $patcher | Out-Null
-Copy-Item -Path (Join-Path $repo 'tools\nds-patcher\*.py') -Destination $patcher -Force
 Copy-Item -LiteralPath (Join-Path $repo 'tools\nds-patcher\LICENSE') -Destination $patcher -Force
 Write-Host 'Copied.'
 
@@ -223,7 +222,7 @@ else {
 
 Step 'Checking the result\'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
-foreach ($needed in 'NativeMonsLauncher.exe', 'games.json', 'love\lovec.exe', 'engines\gen1recomp\main.lua', 'engines\fulldex\Pokemon Fulldex.exe', 'engines\pokeplatinum\main.exe', 'engines\nativeplat\nativeplat.exe', 'engines\zakuro\zakuro.exe', 'engines\zakuro\nativemons-recomp.exe', 'tools\nds-patcher\hails_patcher.py', 'tools\mon-bridge\mon-bridge.exe') {
+foreach ($needed in 'NativeMonsLauncher.exe', 'games.json', 'love\lovec.exe', 'engines\gen1recomp\main.lua', 'engines\fulldex\Pokemon Fulldex.exe', 'engines\pokeplatinum\main.exe', 'engines\nativeplat\nativeplat.exe', 'engines\zakuro\zakuro.exe', 'engines\zakuro\nativemons-recomp.exe', 'tools\nds-patcher\LICENSE', 'tools\mon-bridge\mon-bridge.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $needed))) { throw "Missing from the build: $needed" }
 }
 foreach ($needed in 'fonts\NotoSansSymbols2-Regular.ttf', 'fonts\NotoSansSymbols2-OFL.txt', 'licenses\rust-crates.txt') {
