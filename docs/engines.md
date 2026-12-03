@@ -12,7 +12,8 @@ and Pearl, and an option for the others under **Engine** on the game's page. Rub
 release (Rev 0): nativeplat reads the game's data from your ROM where that release keeps it.
 - Packages carry a Windows build of the program only, made by [our fork's public workflow](https://github.com/Hailey-Ross/gen4recomp).
   Your ROM stays on your PC.
-- Our fork adds quick start.
+- Our fork adds quick start (Diamond, Pearl and Platinum) and builds the GBA games.
+- A GBA game's save is the game's 128 KB; a clock an emulator keeps after it stays with the shared save.
 - It shares one save with the other engines, checked every time it comes back.
 - It's experimental, so keep a backup. nativeMons isn't affiliated with nativeplat, so please report problems here
   first.
@@ -23,7 +24,7 @@ The [Platinum PC port](https://github.com/cybervisi0n/pokeplatinum) by cybervisi
 Platinum, from the pret decompilation and [libntr](https://github.com/cybervisi0n/libntr). Choose it with **Engine**
 on Platinum's page.
 - The download has only the program: its first start unpacks the game's files from your own ROM, on your PC.
-- It shares one save with Fulldex, checked every time it comes back.
+- It shares one save with Fulldex and nativeplat, checked every time it comes back.
 - It's experimental, so keep a backup. nativeMons isn't affiliated with the port, so please report problems here
   first.
 

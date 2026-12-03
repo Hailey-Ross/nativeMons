@@ -17,8 +17,9 @@ game each one is by reading it. Your originals aren't changed, and any save that
 
 ## One save across engines
 
-FireRed, LeafGreen and Emerald can run on Gen1Recomp or Fulldex, and Platinum on Fulldex, nativeplat or the PC port.
-When your ROM works with those engines, the game shares one save across them. Before and after each session, the
+FireRed and LeafGreen can run on Gen1Recomp or Fulldex; Emerald on Gen1Recomp, Fulldex or nativeplat; Ruby and
+Sapphire on Gen1Recomp or nativeplat; HeartGold and SoulSilver on Fulldex or nativeplat; and Platinum on Fulldex,
+nativeplat or the PC port. When your ROM works with those engines, the game shares one save across them. Before and after each session, the
 launcher brings the engines' copies level:
 - **A verified backup comes first.** Every save about to change is copied, and the copy is checked byte for byte.
 - **The result has to prove itself.** Its trainer, party, boxes, Pokédex and bag must match the source, or it's

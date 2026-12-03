@@ -6,7 +6,9 @@ Which dumps each engine takes, what happens when you have several versions of on
 
 ## Which engine a game starts with
 
-A game with more than one engine starts in Fulldex; switch engines on its page. Each engine accepts certain versions
+A game with more than one engine starts on the first one listed in the README's
+[Supported games](../README.md#supported-games) (Fulldex where it has the game); switch engines on its page. Each
+engine accepts certain versions
 of a ROM, mostly the US release, and the launcher tells you if yours isn't one. nativeMons runs on Windows only for
 now.
 

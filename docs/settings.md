@@ -28,7 +28,8 @@ intro again.
   made in the background from a copy of your save. It's only used while your save is exactly the one it was made
   from, and the game's clock is set to now.
 - Either one is thrown away and made again whenever something it loaded could have changed.
-- GBA games on Fulldex, the Platinum PC port and Infinite Fusion start as usual.
+- GBA games on Fulldex, HeartGold, SoulSilver and the GBA games on nativeplat, the Platinum PC port and Infinite
+  Fusion start as usual.
 
 ## Updates
 

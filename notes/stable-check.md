@@ -47,6 +47,7 @@ Settings are remembered in the report folder, so later runs only need `-Report`.
 | `-Jobs` | how many games or screens at once (default 2) |
 | `-Priority` | `Idle` (default), `BelowNormal` or `Normal`: what the launchers and games it starts run at; the user may ask for a faster run |
 | `-Only` | play only these games (ids, comma-separated), on every engine they have: a quick proof of one fix |
+| `-Engines` | play only on these engines (`gen1`, `fulldex`, `nativeplat`, `port`, `recomp`, `azahar`, `azaharplus`, `pc`); with `-Full`, every game they run |
 | `-LauncherOverride` | a locally built launcher to test in place of the package's. The result then doesn't speak for the package: run again without it before releasing. |
 
 ## Keeping it short
@@ -68,6 +69,6 @@ A clean quick run takes about 20 minutes, of which play, window and sync are mos
 - A remembered setting comes back unless it's given: pass `-LauncherOverride ""` to clear one.
 - A window closed by hand during play or window fails that group: `-Retest` it.
 
-## Play: one launcher for the whole list (2026-11-15)
+## Play: one launcher for the whole list (2026-11-15, again since 2026-12-02)
 
 The play group starts one launcher and hands it each game the way a shortcut started while it's open does (`--play` to a second start in its state folder, which passes it on and exits). Quick start is off in it, so no waiting game passes for the one asked for. Each window must be that game: its title names it (or no other game), and for Fulldex, whose windows are all titled "Pokemon SoulSilver", the ROM in its command line must be that game's. A launcher that ends is replaced and the list goes on.

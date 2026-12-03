@@ -2,7 +2,7 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9c
 
 - HeartGold and SoulSilver can now run natively on nativeplat: choose it under **Engine** on the game's page. Fulldex stays the default, and both share the same save.
 - Ruby, Sapphire and Emerald can run natively on nativeplat too, sharing their save with Gen1Recomp and Fulldex. Ruby and Sapphire need the original release (Rev 0) of the ROM.

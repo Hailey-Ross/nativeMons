@@ -548,9 +548,9 @@ if (On 'play') {
     $l
   }
   function KillGames([object]$l) { foreach ($i in @($l.Born.Keys)) { if ([int]$i -eq $l.P.Id) { continue }; try { $q = Get-Process -Id $i -ErrorAction Stop; if (-not $q.HasExited) { $q.Kill() } } catch { } } }
-  # Each row's launcher closes with its check: nothing stays on screen between rows (user, 2026-11-27).
+  # One launcher plays the whole list and stays open between rows (user, 2026-12-02; replaces 2026-11-27's launcher per row).
   function CloseLane([object]$l) { try { if (-not $l.P.HasExited) { [void]$l.P.CloseMainWindow(); if (-not $l.P.WaitForExit(15000)) { $l.P.Kill() } } } catch { }; KillGames $l }
-  function Done([object]$l, $ok, [string]$detail) { T play $l.Name $ok $detail; KillGames $l; CloseLane $l; $l.Busy = $false; $l.Shot = $null; $l.Closing = $null; $l.Game = $null }
+  function Done([object]$l, $ok, [string]$detail) { T play $l.Name $ok $detail; KillGames $l; $l.Busy = $false; $l.Shot = $null; $l.Closing = $null; $l.Game = $null }
   # The save hand-off of a 3DS game (copied into its emulator, collected after) and a PC game (backed up before).
   function EmuId([string]$en) { if ($en -eq 'recomp') { 'zakuro' } else { $en } }
   function EmuCopy([object]$l, [string]$id, [string]$en) {
