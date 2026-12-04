@@ -21,7 +21,7 @@ pub struct Emu3ds {
 
 pub const ZAKURO: Emu3ds = Emu3ds { id: "zakuro", name: "3DSrecomp+Zakuro (native, recommended)", short: "3DSrecomp+Zakuro", exe: "zakuro.exe", native: true, repo: None, asset: None, tag: None, sha256: None };
 pub const ALL: [Emu3ds; 2] = [
-    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-26d3e5994"), sha256: Some("3482a402a5847cedd70c053b3e0bfe7d4f3fff27cfaef8d46c51468df01c754e") },
+    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-462b32078"), sha256: Some("f00d3ab5d030f015c3775752a04fa44ba702d29b0cd1b50fc8a9fd7c949e3626") },
     Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-windows-x64.zip"), tag: Some("windows-7cff94902"), sha256: Some("1bd5ce42c9feadbd66439b24addcc5e9632bed4ff67feba1c6d2345053f3af73") },
 ];
 
