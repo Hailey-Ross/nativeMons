@@ -208,15 +208,34 @@ static class Program
         // Caught: the Pokedex's own flags, and anything held in the party or boxes (traded or moved in, even where
         // the Pokedex never recorded it).
         var caught = new HashSet<int>(sav.HasPokeDex ? ids.Where(i => sav.GetCaught((ushort)i)) : Enumerable.Empty<int>());
-        foreach (var mon in sav.BoxData.Concat(sav.PartyData))
+        var held = sav.BoxData.Concat(sav.PartyData).Concat(Daycare(sav)).ToList();
+        foreach (var mon in held)
             if (mon.Species != 0 && !mon.IsEgg && mon.Species <= sav.MaxSpeciesID) caught.Add(mon.Species);
         Console.WriteLine("caught:" + string.Join(',', caught.OrderBy(x => x)));
         Console.WriteLine("seen:" + (sav.HasPokeDex ? string.Join(',', ids.Where(i => sav.GetSeen((ushort)i))) : ""));
         var shiny = new HashSet<int>();
-        foreach (var mon in sav.BoxData.Concat(sav.PartyData))
+        foreach (var mon in held)
             if (mon.Species != 0 && !mon.IsEgg && mon.IsShiny) shiny.Add(mon.Species);
         Console.WriteLine("shiny:" + string.Join(',', shiny.OrderBy(x => x)));
         return 0;
+    }
+
+    // Pokemon left at the Day Care (both Day Cares in HeartGold, SoulSilver and later). A slot that won't read is skipped.
+    static IEnumerable<PKM> Daycare(SaveFile sav)
+    {
+        var cares = sav switch
+        {
+            IDaycareMulti m => Enumerable.Range(0, m.DaycareCount).Select(i => m[i]),
+            IDaycareStorage d => [d],
+            _ => [],
+        };
+        foreach (var care in cares)
+            for (int i = 0; i < care.DaycareSlotCount; i++)
+            {
+                PKM? mon = null;
+                try { if (care.IsDaycareOccupied(i)) mon = sav.GetStoredSlot(care.GetDaycareSlot(i).Span); } catch { }
+                if (mon is not null && mon.Species != 0 && mon.ChecksumValid) yield return mon;
+            }
     }
 
     // Each Pokemon as each generation's games had it: generation, dex number, types, the six base stats
@@ -427,14 +446,31 @@ static class Program
             var quiet = p.StandardError.ReadToEndAsync(); var quieter = p.StandardOutput.ReadToEndAsync();
             if (!p.WaitForExit(15000)) { try { p.Kill(); } catch { } return null; }
             if (p.ExitCode != 0) return null;
-            var made = EntityFormat.GetFromBytes(File.ReadAllBytes(output), to.Context);
+            var made = FromOpenHome(File.ReadAllBytes(output), to);
             if (made is null || made.GetType() != to.PKMType || made.Species != pk.Species) return null;
             // PKHeX's Gen 1/2 bytes carry no names, so OpenHome made them up ("TRAINER"): put the real ones back.
-            if (from2(pk)) KeepNames(pk, made);
+            if (from2(pk) || to.Generation <= 2) KeepNames(pk, made);
             return made;
         }
         catch { return null; }
         finally { try { File.Delete(input); File.Delete(output); } catch { } }
+    }
+
+    // OpenHome writes Game Boy records bare (Gen 1 party record, Gen 2 box record), which PKHeX's file reader misreads.
+    static PKM? FromOpenHome(byte[] raw, SaveFile to)
+    {
+        if (to.Generation > 2 || to.BlankPKM.Japanese) return EntityFormat.GetFromBytes(raw, to.Context);
+        int size = to.Generation == 1 ? 44 : 32;
+        if (raw.Length < size) return null;
+        var data = new byte[to.BlankPKM.Data.Length];
+        raw.AsSpan(0, Math.Min(size, data.Length)).CopyTo(data);
+        PKM made = to.Generation == 1 ? new PK1(data) : new PK2(data);
+        // Crystal's caught data (place, time) can't exist on a Pokemon that came from another game.
+        if (made is PK2 c) c.CaughtData = 0;
+        // Gen 1 records carry the species' types; OpenHome gets a one-type species' second type wrong.
+        if (made is PK1 g1) g1.SetTypes(PersonalTable.RB[g1.Species]);
+        made.ResetPartyStats();
+        return made;
     }
 
     static int Move(string fromPath, int box, int slot, string toPath, string backups, string[] options)
@@ -671,6 +707,21 @@ static class Program
                 if (button is { } b) next = next & ~(3 << 8) | b << 8;
                 if (frame is { } fr) next = next & ~(31 << 10) | fr << 10;
                 if (next != word) { block[at] = (byte)next; block[at + 1] = (byte)(next >> 8); result = sav.Write().ToArray(); }
+                break;
+            }
+            case SAV5 s:
+            {
+                // 0x19400, the Gen 4 layout without button mode or frame (found by an in-game save diff, 2026-12-04).
+                const int at = 0x19400;
+                var data = s.Data;
+                int word = data[at] | data[at + 1] << 8;
+                if ((word & 15) > 2 || (word >> 4 & 3) > 1) return NoOptions(sav);
+                int next = word;
+                if (text is { } t) next = next & ~15 | t;
+                if (stereo is { } st) next = next & ~(3 << 4) | (st ? 0 : 1 << 4);
+                if (styleSet is { } set) next = next & ~(1 << 6) | (set ? 1 << 6 : 0);
+                if (sceneOn is { } on) next = next & ~(1 << 7) | (on ? 0 : 1 << 7);
+                if (next != word) { data[at] = (byte)next; data[at + 1] = (byte)(next >> 8); result = sav.Write().ToArray(); }
                 break;
             }
             default:

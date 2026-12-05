@@ -20,10 +20,13 @@ pub fn generation(g: &GameEntry) -> i32 {
         _ => if g.dex > 493 { 5 } else { 4 },
     }
 }
-pub fn available(g: &GameEntry) -> bool { generation(g) <= 4 }
+/// Options kept in the save: Gens 1-4, and Gen 5 on the DS (3DS games also count as 5 here and have none).
+pub fn available(g: &GameEntry) -> bool { generation(g) <= 4 || (generation(g) == 5 && g.console.as_deref() == Some("Nintendo DS")) }
 fn has(g: &GameEntry, engine: bool, first_gen: i32) -> bool { engine || (available(g) && generation(g) >= first_gen) }
 /// Whether a game has this option: its generation's, plus Gen 2's text frame (eight of them, set in Gen1Recomp).
 pub fn offers(g: &GameEntry, key: &str, engine: bool, first_gen: i32) -> bool {
+    // Gen 5 has no button mode or text frame.
+    if !engine && generation(g) == 5 && matches!(key, "button" | "frame") { return false; }
     has(g, engine, first_gen) || (available(g) && key == "frame" && generation(g) == 2)
 }
 /// How many text frames a game has.
@@ -82,4 +85,19 @@ pub fn set_ini(file: &std::path::Path, section: &str, key: &str, value: &str) ->
     }
     lines.insert(end, format!("{} = {}", key, value));
     config::write_all_lines(file, &lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn game(console: &str, dex: i32) -> GameEntry { GameEntry { console: Some(console.into()), dex, ..Default::default() } }
+    #[test]
+    fn gen5_ds_games_have_their_four_save_options() {
+        let black = game("Nintendo DS", 649);
+        assert!(available(&black));
+        for key in ["text", "scene", "style", "sound"] { assert!(offers(&black, key, false, if key == "sound" { 2 } else { 0 }), "{}", key); }
+        assert!(!offers(&black, "button", false, 3) && !offers(&black, "frame", false, 3));
+        assert!(!available(&game("Nintendo 3DS", 721)));
+        assert!(offers(&game("Nintendo DS", 493), "button", false, 3));
+    }
 }
