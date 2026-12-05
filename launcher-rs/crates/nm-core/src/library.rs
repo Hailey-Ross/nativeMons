@@ -244,7 +244,7 @@ fn revision_of(file: &str, ext: &str) -> std::io::Result<i32> {
     Ok(if f.read(&mut b)? == 1 { b[0] as i32 } else { -1 })
 }
 
-/// nativeplat takes Platinum Rev 0 too.
+/// nativeplat takes Platinum Rev 0 and the Rev 2 Ruby and Sapphire too.
 fn nativeplat_dumps(v: &str) -> Option<&'static [&'static str]> {
     match v {
         "diamond" => Some(&["a46233d8b79a69ea87aa295a0efad5237d02841e"]),
@@ -252,8 +252,8 @@ fn nativeplat_dumps(v: &str) -> Option<&'static [&'static str]> {
         "platinum" => Some(&["0862ec35b24de5c7e2dcb88c9eea0873110d755c", "ce81046eda7d232513069519cb2085349896dec7"]),
         "heartgold" => Some(&["4fcded0e2713dc03929845de631d0932ea2b5a37"]),
         "soulsilver" => Some(&["f8dc38ea20c17541a43b58c5e6d18c1732c7e582"]),
-        "ruby" => Some(&["f28b6ffc97847e94a6c21a63cacf633ee5c8df1e"]),
-        "sapphire" => Some(&["3ccbbd45f8553c36463f13b938e833f652b793e4"]),
+        "ruby" => Some(&["f28b6ffc97847e94a6c21a63cacf633ee5c8df1e", "5b64eacf892920518db4ec664e62a086dd5f5bc8"]),
+        "sapphire" => Some(&["3ccbbd45f8553c36463f13b938e833f652b793e4", "89b45fb172e6b55d51fc0e61989775187f6fe63c"]),
         "emerald" => Some(&["f3ae088181bf583e55daf962a92bb46f4f1d07b7"]),
         _ => None,
     }

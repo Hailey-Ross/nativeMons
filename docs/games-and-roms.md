@@ -35,8 +35,8 @@ page shows the hash it found.
 | Platinum | nativeplat | `0862ec35b24de5c7e2dcb88c9eea0873110d755c` (Rev 1)<br>`ce81046eda7d232513069519cb2085349896dec7` (Rev 0) |
 | HeartGold | nativeplat | `4fcded0e2713dc03929845de631d0932ea2b5a37` |
 | SoulSilver | nativeplat | `f8dc38ea20c17541a43b58c5e6d18c1732c7e582` |
-| Ruby | nativeplat | `f28b6ffc97847e94a6c21a63cacf633ee5c8df1e` (Rev 0 only) |
-| Sapphire | nativeplat | `3ccbbd45f8553c36463f13b938e833f652b793e4` (Rev 0 only) |
+| Ruby | nativeplat | `f28b6ffc97847e94a6c21a63cacf633ee5c8df1e` (Rev 0)<br>`5b64eacf892920518db4ec664e62a086dd5f5bc8` (Rev 2) |
+| Sapphire | nativeplat | `3ccbbd45f8553c36463f13b938e833f652b793e4` (Rev 0)<br>`89b45fb172e6b55d51fc0e61989775187f6fe63c` (Rev 2) |
 | Emerald | nativeplat | `f3ae088181bf583e55daf962a92bb46f4f1d07b7` |
 
 **Fulldex and the Platinum PC port** don't check a hash. They go by the game code in the ROM's header, so most dumps

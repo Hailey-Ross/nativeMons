@@ -7,7 +7,7 @@ $ProgressPreference = 'SilentlyContinue'
 $loveVersion = '11.5'
 $fulldexRelease = 'v1.8.0'
 $platinumRelease = 'v0.2.5'
-$nativeplatRelease = 'windows-f3696ee65'
+$nativeplatRelease = 'windows-77396a46a'
 $zakuroRelease = 'windows-be9c7a300'
 
 $here = $PSScriptRoot

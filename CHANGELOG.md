@@ -2,6 +2,14 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Ruby and Sapphire Rev 2 run on nativeplat, which has its own cores for them.
+- The Gen 5 games (Black, White, Black 2, White 2) get game options: text speed, sound, battle style and battle scene.
+- Move Pokemon into Red, Blue, Yellow, Gold, Silver and Crystal works through OpenHome, as it does for the other games.
+- The Pokedex counts Pokemon left at the Day Care as caught.
+- Town wallpapers: a picture is skipped if the player walked through a door or a text box opened while it was taken.
+
 ## 0.0.9d
 
 - Gold, Silver and Crystal get the **Text frame** game option (types 1 to 8), set on their page like the other games' options.
