@@ -1,4 +1,4 @@
-<#
+﻿<#
 Decides whether a release package is fit to be the stable build. Run before moving main.
 
   stable-check.ps1 -Package <zip> -Work <empty folder> -RomFolder <folder> -Report <folder> [options]
@@ -725,15 +725,16 @@ if (On 'sync') {
       T sync "${g}: prepared for Gen1Recomp" ([bool]$shown)
       Start-Sleep 5; if ($shown) { [void]$shown.CloseMainWindow() }; if (-not $q.WaitForExit(40000)) { try { $q.Kill() } catch { } }; ClearGames
     }
-    [void](Launcher @('--sync',$g,$o) 180); $one = (Get-Content $o -Raw -ErrorAction SilentlyContinue) -split "`n" | Select-Object -First 1
+    # A fresh result each time: a run that is killed or writes nothing must not read as the last run's answer.
+    function Sync1 { Remove-Item $o -ErrorAction SilentlyContinue; $code = Launcher @('--sync',$g,$o) 180; if ($code -eq -999) { return 'timeout' }; if (-not (Test-Path $o)) { return "no result (exit $code)" }; ((Get-Content $o -Raw) -split "`n" | Select-Object -First 1).Trim() }
+    $one = Sync1
     T sync "${g}: first sync completes" ($one -in 'level','changed') "$one"
     # Without this, a game that isn't sharing at all would pass every check below.
     T sync "${g}: its save really is shared between the engines" (Test-Path $record) $(if (-not (Test-Path $record)) { 'no sync record: the checks below would prove nothing' })
-    [void](Launcher @('--sync',$g,$o) 180); $two = (Get-Content $o -Raw -ErrorAction SilentlyContinue) -split "`n" | Select-Object -First 1
+    $two = Sync1
     T sync "${g}: nothing changed, so a second sync does nothing" ($two -eq 'level') "$two"
     $goodCopy = "$Work\good.sav"; Copy-Item $m $goodCopy
     $record = "$st\save-sync\$g.txt"
-    function Sync1 { [void](Launcher @('--sync',$g,$o) 180); ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -split "`n" | Select-Object -First 1).Trim() }
     function Hurt([int]$from, [int]$to) { $bytes = [IO.File]::ReadAllBytes($m); for ($sector = $from; $sector -lt $to; $sector += 0x1000) { for ($i = $sector + 0x100; $i -lt $sector + 0x300; $i++) { $bytes[$i] = $bytes[$i] -bxor 0x5A } }; [IO.File]::WriteAllBytes($m, $bytes) }
     # Both of a GBA save's copies ruined: nothing in it can be trusted, and the other engine's save must stay as it was.
     $gen1Before = (Get-Content $record -ErrorAction SilentlyContinue | Where-Object { $_ -match '^gen1=' })
