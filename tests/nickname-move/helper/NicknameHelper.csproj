@@ -10,6 +10,6 @@
     <AssemblyName>nickname-helper</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="PKHeX.Core" Version="26.10.18" />
+    <PackageReference Include="PKHeX.Core" Version="26.12.2" />
   </ItemGroup>
 </Project>

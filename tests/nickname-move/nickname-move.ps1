@@ -72,14 +72,14 @@ function MoveOne([string]$from, [string]$at, [string]$to, [string]$backups) {
 }
 function Skip([string]$name, [string]$why) { "SKIP $name  [$why]" }
 function Bytes([string]$save, [string]$at) { $b, $s = $at -split "`t"; $f = Join-Path $Work 'dump.bin'; & $helper dump $save $b $s $f | Out-Null; $h = (Get-FileHash -LiteralPath $f).Hash; Remove-Item -LiteralPath $f; $h }
-# Into Gen 1/2, mon-bridge's own copy is used: OpenHome's output there has no names (notes/mon-bridge.md).
-function Expect([string]$step, [string]$save, $move, [string]$nick, [string]$ot, [bool]$openHome) {
+# Every move goes through OpenHome; into Gen 1/2 mon-bridge reads its bare Game Boy record and puts the names back.
+function Expect([string]$step, [string]$save, $move, [string]$nick, [string]$ot, [bool]$toGameBoy) {
   T "$step`: move made" ($move.Code -eq 0 -and $move.Landed) $move.Text
   if (-not $move.Landed) { return }
-  if ($openHome) { T "$step`: converted by OpenHome" $move.OpenHome } else { T "$step`: converted by mon-bridge's own copy" (-not $move.OpenHome) }
+  T "$step`: converted by OpenHome" $move.OpenHome
   # Game Boy text has only the curly apostrophe.
   $curly = [string][char]0x2019
-  if (-not $openHome) { $nick = $nick.Replace("'", $curly); $ot = $ot.Replace("'", $curly) }
+  if ($toGameBoy) { $nick = $nick.Replace("'", $curly); $ot = $ot.Replace("'", $curly) }
   $m = Show $save $move.Landed
   T "$step`: nickname kept" ($m[1] -ceq $nick) "got '$($m[1])', want '$nick'"
   T "$step`: marked as nicknamed" ($m[2] -eq 'nicknamed') $m[2]
@@ -87,13 +87,13 @@ function Expect([string]$step, [string]$save, $move, [string]$nick, [string]$ot,
   T "$step`: destination passes checks" (Check $save)
 }
 # Tries candidates until one may go (a move or species the older game lacks is refused, not a failure).
-function MoveFirstAllowed([string]$step, [string]$from, $candidates, [string]$toTemplate, [bool]$openHome, [int]$maxDex) {
+function MoveFirstAllowed([string]$step, [string]$from, $candidates, [string]$toTemplate, [bool]$toGameBoy, [int]$maxDex) {
   foreach ($c in $candidates) {
     if ($maxDex -and (Dex $from $c.At) -gt $maxDex) { continue }
     $to = Fresh $toTemplate 'to'
     $move = MoveOne $from $c.At $to
     if ($move.Code -ne 0 -and $move.Text -match "doesn't exist|don't exist|needs at least one move") { continue }
-    Expect "$step ($($c.Species) '$($c.Nick)', OT $($c.OT))" $to $move $c.Nick $c.OT $openHome
+    Expect "$step ($($c.Species) '$($c.Nick)', OT $($c.OT))" $to $move $c.Nick $c.OT $toGameBoy
     T "$step`: source passes checks" (Check $from)
     return
   }
@@ -132,7 +132,7 @@ foreach ($t in $targets) {
   T "Gen 1 copy: named $nick, passes checks" ((Show $g1 "0`t0")[1] -ceq $nick -and (Check $g1))
   $to = Fresh $t.Save 'to'
   $move = MoveOne $g1 "0`t0" $to
-  Expect "Gen 1 to Gen $($t.Gen) $(Leaf $t.Save)" $to $move $nick $ot $true
+  Expect "Gen 1 to Gen $($t.Gen) $(Leaf $t.Save)" $to $move $nick $ot $false
   T "Gen 1 to Gen $($t.Gen): source passes checks" (Check $g1)
   if (-not $sparky -and $t.Gen -eq 3 -and $move.Landed) { $sparky = [pscustomobject]@{ Save = $to; At = $move.Landed; OT = $ot } }
 }
@@ -148,7 +148,7 @@ if ($Gen2) {
     foreach ($set in @(@{ Name = 'own'; List = $mine }, @{ Name = 'traded'; List = $traded })) {
       if (-not $set.List.Count) { continue }
       $g2 = Fresh $Gen2 'gen2'
-      MoveFirstAllowed "Gen 2 $($set.Name) to Gen $($t.Gen) $(Leaf $t.Save)" $g2 $set.List $t.Save $true 0
+      MoveFirstAllowed "Gen 2 $($set.Name) to Gen $($t.Gen) $(Leaf $t.Save)" $g2 $set.List $t.Save $false 0
     }
   }
 }
@@ -158,14 +158,14 @@ foreach ($b in $back) {
   if ($sparky) {
     $from = Fresh $sparky.Save 'gen3'
     $to = Fresh $b.Save 'to'
-    Expect "SPARKY Gen 3 to Gen $($b.Gen) $(Leaf $b.Save)" $to (MoveOne $from $sparky.At $to) 'SPARKY' $sparky.OT $false
+    Expect "SPARKY Gen 3 to Gen $($b.Gen) $(Leaf $b.Save)" $to (MoveOne $from $sparky.At $to) 'SPARKY' $sparky.OT $true
     T "SPARKY Gen 3 to Gen $($b.Gen): source passes checks" (Check $from)
   }
   foreach ($g3 in $Gen3) {
     $list = Nicknamed $g3
     if (-not $list.Count) { Skip "Gen 3 $(Leaf $g3) to Gen $($b.Gen)" 'it has no nicknamed Pokemon'; continue }
     $from = Fresh $g3 'gen3'
-    MoveFirstAllowed "Gen 3 $(Leaf $g3) to Gen $($b.Gen) $(Leaf $b.Save)" $from $list $b.Save $false $b.MaxDex
+    MoveFirstAllowed "Gen 3 $(Leaf $g3) to Gen $($b.Gen) $(Leaf $b.Save)" $from $list $b.Save $true $b.MaxDex
   }
 }
 
