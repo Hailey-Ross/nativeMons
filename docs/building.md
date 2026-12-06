@@ -54,7 +54,8 @@ earlier C# launcher, which is kept on the `archive/csharp-launcher` branch.
   build), with `NATIVEMONS_FONTS_DIR` set for the drawing tests. The parity scripts are in `launcher-rs\tools` (see
   the notes).
 
-So far it has been built and tested on Windows only; its Linux side hasn't been built yet.
+It ships for Windows only. CI also builds it on Linux, window included, and runs its tests and clippy there
+(the `linux` job in `.github/workflows/rust-launcher.yml`); it hasn't been run on Linux yet.
 
 ## The pre-release check
 

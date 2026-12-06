@@ -79,7 +79,8 @@ Windows zip with `nativemons.sh`, as described here.
 - **Engines:** games then switch to native Linux builds one engine at a time where one exists. Engines with no
   Linux build, such as nativeplat and Infinite Fusion, still run under Proton or Wine.
 
-So far the Rust launcher has been built and tested on Windows only; its Linux build hasn't been made yet.
+The Rust launcher builds on Linux in CI, and its tests pass there, but it hasn't been run on Linux yet and there
+is no Linux download.
 
 ## Reporting problems
 
