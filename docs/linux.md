@@ -2,8 +2,9 @@
 
 [Back to the README](../README.md)
 
-> **Early and not ready for everyone.** nativeMons is a Windows program. On Linux and the Steam Deck it runs
-> under Proton or Wine, and only part of that has been tried, on a desktop stand-in rather than a real Deck.
+> **Early and not ready for everyone.** This page is mostly about running the Windows download under Proton or
+> Wine; a [native Linux build](#the-native-linux-build-bleeding-edge-untested) is on Bleeding Edge. Under Proton
+> or Wine, only part of it has been tried, on a desktop stand-in rather than a real Deck.
 > Expect rough edges, and keep backups of your saves. If you're not comfortable with a terminal, wait for a later
 > release.
 
@@ -64,23 +65,26 @@ compatibility settings, and start it once so Steam makes its prefix. Then:
 2. Run `./nativemons.sh --setup-prefix <that pfx folder>`.
 3. Set the game's launch options to `WINEDLLOVERRIDES="gdiplus=n,b" %command%`.
 
-## Next: the Rust launcher on Linux
+## The native Linux build (bleeding edge, untested)
 
-The [Rust launcher](../README.md#the-rust-launcher) replaced the C# one on Windows in 0.0.9, and it changes the
-picture for Linux and the Steam Deck once its Linux build is out. Until then, the Linux download is still the
-Windows zip with `nativemons.sh`, as described here.
-- **Native:** the Rust launcher is a Linux program of its own, with no Proton, Wine or Microsoft GDI+ download
-  for the launcher itself. It draws every screen with its own code and bundled fonts, so it looks the same as on
-  Windows, and the menu icons no longer depend on a Windows font.
-- **Light mode:** turns on by itself on a Steam Deck running on battery, and on PCs with few processor threads or
-  little memory. It keeps the same look with animations at 30 frames a second. A switch in Settings overrides it.
-- **No new download:** the Linux build will arrive through the normal update, with the same folders, saves and
-  settings.
-- **Engines:** games then switch to native Linux builds one engine at a time where one exists. Engines with no
-  Linux build, such as nativeplat and Infinite Fusion, still run under Proton or Wine.
+[Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge) has a Linux zip of its own:
+**Download Linux ZIP**. It needs an x86-64 PC with Ubuntu 24.04, SteamOS 3.5 or a newer system. It has no Proton,
+Wine or Microsoft GDI+ step for the launcher.
 
-The Rust launcher builds on Linux in CI, and its tests pass there, but it hasn't been run on Linux yet and there
-is no Linux download.
+1. Unzip it into a folder in your home folder, such as `~/Applications/nativeMons`.
+2. Run `./NativeMonsLauncher` in that folder.
+
+- **Engines:** Gen1Recomp, Fulldex, nativeplat, the Platinum PC port and 3DSrecomp+Zakuro are all native Linux
+  builds in this zip.
+- **3DS emulators:** Azahar and AzaharPlus install from the launcher as Linux builds.
+- **Infinite Fusion:** it's a Windows game. It starts through Wine when `wine` is installed, and its saves are in
+  Wine's folder (`WINEPREFIX`, or `~/.wine`).
+- **Updates:** the Linux build updates itself from Bleeding Edge, like the Windows one. A stable Linux download
+  comes with a later stable release.
+
+So far it has only been checked on GitHub's build machines: the launcher starts, draws its main screen and
+installs an emulator there. Nobody has played a game on it on a real Linux PC or Steam Deck yet, so keep backups
+of your saves.
 
 ## Reporting problems
 
