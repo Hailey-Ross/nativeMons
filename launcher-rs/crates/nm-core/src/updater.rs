@@ -11,6 +11,14 @@ use std::sync::Mutex;
 const SITE: &str = "https://github.com/Hailey-Ross/nativeMons/releases/download/";
 pub const STABLE_TAG: &str = "stable";
 pub const DEV_TAG: &str = "bleeding-edge";
+/// The launcher's own program, renamed rather than overwritten while it runs.
+const LAUNCHER: &str = if cfg!(windows) { "NativeMonsLauncher.exe" } else { "NativeMonsLauncher" };
+/// What a package must hold before anything is changed.
+const NEEDED: [&str; 6] = if cfg!(windows) {
+    ["NativeMonsLauncher.exe", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\Pokemon Fulldex.exe", "engines\\nativeplat\\nativeplat.exe", "tools\\mon-bridge\\mon-bridge.exe"]
+} else {
+    ["NativeMonsLauncher", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\pokemon-ds-wide", "engines\\nativeplat\\nativeplat", "tools\\mon-bridge\\mon-bridge"]
+};
 
 #[derive(Clone, Debug, Default)]
 pub struct Release {
@@ -64,7 +72,14 @@ fn parse(text: &str) -> Result<Release, String> {
     let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
     let s = |k: &str| v.get(k).and_then(|x| match x { serde_json::Value::String(s) => Some(s.clone()), serde_json::Value::Null => None, o => Some(o.to_string()) });
     let build = v.get("build").map(|b| b.as_i64().map(|n| n as i32).or_else(|| b.as_str().and_then(|t| t.trim().parse().ok())).unwrap_or(0)).unwrap_or(0);
-    Ok(Release { channel: s("channel"), revision: s("revision"), version: s("version"), package: s("package"), sha256: s("sha256"), build })
+    // Off Windows the package is the release's "linux" one; a release without it offers no update there.
+    let (package, sha256) = if cfg!(windows) {
+        (s("package"), s("sha256"))
+    } else {
+        let l = |k: &str| v.get("linux").and_then(|o| o.get(k)).and_then(|x| x.as_str()).map(String::from);
+        (l("package"), l("sha256"))
+    };
+    Ok(Release { channel: s("channel"), revision: s("revision"), version: s("version"), package, sha256, build })
 }
 /// None when all is well, or why it couldn't look.
 pub fn check() -> Option<String> {
@@ -115,7 +130,7 @@ pub fn apply(report: &mut dyn FnMut(&str, f32)) -> Option<String> {
             files.push((i, relative(&name), f.size()));
         }
         let names: Vec<String> = files.iter().map(|f| f.1.to_lowercase()).collect();
-        for needed in ["NativeMonsLauncher.exe", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\Pokemon Fulldex.exe", "engines\\nativeplat\\nativeplat.exe", "tools\\mon-bridge\\mon-bridge.exe"] {
+        for needed in NEEDED {
             if !names.contains(&needed.to_lowercase()) { return Ok(Some(format!("This release is missing {}, so nothing was changed.", needed))); }
         }
         let (mut done, mut changed) = (0usize, 0usize);
@@ -133,7 +148,7 @@ pub fn apply(report: &mut dyn FnMut(&str, f32)) -> Option<String> {
             std::fs::create_dir_all(target.parent().unwrap()).map_err(e)?;
             let part = std::path::PathBuf::from(format!("{}.update", target.display()));
             crate::zips::extract_entry(&mut archive, *i, &part)?;
-            if rel.eq_ignore_ascii_case("NativeMonsLauncher.exe") && target.is_file() {
+            if rel.eq_ignore_ascii_case(LAUNCHER) && target.is_file() {
                 // A running program can be renamed but not overwritten. The old one goes at the next start.
                 let old = std::path::PathBuf::from(format!("{}.old", target.display()));
                 if old.is_file() { std::fs::remove_file(&old).map_err(e)?; }
@@ -173,5 +188,15 @@ mod tests {
         assert_eq!(super::label("stable", 12, Some("0.0.8d")), "version 0.0.8d, build 12");
         assert_eq!(super::label("stable", 12, Some("")), "build 12");
         assert_eq!(super::label("bleeding-edge", 40, Some("0.0.8d")), "build 40, after version 0.0.8d");
+    }
+
+    #[test]
+    fn package_for_this_platform() {
+        let both = super::parse(r#"{"channel":"stable","build":3,"package":"w.zip","sha256":"aa","linux":{"package":"l.zip","sha256":"bb"}}"#).unwrap();
+        let want = if cfg!(windows) { (Some("w.zip"), Some("aa")) } else { (Some("l.zip"), Some("bb")) };
+        assert_eq!((both.package.as_deref(), both.sha256.as_deref()), want);
+        // A release from before Linux packages: nothing to install off Windows.
+        let old = super::parse(r#"{"channel":"stable","build":3,"package":"w.zip","sha256":"aa"}"#).unwrap();
+        assert_eq!(old.sha256.is_some(), cfg!(windows));
     }
 }

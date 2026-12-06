@@ -5,13 +5,13 @@ param([Parameter(Mandatory = $true)][string]$Out, [string]$Features = "shipped",
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Target) { $Target = ((& rustc -vV) | Where-Object { $_ -like 'host: *' }).Substring(6).Trim() }
-$json = (& cargo metadata --format-version 1 --locked --manifest-path (Join-Path $root 'crates\nativemons\Cargo.toml') --features $Features --filter-platform $Target) -join "`n"
+$json = (& cargo metadata --format-version 1 --locked --manifest-path (Join-Path $root 'crates/nativemons/Cargo.toml') --features $Features --filter-platform $Target) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw "cargo metadata failed" }
 $m = $json | ConvertFrom-Json
 $pk = @{}; foreach ($p in $m.packages) { $pk[$p.id] = $p }
 $nodes = @{}; foreach ($n in $m.resolve.nodes) { $nodes[$n.id] = $n }
 # The crates in the exe for that target: cargo tree evaluates each dependency's cfg (metadata leaves that to us).
-$tree = @(& cargo tree --locked --manifest-path (Join-Path $root 'crates\nativemons\Cargo.toml') --features $Features --target $Target -e normal,no-proc-macro --prefix none -f "{p}")
+$tree = @(& cargo tree --locked --manifest-path (Join-Path $root 'crates/nativemons/Cargo.toml') --features $Features --target $Target -e normal,no-proc-macro --prefix none -f "{p}")
 if ($LASTEXITCODE -ne 0) { throw "cargo tree failed" }
 $want = @{}; foreach ($l in $tree) { if ($l -match '^(\S+) v(\S+)') { $want["$($Matches[1]) $($Matches[2])"] = $true } }
 $seen = @{}
@@ -22,7 +22,7 @@ foreach ($id in @($seen.Keys)) {
 }
 $crates = @($seen.Keys | ForEach-Object { $pk[$_] } | Where-Object { $_.source -and -not @($_.targets | Where-Object { $_.kind -contains 'proc-macro' }).Count } | Sort-Object name, version)
 # Vendored C libraries keep their license below the crate's root.
-$extra = @{ 'sdl3-src' = @('SDL\LICENSE.txt') }
+$extra = @{ 'sdl3-src' = @('SDL/LICENSE.txt') }
 $names = '^(licen[cs]e|copying|notice|copyright|unlicense)([-_.].*)?$'
 $sb = New-Object Text.StringBuilder
 [void]$sb.AppendLine("Rust crates in the nativeMons launcher (the Rust build of NativeMonsLauncher.exe, $Target), with their licenses.")
@@ -45,7 +45,7 @@ foreach ($c in $crates) {
     if ($extra.ContainsKey($c.name)) { $files += @($extra[$c.name] | ForEach-Object { Join-Path $dir $_ }) }
     $files = @($files | Where-Object { Test-Path -LiteralPath $_ } | Sort-Object -Unique)
     # A crate that ships no license file: the text kept in launcher-rs\licenses (see its README.txt).
-    $kept = Join-Path $root "licenses\$($c.name)-LICENSE"
+    $kept = Join-Path $root "licenses/$($c.name)-LICENSE"
     if (-not $files.Count -and (Test-Path -LiteralPath $kept)) { $dir = Join-Path $root 'licenses'; $files = @($kept) }
     if (-not $files.Count) { [void]$sb.AppendLine("(The crate holds no license file; its license is $($c.license).)"); continue }
     foreach ($f in $files) {

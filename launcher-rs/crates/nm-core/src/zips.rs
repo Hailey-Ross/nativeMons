@@ -17,6 +17,12 @@ pub fn extract_entry<R: Read + Seek>(archive: &mut zip::ZipArchive<R>, i: usize,
     let mut out = std::fs::File::create(to).map_err(|x| x.to_string())?;
     std::io::copy(&mut e, &mut out).map_err(|x| x.to_string())?;
     if let Some(w) = when { let _ = out.set_modified(w); }
+    // Programs stay runnable: the entry's Unix mode, when the zip was made on Linux.
+    #[cfg(unix)]
+    if let Some(m) = e.unix_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        out.set_permissions(std::fs::Permissions::from_mode(m & 0o777)).map_err(|x| x.to_string())?;
+    }
     Ok(())
 }
 /// ExtractToDirectory: every entry under `to`, folders made as needed.
@@ -43,5 +49,27 @@ pub fn missing(e: &std::io::Error, path: &str) -> String {
         if parent_ok { format!("Could not find file '{}'.", full.display()) } else { format!("Could not find a part of the path '{}'.", full.display()) }
     } else {
         e.to_string()
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #[test]
+    fn programs_stay_runnable() {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("nm-zips-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        w.start_file("prog", zip::write::FileOptions::default().unix_permissions(0o755)).unwrap();
+        w.write_all(b"#!/bin/sh\n").unwrap();
+        w.start_file("data.txt", zip::write::FileOptions::default().unix_permissions(0o644)).unwrap();
+        w.write_all(b"x").unwrap();
+        let mut a = zip::ZipArchive::new(w.finish().unwrap()).unwrap();
+        super::extract_entry(&mut a, 0, &dir.join("prog")).unwrap();
+        super::extract_entry(&mut a, 1, &dir.join("data.txt")).unwrap();
+        let mode = |n: &str| std::fs::metadata(dir.join(n)).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode("prog"), mode("data.txt")), (0o755, 0o644));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

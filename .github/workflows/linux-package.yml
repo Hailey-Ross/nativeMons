@@ -1,0 +1,214 @@
+# The Linux package: the Rust launcher and each engine's own Linux build, in the Windows package's layout.
+# For now a build artifact only, checked here: not published, and not offered to the updater yet.
+name: Linux package
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-package:
+    # The oldest glibc any part needs decides who can run it: Fulldex's Linux build asks for Ubuntu 24.04 or SteamOS 3.5.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      RUST_VERSION: "1.98.1"
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+      LOVE_VERSION: "11.5"
+      PKG: dist/nativeMons
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 30
+
+      - name: Check that no removed launcher files came back
+        run: sh engines/gen1recomp/tools/nativemons/check-removed.sh
+
+      # The same pins as the Windows package, read from its action.
+      - name: Pins
+        run: |
+          for k in FULLDEX_RELEASE PLATINUM_RELEASE NATIVEPLAT_RELEASE ZAKURO_RELEASE; do
+            v=$(grep -oP "^\s*$k: \"\K[^\"]+" .github/actions/build-package/action.yml)
+            [ -n "$v" ] || { echo "no $k in build-package"; exit 1; }
+            echo "$k=$v" | tee -a "$GITHUB_ENV"
+          done
+
+      - name: Build tools and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config zip \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libgles-dev \
+            libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev \
+            libsdl2-dev
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            launcher-rs/target
+          key: linux-package-${{ env.RUST_VERSION }}-${{ hashFiles('launcher-rs/Cargo.lock') }}
+          restore-keys: linux-package-${{ env.RUST_VERSION }}-
+
+      - name: The launcher
+        run: |
+          mkdir -p "$PKG/fonts" "$PKG/licenses"
+          cp launcher/games.json "$PKG/"
+          cp launcher/fonts/* "$PKG/fonts/"
+          cargo build --release --locked --manifest-path launcher-rs/Cargo.toml -p nativemons --features shipped
+          cp launcher-rs/target/release/nativemons "$PKG/NativeMonsLauncher"
+          cp launcher-rs/fonts/* "$PKG/fonts/"
+          pwsh -NoProfile -File launcher-rs/tools/crate-licenses.ps1 -Out "$PKG/licenses/rust-crates.txt" -Features shipped -Target x86_64-unknown-linux-gnu
+          cp LICENSE README.md "$PKG/"
+          cp -r docs "$PKG/docs"
+
+      - name: Gen1Recomp and LOVE
+        run: |
+          gen1="$PKG/engines/gen1recomp"
+          mkdir -p "$gen1"
+          for f in engines/gen1recomp/* engines/gen1recomp/.[!.]*; do
+            case "$(basename "$f")" in .git|.github|docs|test|tests|mobile|ports|flatpak|scripts) continue ;; esac
+            [ -e "$f" ] && cp -r "$f" "$gen1/"
+          done
+          # LOVE's AppImage, unpacked: its AppRun starts love with the libraries beside it, no FUSE needed.
+          curl -fsSL -o love.AppImage "https://github.com/love2d/love/releases/download/$LOVE_VERSION/love-$LOVE_VERSION-x86_64.AppImage"
+          chmod +x love.AppImage
+          ./love.AppImage --appimage-extract >/dev/null
+          mv squashfs-root "$PKG/love"
+          rm love.AppImage
+
+      - name: Engines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fulldex: its own published Linux build (the tar.gz, which keeps saves beside the program as on Windows).
+          gh release download "$FULLDEX_RELEASE" -R mamesj/fulldex -p "pokemon-ds-wide-pc-linux-x86_64.tar.gz" -O fulldex.tar.gz
+          mkdir -p "$PKG/engines" && tar -xzf fulldex.tar.gz -C "$PKG/engines" && mv "$PKG/engines/pokemon-ds-wide" "$PKG/engines/fulldex"
+          # The Platinum PC port: the program only; its AppImage copy of the same program is left out.
+          gh release download "$PLATINUM_RELEASE" -R cybervisi0n/pokeplatinum -p "release_linux.zip" -O pokeplatinum.zip
+          unzip -q pokeplatinum.zip -d "$PKG/engines/pokeplatinum" -x pokeplatinum.AppImage
+          chmod +x "$PKG/engines/pokeplatinum/main"
+          cp launcher/LICENSE-libntr.txt "$PKG/engines/pokeplatinum/"
+          # nativeplat and 3DSrecomp+Zakuro: our forks' Linux builds, on the same releases as their Windows ones.
+          gh release download "$NATIVEPLAT_RELEASE" -R Hailey-Ross/gen4recomp -p "nativeplat-linux-x64.tar.gz" -O nativeplat.tar.gz \
+            || { echo "::error::$NATIVEPLAT_RELEASE has no Linux nativeplat"; exit 1; }
+          tar -xzf nativeplat.tar.gz && mv nativeplat-linux-x64 "$PKG/engines/nativeplat"
+          : > "$PKG/engines/nativeplat/portable.txt"
+          if gh release download "$ZAKURO_RELEASE" -R Hailey-Ross/zakuro -p "zakuro-nativemons-linux-x64.tar.gz" -O zakuro.tar.gz; then
+            tar -xzf zakuro.tar.gz -C "$PKG/engines"
+          else
+            echo "::warning::$ZAKURO_RELEASE has no Linux Zakuro yet; the package goes without it"
+          fi
+
+      - name: The GBA player
+        run: |
+          cmake -S engines/fulldex/gba-wide -B gbawide-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build gbawide-build --parallel 4
+          gba="$PKG/engines/gbawide"
+          mkdir -p "$gba"
+          cp gbawide-build/gbawide "$gba/"
+          strip "$gba/gbawide"
+          cp engines/fulldex/gba-wide/README.md "$gba/README.md"
+          cp engines/fulldex/LICENSE "$gba/LICENSE.txt"
+          curl -fsSL https://raw.githubusercontent.com/mgba-emu/mgba/master/LICENSE -o "$gba/LICENSE-mGBA.txt"
+          cp engines/fulldex/frontend/thirdparty/rcheevos/LICENSE "$gba/LICENSE-rcheevos.txt"
+          cp engines/fulldex/gba-wide/third_party/pokedaisy/NOTICE "$gba/NOTICE-PokeDaisy.txt"
+          cp engines/fulldex/gba-wide/third_party/pokedaisy/LICENSE "$gba/LICENSE-PokeDaisy.txt"
+
+      - name: Tools
+        run: |
+          # mGBA's libretro core, for romhacks' title screens.
+          mkdir -p "$PKG/tools/mgba"
+          curl -fsSL -o mgba.zip https://buildbot.libretro.com/nightly/linux/x86_64/latest/mgba_libretro.so.zip
+          unzip -q mgba.zip -d "$PKG/tools/mgba"
+          curl -fsSL https://raw.githubusercontent.com/mgba-emu/mgba/master/LICENSE -o "$PKG/tools/mgba/LICENSE-mGBA.txt"
+          # hails.nds-Patcher is built into the launcher: its license, and its folder for backups and key1.bin.
+          mkdir -p "$PKG/tools/nds-patcher"
+          cp tools/nds-patcher/LICENSE "$PKG/tools/nds-patcher/"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      # The same source as Windows; only the target changes (it uses no Windows API).
+      - name: mon-bridge
+        run: dotnet publish tools/mon-bridge/MonBridge.csproj -c Release -p:TargetFramework=net10.0 -r linux-x64 -o "$PKG/tools/mon-bridge"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: The OpenHome converter
+        run: pwsh -NoProfile -File tools/openhome-bridge/build.ps1 -Out "$PKG/tools/openhome" -Work openhome-work
+
+      - name: Check the package
+        run: |
+          cd "$PKG"
+          if find . -type f \( -iname '*.gb' -o -iname '*.gbc' -o -iname '*.gba' -o -iname '*.nds' -o -iname '*.3ds' -o -iname '*.cci' \
+            -o -iname '*.cia' -o -iname '*.cxi' -o -iname '*.sav' -o -name key1.bin \) | grep .; then echo "Game data in the package"; exit 1; fi
+          if find . -type f \( -regex '.*/[0-9A-Fa-f]\{16\}\.\(dll\|so\)' -o -regex '.*/\(code[0-9]*\|natives\)\.c' -o -name '*.o' \) | grep .; then
+            echo "Game data in the package"; exit 1
+          fi
+          for p in assets/launcher assets/labels src/import/LauncherView.lua src/import/RomImporter.lua src/mods/LauncherMods.lua; do
+            [ ! -e "engines/gen1recomp/$p" ] || { echo "Removed launcher file in the package: $p"; exit 1; }
+          done
+          for p in NativeMonsLauncher games.json love/AppRun engines/gen1recomp/main.lua engines/fulldex/pokemon-ds-wide \
+            engines/pokeplatinum/main engines/nativeplat/nativeplat engines/gbawide/gbawide tools/mon-bridge/mon-bridge \
+            tools/openhome/node tools/openhome/convert.cjs tools/openhome/pkm_rs_bg.wasm tools/mgba/mgba_libretro.so \
+            fonts/NotoSansSymbols2-Regular.ttf licenses/rust-crates.txt; do
+            [ -e "$p" ] || { echo "Missing from the package: $p"; exit 1; }
+          done
+          # Every program finds the libraries it needs (system ones, or those shipped beside it).
+          bad=0
+          for f in NativeMonsLauncher love/bin/love engines/fulldex/pokemon-ds-wide engines/pokeplatinum/main engines/nativeplat/nativeplat \
+                   engines/gbawide/gbawide tools/mon-bridge/mon-bridge tools/openhome/node engines/zakuro/zakuro engines/zakuro/nativemons-recomp; do
+            [ -e "$f" ] || continue
+            [ -x "$f" ] || { echo "$f is not runnable"; bad=1; }
+            miss=$(LD_LIBRARY_PATH="$PWD/love/lib:$PWD/engines/fulldex" ldd "$f" 2>&1 | grep 'not found' || true)
+            [ -z "$miss" ] || { echo "$f: $miss"; bad=1; }
+            echo "$f: glibc $(objdump -T "$f" 2>/dev/null | grep -oP 'GLIBC_\K[0-9.]+' | sort -V | tail -1)"
+          done
+          [ $bad = 0 ]
+
+      # The launcher draws its main screen and runs its own loop for a few seconds, with no window.
+      - name: Smoke test
+        run: |
+          export NATIVEMONS_STATE="$RUNNER_TEMP/nm-state" HOME="$RUNNER_TEMP/nm-home"
+          mkdir -p "$NATIVEMONS_STATE" "$HOME"
+          cd "$PKG"
+          ./NativeMonsLauncher --snapshot "$RUNNER_TEMP/main.png" main 600x1000
+          [ -s "$RUNNER_TEMP/main.png" ] && echo "main screen: $(stat -c %s "$RUNNER_TEMP/main.png") bytes"
+          timeout 120 ./NativeMonsLauncher --live-headless 5
+          love/AppRun --version
+          tools/openhome/node --version
+          rm -rf "$NATIVEMONS_STATE" "$HOME"
+
+      - name: Version stamp and archive
+        run: |
+          printf 'channel=linux-test\nbuild=%s\nrevision=%s\nversion=\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > "$PKG/version.txt"
+          cd dist && zip -qr ../nativeMons-linux-x64.zip nativeMons
+          cd .. && ls -l nativeMons-linux-x64.zip && sha256sum nativeMons-linux-x64.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nativeMons-linux-x64
+          path: nativeMons-linux-x64.zip
+          retention-days: 7
+          if-no-files-found: error

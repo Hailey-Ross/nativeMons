@@ -43,9 +43,10 @@ fn get(key: &str, fallback: &str) -> PathBuf {
 }
 fn exe_in(dir: &str, base: &str) -> String { format!("{}\\{}", dir, paths().exe(base)) }
 
-pub fn love() -> PathBuf { get("love", &exe_in("love", "lovec")) }
+/// LOVE's Linux build is its AppImage unpacked: AppRun finds its libraries beside it.
+pub fn love() -> PathBuf { get("love", if cfg!(windows) { "love\\lovec.exe" } else { "love\\AppRun" }) }
 pub fn gen1() -> PathBuf { get("gen1recomp", "engines\\gen1recomp") }
-pub fn fulldex() -> PathBuf { get("fulldex", &exe_in("engines\\fulldex", "Pokemon Fulldex")) }
+pub fn fulldex() -> PathBuf { get("fulldex", &exe_in("engines\\fulldex", if cfg!(windows) { "Pokemon Fulldex" } else { "pokemon-ds-wide" })) }
 pub fn node() -> PathBuf { get("node", &exe_in("tools\\openhome", "node")) }
 pub fn open_home_tool() -> PathBuf { get("openhome", "tools\\openhome\\convert.cjs") }
 pub fn platinum_port() -> PathBuf { get("pokeplatinum", &exe_in("engines\\pokeplatinum", "main")) }
