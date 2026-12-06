@@ -2,7 +2,7 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9f
 
 - Platinum PC port v0.2.6: support for the DS's GBA slot, and its graphics code reworked. Your save carries over as it is.
 
