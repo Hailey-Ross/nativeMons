@@ -54,19 +54,28 @@ pub fn installed(g: &GameEntry) -> bool { exe(g).is_some_and(|e| Path::new(&e).i
 /// GameSaveDir: where the game keeps its saves itself (the roaming application data folder).
 /// NATIVEMONS_TEST_PC_SAVES (tests only) stands in for the roaming folder, so a test never reads the player's saves.
 pub fn game_save_dir(g: &GameEntry) -> PathBuf {
-    let root = std::env::var_os("NATIVEMONS_TEST_PC_SAVES").map(PathBuf::from).unwrap_or_else(crate::paths::roaming);
+    let root = std::env::var_os("NATIVEMONS_TEST_PC_SAVES").map(PathBuf::from).unwrap_or_else(game_roaming);
     root.join(of(g).map(|p| p.save_folder).unwrap_or(""))
 }
 /// SaveDir: an existing installation's own folder, else beside the launcher (state\saves\<id>).
 pub fn save_dir(g: &GameEntry) -> PathBuf { if is_existing(g) { game_save_dir(g) } else { config::state().join("saves").join(&g.id) } }
+/// A program on the PATH.
+fn on_path(name: &str) -> Option<PathBuf> {
+    let sep = if cfg!(windows) { ';' } else { ':' };
+    std::env::var("PATH").unwrap_or_default().split(sep).map(str::trim).filter(|d| !d.is_empty()).map(|d| Path::new(d).join(name)).find(|p| p.is_file())
+}
+/// Off Windows these games run under Wine, when it's installed.
+pub fn wine() -> Option<PathBuf> { if cfg!(windows) { None } else { on_path("wine") } }
+/// The roaming folder the game itself sees: Windows' own, or under Wine the prefix's (WINEPREFIX, else ~/.wine).
+fn game_roaming() -> PathBuf {
+    if cfg!(windows) { return crate::paths::roaming(); }
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let prefix = std::env::var_os("WINEPREFIX").map(PathBuf::from).unwrap_or_else(|| home.join(".wine"));
+    prefix.join("drive_c").join("users").join(std::env::var("USER").unwrap_or_default()).join("AppData").join("Roaming")
+}
 /// Git: git.exe on the PATH, else Git for Windows' usual place.
 pub fn git() -> Option<PathBuf> {
-    let name = if cfg!(windows) { "git.exe" } else { "git" };
-    let sep = if cfg!(windows) { ';' } else { ':' };
-    for d in std::env::var("PATH").unwrap_or_default().split(sep) {
-        let d = d.trim();
-        if !d.is_empty() && Path::new(d).join(name).is_file() { return Some(Path::new(d).join(name)); }
-    }
+    if let Some(g) = on_path(if cfg!(windows) { "git.exe" } else { "git" }) { return Some(g); }
     if cfg!(windows) {
         let pf = PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_default()).join("Git").join("cmd").join("git.exe");
         if pf.is_file() { return Some(pf); }

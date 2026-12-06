@@ -491,7 +491,9 @@ pub fn zakuro_start(g: &GameEntry, e: &crate::emu3ds::Emu3ds, area: (i32, i32, i
 }
 pub fn pc_start(g: &GameEntry) -> StartInfo {
     let exe = crate::pc_games::exe(g).unwrap_or_default();
-    let mut psi = StartInfo::new(&exe, "");
+    // A Windows program off Windows: through Wine, when there is one.
+    let wine = if exe.to_lowercase().ends_with(".exe") { crate::pc_games::wine() } else { None };
+    let mut psi = match wine { Some(w) => StartInfo::new(w, &format!("\"{}\"", exe)), None => StartInfo::new(&exe, "") };
     psi.cwd = crate::pc_games::dir(g).map(PathBuf::from);
     psi
 }
