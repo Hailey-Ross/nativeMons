@@ -65,6 +65,7 @@ impl Drop for Instance {
     fn drop(&mut self) { unsafe { windows_sys::Win32::Foundation::CloseHandle(self.handle); } }
 }
 
+#[cfg(windows)]
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() }
 
 /// Some(instance) when this is the first launcher of its folder, None when another is open.

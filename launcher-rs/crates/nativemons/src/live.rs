@@ -293,6 +293,7 @@ pub fn run(argv: &[String]) -> i32 {
     l.jobs.direct_slot = f.slot.clone();
     let mut win = match Window::create((w, h), pos) { Ok(x) => x, Err(e) => { eprintln!("nativemons: {}", e); return 1 } };
     let mut tlog = LiveLog::from_env();
+    #[cfg(windows)]
     tlog.line(&format!("hwnd {}", win.hwnd()));
     tlog.line(&format!("display {} {} usable {} {} {} {} window {} {} {} {} light {} ({})", displays[di].device, displays[di].name, area.x, area.y, area.w, area.h, pos.0, pos.1, w, h, light_auto, light_why));
     Surface::set_outline(&mut win, 0, w, h, geometry::corner_radius(w, h));

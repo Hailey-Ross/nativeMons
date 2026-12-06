@@ -50,6 +50,7 @@ fn transport_message(t: &ureq::Transport) -> String {
     }
 }
 
+#[cfg(windows)]
 const ENTROPY: &[u8] = b"nativeMons submit key v1";
 fn key_file() -> PathBuf { crate::config::state().join("submit").join("install.key") }
 
@@ -65,8 +66,19 @@ fn load_key() -> Result<p256::ecdsa::SigningKey, String> {
     let mut blob = key.to_bytes().to_vec();
     blob.extend_from_slice(&public_point(&key)[1..]);
     std::fs::create_dir_all(f.parent().unwrap()).map_err(|e| e.to_string())?;
-    std::fs::write(&f, protect(&blob)?).map_err(|e| e.to_string())?;
+    write_key(&f, &protect(&blob)?).map_err(|e| e.to_string())?;
     Ok(key)
+}
+#[cfg(windows)]
+fn write_key(f: &std::path::Path, data: &[u8]) -> std::io::Result<()> { std::fs::write(f, data) }
+// Created as the user's alone (0600), so the key is never readable by others, even for a moment.
+#[cfg(not(windows))]
+fn write_key(f: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(f)?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    file.write_all(data)
 }
 /// The public key, uncompressed (0x04, X, Y).
 fn public_point(key: &p256::ecdsa::SigningKey) -> Vec<u8> { key.verifying_key().to_encoded_point(false).as_bytes().to_vec() }
@@ -92,14 +104,9 @@ fn dpapi(data: &[u8], seal: bool) -> Option<Vec<u8>> {
 fn protect(raw: &[u8]) -> Result<Vec<u8>, String> { dpapi(raw, true).ok_or_else(|| "the key couldn't be protected".into()) }
 #[cfg(windows)]
 fn unprotect(data: &[u8]) -> Option<Vec<u8>> { dpapi(data, false) }
-// No DPAPI on Linux: the key file is the user's alone (0600) instead.
+// No DPAPI on Linux: the key file is the user's alone (0600, write_key) instead.
 #[cfg(not(windows))]
-fn protect(raw: &[u8]) -> Result<Vec<u8>, String> {
-    use std::os::unix::fs::PermissionsExt;
-    let f = key_file();
-    if f.exists() { let _ = std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)); }
-    Ok(raw.to_vec())
-}
+fn protect(raw: &[u8]) -> Result<Vec<u8>, String> { Ok(raw.to_vec()) }
 #[cfg(not(windows))]
 fn unprotect(data: &[u8]) -> Option<Vec<u8>> { Some(data.to_vec()) }
 
@@ -171,6 +178,24 @@ pub fn zakuro_hints_via(t: &dyn Transport, code_id: &str, lines: &[String]) -> R
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[cfg(unix)]
+    #[test]
+    fn key_file_is_the_users_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("nm-submit-key-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("install.key");
+        std::fs::write(&f, b"old").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_key(&f, b"new key").unwrap();
+        let mode = std::fs::metadata(&f).unwrap().permissions().mode() & 0o777;
+        let _ = std::fs::remove_file(&f);
+        write_key(&f, b"fresh").unwrap();
+        let fresh = std::fs::metadata(&f).unwrap().permissions().mode() & 0o777;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((mode, fresh), (0o600, 0o600));
+    }
     /// A local stand-in for the service: answers the challenge, checks the signature, gives a receipt.
     struct Fake { sent: RefCell<Vec<(String, Vec<u8>, Option<String>)>> }
     impl Transport for Fake {
