@@ -8,7 +8,7 @@ $loveVersion = '11.5'
 $fulldexRelease = 'v1.8.0'
 $platinumRelease = 'v0.2.6'
 $nativeplatRelease = 'windows-f46edf396'
-$zakuroRelease = 'windows-be9c7a300'
+$zakuroRelease = 'windows-6c52c97d3'
 
 $here = $PSScriptRoot
 $repo = Split-Path $here -Parent

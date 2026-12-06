@@ -48,7 +48,7 @@ runs:
         FULLDEX_RELEASE: "v1.8.0"
         PLATINUM_RELEASE: "v0.2.6"
         NATIVEPLAT_RELEASE: "windows-f46edf396"
-        ZAKURO_RELEASE: "windows-be9c7a300"
+        ZAKURO_RELEASE: "windows-6c52c97d3"
       run: |
         $dist = "dist\nativeMons"
         Copy-Item LICENSE, README.md $dist
