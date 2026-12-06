@@ -193,7 +193,7 @@ fn stem(p: &Path) -> String { p.file_stem().map(|s| s.to_string_lossy().into_own
 fn same_path(a: &str, b: &Path) -> bool { a.to_lowercase() == b.to_string_lossy().to_lowercase() }
 pub fn emu_running(all: &[proc::ProcInfo], e: &emu3ds::Emu3ds) -> bool {
     let root = format!("{}{}", e.dir().display(), std::path::MAIN_SEPARATOR).to_lowercase();
-    proc::by_name(all, &stem(Path::new(e.exe))).iter().any(|p| p.exe.as_ref().is_none_or(|x| x.to_lowercase().starts_with(&root)))
+    proc::by_name(all, e.process()).iter().any(|p| p.exe.as_ref().is_none_or(|x| x.to_lowercase().starts_with(&root)))
 }
 /// RunningGames: what could be writing to a save right now ("" when nothing). The CLI has no waiting game.
 /// The waiting quick-start game's and the snapshot maker's process ids (readyPid, snapPid): not running for the player.

@@ -248,3 +248,18 @@ jobs:
           love/AppRun --version
           tools/openhome/node --version
           rm -rf "$NATIVEMONS_STATE" "$HOME"
+
+      # The launcher installs Azahar's pinned AppImage as a player's would (download, checksum, unpack), then removes it.
+      - name: 3DS emulator install
+        run: |
+          export NATIVEMONS_STATE="$RUNNER_TEMP/nm-state" HOME="$RUNNER_TEMP/nm-home"
+          mkdir -p "$NATIVEMONS_STATE" "$HOME"
+          cd nativeMons
+          ./NativeMonsLauncher --install-emu "$RUNNER_TEMP/emu.txt" azahar
+          cat "$RUNNER_TEMP/emu.txt"; echo
+          grep -q '^ok windows-' "$RUNNER_TEMP/emu.txt"
+          ls emulators/azahar | head -20
+          [ -x emulators/azahar/AppRun ]
+          ./NativeMonsLauncher --remove-emu "$RUNNER_TEMP/emu.txt" azahar
+          grep -q '^ok removed' "$RUNNER_TEMP/emu.txt"
+          rm -rf "$NATIVEMONS_STATE" "$HOME" emulators

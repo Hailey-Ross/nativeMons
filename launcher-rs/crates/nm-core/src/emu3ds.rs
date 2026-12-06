@@ -20,9 +20,16 @@ pub struct Emu3ds {
 }
 
 pub const ZAKURO: Emu3ds = Emu3ds { id: "zakuro", name: "3DSrecomp+Zakuro (native, recommended)", short: "3DSrecomp+Zakuro", exe: if cfg!(windows) { "zakuro.exe" } else { "zakuro" }, native: true, repo: None, asset: None, tag: None, sha256: None };
+#[cfg(windows)]
 pub const ALL: [Emu3ds; 2] = [
     Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-462b32078"), sha256: Some("f00d3ab5d030f015c3775752a04fa44ba702d29b0cd1b50fc8a9fd7c949e3626") },
     Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-windows-x64.zip"), tag: Some("windows-7cff94902"), sha256: Some("1bd5ce42c9feadbd66439b24addcc5e9632bed4ff67feba1c6d2345053f3af73") },
+];
+/// Linux: the forks' AppImages, unpacked on install (no FUSE needed); AppRun starts the emulator.
+#[cfg(not(windows))]
+pub const ALL: [Emu3ds; 2] = [
+    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "AppRun", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-linux-x64.AppImage"), tag: Some("windows-896e03568"), sha256: Some("96fe67afd6b393acc7f8d460cc9a7659099ff473ad5d13224fa2c662fb3381db") },
+    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "AppRun", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-linux-x64.AppImage"), tag: Some("windows-ae0de8fec"), sha256: Some("a2605b0677ee29fa15ebe4d00772004230e9cca3f593c404bfaf3ad6acdeef1f") },
 ];
 
 impl Emu3ds {
@@ -31,10 +38,11 @@ impl Emu3ds {
     pub fn installed(&self) -> bool { self.exe_path().is_file() }
     pub fn url(&self) -> String { format!("https://github.com/{}/releases/download/{}/{}", self.repo.unwrap_or(""), self.tag.unwrap_or(""), self.asset.unwrap_or("")) }
     pub fn installed_tag(&self) -> Option<String> { crate::save_sets::read_trim(&self.dir().join("nativemons-tag.txt")) }
+    /// The running program's name: an unpacked AppImage's AppRun starts azahar.
+    pub fn process(&self) -> &'static str { if self.exe == "AppRun" { "azahar" } else { self.exe.trim_end_matches(".exe") } }
 }
 
-/// The pins are Windows zips: Linux gets the forks' AppImages once installing them is written.
-pub fn can_download(e: &Emu3ds) -> bool { cfg!(windows) && e.tag.is_some() && e.sha256.is_some() }
+pub fn can_download(e: &Emu3ds) -> bool { e.tag.is_some() && e.sha256.is_some() }
 /// An emulator's own data folder ("user" beside it in portable mode) survives updates and removal.
 const KEPT: [&str; 1] = ["user"];
 fn kept_dir(e: &Emu3ds, k: &str) -> PathBuf { config::emulators().join(format!("{}-{}", e.id, k.replace(' ', "-").to_lowercase())) }
@@ -51,8 +59,8 @@ pub fn install(e: &Emu3ds) -> Option<String> {
         let hash = crate::save_guard::hash_of(&zip).to_lowercase();
         if hash != crate::test_hooks::sha(e.sha256.unwrap_or("")) { return Ok(Some("The download wasn't the expected file, so it wasn't used.".into())); }
         if temp.is_dir() { std::fs::remove_dir_all(&temp).map_err(io)?; }
-        crate::zips::extract_all(&zip.to_string_lossy(), &temp)?;
-        // The zip holds one folder (azahar\) with the program inside.
+        if e.asset.is_some_and(|a| a.ends_with(".AppImage")) { unpack_appimage(&zip, &temp)?; } else { crate::zips::extract_all(&zip.to_string_lossy(), &temp)?; }
+        // The zip holds one folder (azahar\) with the program inside; an AppImage unpacks to squashfs-root.
         let entries: Vec<PathBuf> = std::fs::read_dir(&temp).map_err(io)?.flatten().map(|d| d.path()).collect();
         let dirs: Vec<&PathBuf> = entries.iter().filter(|p| p.is_dir()).collect();
         let top = if dirs.len() == 1 && entries.len() == 1 { dirs[0].clone() } else { temp.clone() };
@@ -73,6 +81,18 @@ pub fn install(e: &Emu3ds) -> Option<String> {
     if temp.is_dir() { let _ = std::fs::remove_dir_all(&temp); }
     match r { Ok(x) => x, Err(x) => Some(format!("{} couldn't be installed: {}", e.short, x)) }
 }
+/// An AppImage's files, by its own --appimage-extract (no FUSE needed), into `to`/squashfs-root.
+fn unpack_appimage(file: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).map_err(|x| x.to_string())?;
+    }
+    std::fs::create_dir_all(to).map_err(|x| x.to_string())?;
+    let out = std::process::Command::new(file).arg("--appimage-extract").current_dir(to).stdout(std::process::Stdio::null()).output().map_err(|x| x.to_string())?;
+    if !out.status.success() || !to.join("squashfs-root").is_dir() { return Err(format!("it didn't unpack ({})", String::from_utf8_lossy(&out.stderr).trim())); }
+    Ok(())
+}
 /// Deletes the program; its own data folder is kept, beside the others, for a later install.
 pub fn remove(e: &Emu3ds) -> Option<String> {
     let r = (|| -> std::io::Result<()> {
@@ -92,7 +112,7 @@ pub fn remove(e: &Emu3ds) -> Option<String> {
 
 /// Only this emulator's own program blocks replacing its folder; other games and background jobs don't.
 pub fn running(e: &Emu3ds) -> bool {
-    let name = e.exe.trim_end_matches(".exe");
+    let name = e.process();
     let dir = format!("{}{}", e.dir().display(), std::path::MAIN_SEPARATOR).to_lowercase();
     crate::proc::by_name(&crate::proc::processes(), name).iter().any(|p| p.exe.as_ref().is_none_or(|x| x.to_lowercase().starts_with(&dir)))
 }

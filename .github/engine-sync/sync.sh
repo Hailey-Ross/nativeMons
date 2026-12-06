@@ -182,7 +182,8 @@ pin_emulator() {
   local name=$1 repo=$2 id=$3 asset=$4 head=$5 waited=0
   [ -z "$head" ] && return 0
   local rs=$REPO_DIR/launcher-rs/crates/nm-core/src/emu3ds.rs tag="windows-${head:0:9}" line now old
-  line=$(grep "id: \"$id\"," "$rs" || true)
+  # One line per platform's file (emu3ds.rs ALL for Windows and for Linux), told apart by the asset name.
+  line=$(grep "id: \"$id\"," "$rs" | grep -F "\"$asset\"" || true)
   now=$(echo "$line" | grep -oE 'windows-[0-9a-f]{9}' | head -1 || true)
   old=$(echo "$line" | grep -oP 'sha256: Some\("\K[0-9a-f]{64}' | head -1 || true)
   [ "$now" = "$tag" ] && return 0
@@ -197,8 +198,8 @@ pin_emulator() {
   fi
   local digest; digest=$(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset\") | .digest" 2>/dev/null | sed 's/^sha256://')
   if [ -z "$digest" ] || [ -z "$now" ] || [ -z "$old" ]; then say "$name: release $tag or its pin not found, pin stays $now"; return 0; fi
-  sed -i "/id: \"$id\",/ { s/$now/$tag/; s/$old/$digest/ }" "$rs"
-  CHANGES+=("$name pin: $now -> $tag")
+  sed -i "/id: \"$id\",.*\"$asset\"/ { s/$now/$tag/; s/$old/$digest/ }" "$rs"
+  CHANGES+=("$name pin ($asset): $now -> $tag")
 }
 
 # Pinned releases: a re-upload under the same tag just needs a rebuild; a new tag needs testing by hand first.
@@ -252,7 +253,9 @@ pin_submodule Fulldex engines/fulldex "$(cat "$WORK/Fulldex.head")"
 pin_gen4recomp "$(cat "$WORK/gen4recomp.head")"
 pin_zakuro "$(cat "$WORK/Zakuro.head")"
 pin_emulator Azahar "$OWNER/azahar" azahar azahar-nativemons-windows-x64.zip "$(cat "$WORK/Azahar.head")"
+pin_emulator Azahar "$OWNER/azahar" azahar azahar-nativemons-linux-x64.AppImage "$(cat "$WORK/Azahar.head")"
 pin_emulator AzaharPlus "$OWNER/AzaharPlus" azaharplus azaharplus-nativemons-windows-x64.zip "$(cat "$WORK/AzaharPlus.head")"
+pin_emulator AzaharPlus "$OWNER/AzaharPlus" azaharplus azaharplus-nativemons-linux-x64.AppImage "$(cat "$WORK/AzaharPlus.head")"
 check_releases
 
 if [ ${#CHANGES[@]} -eq 0 ]; then
