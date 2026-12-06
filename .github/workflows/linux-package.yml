@@ -1,18 +1,18 @@
-# The Linux package: the Rust launcher and each engine's own Linux build, in the Windows package's layout.
-# For now a build artifact only, checked here: not published, and not offered to the updater yet.
+# The Linux package: the Rust launcher and each engine's own Linux build, in the Windows package's layout, built and
+# checked as the artifact nativeMons-linux-x64. The Bleeding Edge workflow runs it and publishes the artifact.
 name: Linux package
 
 on:
-  push:
-    branches: [dev]
+  workflow_call:
+    inputs:
+      channel:
+        description: The release channel stamped in version.txt
+        type: string
+        default: linux-test
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: linux-package-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   linux-package:
@@ -173,7 +173,10 @@ jobs:
 
       - name: Version stamp and archive
         run: |
-          printf 'channel=linux-test\nbuild=%s\nrevision=%s\nversion=\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > "$PKG/version.txt"
+          # As the Windows package stamps it: the caller's build number, and the last stable version it came after.
+          version=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+[a-z]?$' | sort -V | tail -1)
+          printf 'channel=%s\nbuild=%s\nrevision=%s\nversion=%s\n' "${{ inputs.channel || 'linux-test' }}" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$version" > "$PKG/version.txt"
+          cat "$PKG/version.txt"
           cd dist && zip -qr ../nativeMons-linux-x64.zip nativeMons
           cd .. && ls -l nativeMons-linux-x64.zip && sha256sum nativeMons-linux-x64.zip
 

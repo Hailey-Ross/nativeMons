@@ -31,3 +31,40 @@ jobs:
           prerelease: "true"
           banner: "**BLEEDING EDGE, rolling build.** Built from every commit to the `dev` branch, so it may be broken. Back up your saves, and please report bugs. For the latest working build, use [stable](https://github.com/Hailey-Ross/nativeMons/releases/tag/stable)."
           github-token: ${{ github.token }}
+
+  # The Linux package, beside the Windows build; its failure leaves the Windows release as it is.
+  linux:
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      channel: bleeding-edge
+
+  # Added to the release the Windows job made: the zip, and its entry in release.json for Linux launchers.
+  linux-publish:
+    needs: [bleeding-edge, linux]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: bleeding-edge
+      ZIP: nativeMons-linux-x64.zip
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nativeMons-linux-x64
+
+      - name: Add to the release
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p release.json -O release.json
+          # Only onto the release of this very commit.
+          [ "$(jq -r .revision release.json)" = "$GITHUB_SHA" ] || { echo "::error::$TAG is not this commit's release"; exit 1; }
+          sha=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          printf '%s  %s' "$sha" "$ZIP" > "$ZIP.sha256"
+          jq --arg p "$ZIP" --arg s "$sha" '.linux = {package: $p, sha256: $s}' release.json > release.new.json
+          mv release.new.json release.json
+          gh release upload "$TAG" "$ZIP" "$ZIP.sha256" -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" release.json -R "$GITHUB_REPOSITORY" --clobber
+          # A download link beside the Windows one.
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+          link="[Download Linux ZIP](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ZIP) (early: Ubuntu 24.04, SteamOS 3.5 or newer, x86-64)"
+          grep -q 'Download Linux ZIP' notes.md || awk -v l="$link" '{print} /^\[Download Windows ZIP\]/{print ""; print l}' notes.md > notes.new.md
+          [ -f notes.new.md ] && gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.new.md
+          jq . release.json
