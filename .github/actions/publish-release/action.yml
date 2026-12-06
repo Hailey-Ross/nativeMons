@@ -80,6 +80,8 @@ runs:
         gh release create $env:TAG $zip "$zip.sha256" release.json --target $sha --title $title --notes-file release-body.md $flag
         # A raised VERSION also stays for good as vX.Y.Z; a stable build that keeps the number only refreshes stable.
         if ($stable -and -not (git ls-remote --tags origin "refs/tags/v$version")) {
-          [IO.File]::WriteAllText("$PWD\release-body.md", $notes.Replace("/download/$env:TAG/", "/download/v$version/"), (New-Object Text.UTF8Encoding($false)))
+          # A fixed copy of this version: its own downloads, and no rolling-build banner.
+          $kept = $notes.Replace("/download/$env:TAG/", "/download/v$version/").Replace("> $env:BANNER", "> **Version $version**, kept as it was released. The newest stable version is always [stable](https://github.com/$env:REPO/releases/tag/stable).")
+          [IO.File]::WriteAllText("$PWD\release-body.md", $kept, (New-Object Text.UTF8Encoding($false)))
           gh release create "v$version" $zip "$zip.sha256" release.json --target $sha --title $title --notes-file release-body.md --latest=false
         }
