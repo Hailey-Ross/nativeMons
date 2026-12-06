@@ -17,8 +17,8 @@ The lists read like the games' own: a Poké Ball by each Pokémon you've caught,
 seen, and dashes in place of a name until you've seen it. Each region has its own colors and pattern, and the
 Pokédex shows how much of each one you've caught.
 
-**Caught** means the game's Pokédex says so, or the Pokémon is in a party or a box of yours. That includes Pokémon
-you traded for or moved in with Move Pokemon, even where the game never recorded them.
+**Caught** means the game's Pokédex says so, or the Pokémon is in a party, a box or the Day Care. That includes
+Pokémon you traded for or moved in with Move Pokemon, even where the game never recorded them.
 
 **Romhacks and fan games** never count toward it. They're listed apart, each with a Pokédex of its own. Infinite
 Fusion's is read from its own saves (species caught and seen, by National Dex number), with its fusions counted
@@ -30,7 +30,7 @@ description from a game you caught it in, plus every game that has it.
   Normal in Crystal, Generation 1 has one Special stat, and abilities start with Generation 3.
 - A badge for each game you have it in, in that game's colors, with a star where it's shiny.
 - A gold star marks a shiny, and A switches between its shiny and normal pictures. Shinies are counted only while
-  they're in a party or a box, because saves keep no record of the rest.
+  they're in a party, a box or the Day Care, because saves keep no record of the rest.
 
 Entries come from [PokéAPI](https://pokeapi.co) the first time you open them, and are kept in
 `state\pokedex-cache`. No game text comes with nativeMons.

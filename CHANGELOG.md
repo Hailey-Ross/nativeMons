@@ -2,13 +2,15 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9e
 
 - Ruby and Sapphire Rev 2 run on nativeplat, which has its own cores for them.
 - The Gen 5 games (Black, White, Black 2, White 2) get game options: text speed, sound, battle style and battle scene.
 - Move Pokemon into Red, Blue, Yellow, Gold, Silver and Crystal works through OpenHome, as it does for the other games.
 - The Pokedex counts Pokemon left at the Day Care as caught.
 - Town wallpapers: a picture is skipped if the player walked through a door or a text box opened while it was taken.
+- Gen1Recomp mods: a mod you haven't switched on or off shows as on only for the games it runs on, as Gen1Recomp itself now decides, and an experimental one starts off.
+- Gen1Recomp, and AzaharPlus for the backup 3DS emulator, brought up to date with upstream. PKHeX.Core 26.12.2 for Move Pokemon and the save checks.
 
 ## 0.0.9d
 

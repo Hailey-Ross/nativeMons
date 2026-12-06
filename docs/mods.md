@@ -9,9 +9,9 @@ Installing, finding and managing mods for Gen1Recomp games. Mods only apply to g
 **Mods**, on the home screen or on a Gen1Recomp game's page, installs mods and turns them on. Choose a mod's `.zip`
 from any drive. Installing a newer version over an old one keeps the old copy until the new one is in place.
 
-A mod you install is switched on in every game it runs, unless it clashes with a mod that's already on there: then it
-stays off, and you choose. The examples that come with Gen1Recomp, which need art imported from your own cartridge,
-start switched off.
+A mod you install is switched on in every game it runs, and only there, unless it clashes with a mod that's already
+on there: then it stays off, and you choose. A mod marked experimental, and the examples that come with Gen1Recomp,
+which need art imported from your own cartridge, start switched off.
 
 ## Finding mods
 

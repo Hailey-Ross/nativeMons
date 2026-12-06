@@ -9,7 +9,7 @@
 | `list <save>` | One tab-separated row per Pokemon in the boxes: box, slot, species, nickname, level, trainer, dex number, shiny/normal. |
 | `info <save>` | Save type, game, generation, trainer. |
 | `plan <from> <box> <slot> <to>` | What stands in the way: `forced`, `conflict`/`ok <n> <move>`, `item <name>`. |
-| `caught <save>` | Dex numbers marked caught, comma separated. |
+| `caught <save>` | Dex numbers marked caught, comma separated, counting the party, boxes and Day Care. |
 | `check <save>` | Corruption check: `ok` or `bad`, with why. |
 | `compare <a> <b>` | Same trainer, Pokemon, Pokedex and items? |
 | `repair <save> <new file>` | Rewrites a copy with correct checksums. |
@@ -27,8 +27,9 @@ Exit codes: 0 done, 1 usage or unreadable save, 2 the move isn't possible (saves
 - PKHeX has no route between some eras, and its converter never returns if asked, so those moves are copied field by field. The OpenHome converter (`tools/openhome-bridge`) keeps more when it's there. A hand copy loses what the older game can't hold, so the Pokemon's full data is kept for the trip back.
 - Gen 1/2 and OpenHome: PKHeX's Gen 1/2 record carries no names, so OpenHome would call the trainer "TRAINER"; after
   converting from Gen 1/2, mon-bridge writes the real trainer name and nickname back (`KeepNames`). Into Gen 1/2,
-  OpenHome's 69/73-byte output has empty names and a zero catch rate, which PKHeX doesn't read, so those moves use the
-  hand copy, which keeps the names and comes out legal. Test: `tests/nickname-move/nickname-move.ps1`.
+  OpenHome writes the bare Game Boy record (a 44-byte Gen 1 party record, a 32-byte Gen 2 box record), which PKHeX's
+  file reader misreads, so `FromOpenHome` reads it as that record: Crystal's caught data is cleared, Gen 1 types come
+  from the species, and the names are written back as above. Test: `tests/nickname-move/nickname-move.ps1`.
 - Game Boy text has only the curly apostrophe (’): names going to Gen 1/2 swap the straight one, or Gen 2 stops writing
   there ("CH'DING" became "CH").
 - A kept Game Boy original (`pokemon-originals\*.pk1|pk2`) is the 44/48-byte record, then the trainer name and nickname
@@ -51,3 +52,4 @@ Settings a generation doesn't have are skipped. PKHeX has the locations for Gen 
 | 2 | 0x2000, ahead of the area its checksums cover | same bits as Gen 1 |
 | 3 | 0x13 button mode; 0x14 the rest | text 3 bits, frame 5, sound 1 (stereo = 1), style 1 (set = 1), scene 1 (off = 1) |
 | 4 | directly before the trainer block | text 4 bits, sound 2 (stereo = 0), style 1, scene 1, button 2, frame 5 |
+| 5 | 0x19400 (found by an in-game save diff) | the Gen 4 layout without button mode or frame |

@@ -9,7 +9,8 @@ The two decompilation ports in more detail, and every project nativeMons is buil
 [nativeplat](https://github.com/sohamb117/gen4recomp) by sohamb117 runs Diamond, Pearl, Platinum, HeartGold,
 SoulSilver, Ruby, Sapphire and Emerald natively, ported from the pret decompilations. It's the only engine for Diamond
 and Pearl, and an option for the others under **Engine** on the game's page. Ruby and Sapphire need the original
-release (Rev 0): nativeplat reads the game's data from your ROM where that release keeps it.
+release (Rev 0) or Rev 2, each with a build of its own: nativeplat reads the game's data from your ROM where that
+release keeps it. Rev 1 isn't supported.
 - Packages carry a Windows build of the program only, made by [our fork's public workflow](https://github.com/Hailey-Ross/gen4recomp).
   Your ROM stays on your PC.
 - Our fork adds quick start (Diamond, Pearl and Platinum) and builds the GBA games.

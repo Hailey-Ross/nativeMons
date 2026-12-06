@@ -11,8 +11,9 @@ battle style and sound for every game, and a game's own page can override any of
 - Each option is left alone until you choose it, and applies when a game starts.
 - Volumes go in steps of 5%, chosen from a list. An engine with coarser steps uses its nearest one (Fulldex and the
   GBA player go in tens).
-- Not every engine has every setting, and the page says which do. Options kept in the save aren't available on
-  Generation 5 and later yet.
+- Not every engine has every setting, and the page says which do. Options kept in the save (text speed, battle
+  scene, battle style, sound) cover Generations 1 to 5, not the 3DS games yet. Black, White, Black 2 and White 2 have
+  no button mode or text frame.
 
 Each engine also has its own page of options (**Fulldex**, **Gen1Recomp**), stored where its own menus keep them, so
 a change shows up in both places.
@@ -35,8 +36,8 @@ intro again.
 
 **Updates** checks for new releases when the launcher starts and every 6 hours while it's open. When a new build is
 ready, a banner shows for a few seconds and Settings gets a badge. Nothing downloads until you choose to.
-- **Stable or Dev:** the same page switches between them, and names what you have: a stable build as "version 0.0.9,
-  build N", a dev build as "build N, after version 0.0.9".
+- **Stable or Dev:** the same page switches between them, and names what you have: a stable build as "version 0.0.9e,
+  build N", a dev build as "build N, after version 0.0.9e".
 - **One checked download** replaces the launcher and every engine together, changing only the files that differ.
   Your saves, ROM copies, wallpapers, Pokédex data, settings and anything in `games\` stay as they are.
 - A copy built from source shows as a local build, and any release counts as newer until you build again.
