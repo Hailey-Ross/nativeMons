@@ -198,6 +198,12 @@ jobs:
       - name: Unpack
         run: unzip -q nativeMons-linux-x64.zip && rm nativeMons-linux-x64.zip
 
+      # The graphics libraries every desktop (and SteamOS) has, which a bare runner doesn't.
+      - name: A desktop's graphics libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libgles2 libvulkan1
+
       - name: Check the package
         run: |
           cd nativeMons
