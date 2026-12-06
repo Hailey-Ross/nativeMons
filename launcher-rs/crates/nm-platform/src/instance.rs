@@ -87,7 +87,7 @@ pub fn acquire(name: &str, _state: &Path) -> Option<Instance> {
 pub fn acquire(_name: &str, state: &Path) -> Option<Instance> {
     use std::os::unix::io::AsRawFd;
     let _ = std::fs::create_dir_all(state);
-    let f = std::fs::OpenOptions::new().create(true).write(true).open(state.join("launcher.lock")).ok()?;
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(state.join("launcher.lock")).ok()?;
     if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return None; }
     let listener = std::env::var_os("XDG_RUNTIME_DIR").and_then(|d| {
         let p = socket_path(Path::new(&d), state);

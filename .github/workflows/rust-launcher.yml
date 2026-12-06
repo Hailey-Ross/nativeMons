@@ -107,7 +107,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           rustup component add clippy
-          cargo clippy --workspace --locked --all-targets -- -D warnings
+          cargo clippy --workspace --locked --all-targets --keep-going -- -D warnings
 
       # Runs even when tests fail, so one run shows both lists.
       - name: Release build with the window
