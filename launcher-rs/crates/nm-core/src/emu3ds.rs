@@ -19,7 +19,7 @@ pub struct Emu3ds {
     pub sha256: Option<&'static str>,
 }
 
-pub const ZAKURO: Emu3ds = Emu3ds { id: "zakuro", name: "3DSrecomp+Zakuro (native, recommended)", short: "3DSrecomp+Zakuro", exe: "zakuro.exe", native: true, repo: None, asset: None, tag: None, sha256: None };
+pub const ZAKURO: Emu3ds = Emu3ds { id: "zakuro", name: "3DSrecomp+Zakuro (native, recommended)", short: "3DSrecomp+Zakuro", exe: if cfg!(windows) { "zakuro.exe" } else { "zakuro" }, native: true, repo: None, asset: None, tag: None, sha256: None };
 pub const ALL: [Emu3ds; 2] = [
     Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-462b32078"), sha256: Some("f00d3ab5d030f015c3775752a04fa44ba702d29b0cd1b50fc8a9fd7c949e3626") },
     Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-windows-x64.zip"), tag: Some("windows-7cff94902"), sha256: Some("1bd5ce42c9feadbd66439b24addcc5e9632bed4ff67feba1c6d2345053f3af73") },
@@ -33,7 +33,8 @@ impl Emu3ds {
     pub fn installed_tag(&self) -> Option<String> { crate::save_sets::read_trim(&self.dir().join("nativemons-tag.txt")) }
 }
 
-pub fn can_download(e: &Emu3ds) -> bool { e.tag.is_some() && e.sha256.is_some() }
+/// The pins are Windows zips: Linux gets the forks' AppImages once installing them is written.
+pub fn can_download(e: &Emu3ds) -> bool { cfg!(windows) && e.tag.is_some() && e.sha256.is_some() }
 /// An emulator's own data folder ("user" beside it in portable mode) survives updates and removal.
 const KEPT: [&str; 1] = ["user"];
 fn kept_dir(e: &Emu3ds, k: &str) -> PathBuf { config::emulators().join(format!("{}-{}", e.id, k.replace(' ', "-").to_lowercase())) }

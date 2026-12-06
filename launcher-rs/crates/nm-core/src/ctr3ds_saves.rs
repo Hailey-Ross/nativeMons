@@ -53,7 +53,8 @@ fn make_link(link: &Path, target: &Path) -> std::io::Result<()> {
 /// Removes only the link, never what it points to.
 pub fn unlink(e: &Emu3ds) -> std::io::Result<()> {
     let l = link(e);
-    if is_link(&l) { std::fs::remove_dir(&l)?; }
+    // A junction goes as a folder; a symlink only as a file.
+    if is_link(&l) { if cfg!(windows) { std::fs::remove_dir(&l)?; } else { std::fs::remove_file(&l)?; } }
     Ok(())
 }
 
