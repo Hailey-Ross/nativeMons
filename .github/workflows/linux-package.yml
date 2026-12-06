@@ -147,9 +147,15 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      # The same source as Windows; only the target changes (it uses no Windows API).
+      # The same source as Windows, from a copy of its project with Linux as the target (it uses no Windows API).
       - name: mon-bridge
-        run: dotnet publish tools/mon-bridge/MonBridge.csproj -c Release -p:TargetFramework=net10.0 -r linux-x64 -o "$PKG/tools/mon-bridge"
+        run: |
+          mkdir -p mon-bridge-linux
+          cp tools/mon-bridge/Program.cs mon-bridge-linux/
+          sed -e 's#<TargetFramework>net10.0-windows<#<TargetFramework>net10.0<#' -e 's#<RuntimeIdentifier>win-x64<#<RuntimeIdentifier>linux-x64<#' \
+            tools/mon-bridge/MonBridge.csproj > mon-bridge-linux/MonBridge.csproj
+          grep -q '<RuntimeIdentifier>linux-x64<' mon-bridge-linux/MonBridge.csproj
+          dotnet publish mon-bridge-linux/MonBridge.csproj -c Release -o "$PKG/tools/mon-bridge"
 
       - uses: actions/setup-node@v6
         with:
