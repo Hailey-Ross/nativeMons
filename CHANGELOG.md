@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Platinum PC port v0.2.6: support for the DS's GBA slot, and its graphics code reworked. Your save carries over as it is.
+
 ## 0.0.9e
 
 - Ruby and Sapphire Rev 2 run on nativeplat, which has its own cores for them.
