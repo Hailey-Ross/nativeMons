@@ -101,10 +101,17 @@ jobs:
           # Fulldex: its own published Linux build (the tar.gz, which keeps saves beside the program as on Windows).
           gh release download "$FULLDEX_RELEASE" -R mamesj/fulldex -p "pokemon-ds-wide-pc-linux-x86_64.tar.gz" -O fulldex.tar.gz
           mkdir -p "$PKG/engines" && tar -xzf fulldex.tar.gz -C "$PKG/engines" && mv "$PKG/engines/pokemon-ds-wide" "$PKG/engines/fulldex"
-          # The Platinum PC port: the program only; its AppImage copy of the same program is left out.
+          # The Platinum PC port: the program, and from its AppImage the one library most systems lack (libenet);
+          # the launcher starts it with its folder on LD_LIBRARY_PATH. The AppImage itself is left out.
           gh release download "$PLATINUM_RELEASE" -R cybervisi0n/pokeplatinum -p "release_linux.zip" -O pokeplatinum.zip
           unzip -q pokeplatinum.zip -d "$PKG/engines/pokeplatinum" -x pokeplatinum.AppImage
           chmod +x "$PKG/engines/pokeplatinum/main"
+          unzip -q pokeplatinum.zip pokeplatinum.AppImage -d port-appimage
+          (cd port-appimage && chmod +x pokeplatinum.AppImage && ./pokeplatinum.AppImage --appimage-extract >/dev/null)
+          enet=$(find port-appimage/squashfs-root -name 'libenet.so.7*' -type f | head -1)
+          [ -n "$enet" ] || { echo "::error::no libenet in the port's AppImage"; find port-appimage/squashfs-root -name '*.so*' | head -40; exit 1; }
+          cp "$enet" "$PKG/engines/pokeplatinum/libenet.so.7"
+          rm -rf port-appimage
           cp launcher/LICENSE-libntr.txt "$PKG/engines/pokeplatinum/"
           # nativeplat and 3DSrecomp+Zakuro: our forks' Linux builds, on the same releases as their Windows ones.
           gh release download "$NATIVEPLAT_RELEASE" -R Hailey-Ross/gen4recomp -p "nativeplat-linux-x64.tar.gz" -O nativeplat.tar.gz \
@@ -164,9 +171,36 @@ jobs:
       - name: The OpenHome converter
         run: pwsh -NoProfile -File tools/openhome-bridge/build.ps1 -Out "$PKG/tools/openhome" -Work openhome-work
 
+      - name: Version stamp and archive
+        run: |
+          printf 'channel=linux-test\nbuild=%s\nrevision=%s\nversion=\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > "$PKG/version.txt"
+          cd dist && zip -qr ../nativeMons-linux-x64.zip nativeMons
+          cd .. && ls -l nativeMons-linux-x64.zip && sha256sum nativeMons-linux-x64.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nativeMons-linux-x64
+          path: nativeMons-linux-x64.zip
+          retention-days: 7
+          if-no-files-found: error
+
+  # What a player gets, checked where it has to run: Fulldex and the Platinum port need glibc 2.38 (Ubuntu 24.04,
+  # SteamOS 3.5), above the build machine's.
+  check:
+    needs: linux-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nativeMons-linux-x64
+
+      - name: Unpack
+        run: unzip -q nativeMons-linux-x64.zip && rm nativeMons-linux-x64.zip
+
       - name: Check the package
         run: |
-          cd "$PKG"
+          cd nativeMons
           if find . -type f \( -iname '*.gb' -o -iname '*.gbc' -o -iname '*.gba' -o -iname '*.nds' -o -iname '*.3ds' -o -iname '*.cci' \
             -o -iname '*.cia' -o -iname '*.cxi' -o -iname '*.sav' -o -name key1.bin \) | grep .; then echo "Game data in the package"; exit 1; fi
           if find . -type f \( -regex '.*/[0-9A-Fa-f]\{16\}\.\(dll\|so\)' -o -regex '.*/\(code[0-9]*\|natives\)\.c' -o -name '*.o' \) | grep .; then
@@ -187,7 +221,7 @@ jobs:
                    engines/gbawide/gbawide tools/mon-bridge/mon-bridge tools/openhome/node engines/zakuro/zakuro engines/zakuro/nativemons-recomp; do
             [ -e "$f" ] || continue
             [ -x "$f" ] || { echo "$f is not runnable"; bad=1; }
-            miss=$(LD_LIBRARY_PATH="$PWD/love/lib:$PWD/engines/fulldex" ldd "$f" 2>&1 | grep 'not found' || true)
+            miss=$(LD_LIBRARY_PATH="$PWD/love/lib:$PWD/engines/fulldex:$PWD/engines/pokeplatinum" ldd "$f" 2>&1 | grep 'not found' || true)
             [ -z "$miss" ] || { echo "$f: $miss"; bad=1; }
             echo "$f: glibc $(objdump -T "$f" 2>/dev/null | grep -oP 'GLIBC_\K[0-9.]+' | sort -V | tail -1)"
           done
@@ -198,23 +232,10 @@ jobs:
         run: |
           export NATIVEMONS_STATE="$RUNNER_TEMP/nm-state" HOME="$RUNNER_TEMP/nm-home"
           mkdir -p "$NATIVEMONS_STATE" "$HOME"
-          cd "$PKG"
+          cd nativeMons
           ./NativeMonsLauncher --snapshot "$RUNNER_TEMP/main.png" main 600x1000
           [ -s "$RUNNER_TEMP/main.png" ] && echo "main screen: $(stat -c %s "$RUNNER_TEMP/main.png") bytes"
           timeout 120 ./NativeMonsLauncher --live-headless 5
           love/AppRun --version
           tools/openhome/node --version
           rm -rf "$NATIVEMONS_STATE" "$HOME"
-
-      - name: Version stamp and archive
-        run: |
-          printf 'channel=linux-test\nbuild=%s\nrevision=%s\nversion=\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > "$PKG/version.txt"
-          cd dist && zip -qr ../nativeMons-linux-x64.zip nativeMons
-          cd .. && ls -l nativeMons-linux-x64.zip && sha256sum nativeMons-linux-x64.zip
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: nativeMons-linux-x64
-          path: nativeMons-linux-x64.zip
-          retention-days: 7
-          if-no-files-found: error

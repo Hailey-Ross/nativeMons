@@ -150,7 +150,17 @@ pub fn prepare_port(g: &GameEntry) -> Result<(), String> {
     else if port_save().is_file() { io(std::fs::remove_file(port_save()))?; }
     io(write_record(&port_record(g), &if port_save().is_file() { save_guard::hash_of(&port_save()) } else { String::new() }))
 }
-pub fn port_start() -> StartInfo { let mut psi = StartInfo::new(config::platinum_port(), ""); psi.cwd = Some(port_dir()); psi }
+pub fn port_start() -> StartInfo {
+    let mut psi = StartInfo::new(config::platinum_port(), "");
+    psi.cwd = Some(port_dir());
+    // Linux: libenet ships beside the port (its AppImage's copy); the port's own program doesn't look there.
+    if !cfg!(windows) {
+        let old = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
+        let dir = port_dir().display().to_string();
+        psi.set_env("LD_LIBRARY_PATH", &if old.is_empty() { dir } else { format!("{}:{}", dir, old) });
+    }
+    psi
+}
 
 // ---------- nativeplat ----------
 pub const NATIVEPLAT_SLOT_NAME: &str = "nativemons";
