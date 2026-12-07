@@ -26,7 +26,7 @@ function Say([string]$s) { $report.Add($s); Write-Host $s }
 # The program files of a package, from the app folder: no state, saves, ROM copies, game data or engine settings.
 function Copy-Program([string]$to) {
     New-Item -ItemType Directory -Force $to | Out-Null
-    foreach ($f in 'NativeMonsLauncher.exe', 'games.json', 'LICENSE', 'README.md', 'nativemons.sh') { Copy-Item -LiteralPath "$App\$f" $to }
+    foreach ($f in 'NativeMonsLauncher.exe', 'games.json', 'LICENSE', 'README.md') { Copy-Item -LiteralPath "$App\$f" $to }
     foreach ($d in 'fonts', 'docs', 'love', 'tools') { robocopy "$App\$d" "$to\$d" /E /NFL /NDL /NJH /NJS /NP | Out-Null }
     $fd = "$App\engines\fulldex"
     robocopy "$App\engines" "$to\engines" /E /XD "$fd\saves" "$fd\roms" "$fd\states" "$fd\cheats" "$fd\3ds" "$App\engines\nativeplat\userdata" "$App\engines\pokeplatinum" `

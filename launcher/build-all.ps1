@@ -44,7 +44,7 @@ Write-Host 'Present.'
 Step 'Launcher'
 # games.json, the fonts and the Linux start script, then the Rust launcher (launcher-rs) as NativeMonsLauncher.exe.
 New-Item -ItemType Directory -Force $out, (Join-Path $out 'fonts') | Out-Null
-Copy-Item -LiteralPath (Join-Path $here 'games.json'), (Join-Path $here 'nativemons.sh') -Destination $out -Force
+Copy-Item -LiteralPath (Join-Path $here 'games.json') -Destination $out -Force
 Copy-Item -Path (Join-Path $here 'fonts\*') -Destination (Join-Path $out 'fonts') -Force
 & (Join-Path $repo 'launcher-rs\tools\package-rust.ps1') -Out $out
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') -Destination $out
