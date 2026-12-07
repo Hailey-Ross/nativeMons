@@ -103,7 +103,7 @@ offers it when it finds one. The fix is built into the launcher, so nothing else
 | [Settings](docs/settings.md) | Game options, quick start, Discord, updates, controls |
 | [Engines](docs/engines.md) | nativeplat, the Platinum PC port, and everything nativeMons is built from |
 | [Building from source](docs/building.md) | Building it yourself, the Rust launcher, and the pre-release check |
-| [Linux and Steam Deck (early)](docs/linux.md) | Early, not ready for everyone: running it under Proton or Wine |
+| [Linux and Steam Deck (early)](docs/linux.md) | Early, not ready for everyone: the native Linux build on Bleeding Edge |
 
 ## The Rust launcher
 
@@ -117,8 +117,8 @@ Every screen, game, save tool and update path was checked against the old launch
 - **Lighter on low-end PCs:** a still menu redraws only what changes, and a **Light mode** (on by itself where it
   helps, with a switch in Settings) runs animations at 30 frames a second and pauses a 3DS game's background build
   while you play.
-- **Next: Linux and the Steam Deck.** The Rust launcher is built to run there natively, without Proton or Wine.
-  Its Linux build comes next; until then, Linux uses the Windows download under Proton or Wine.
+- **Linux and the Steam Deck:** a native Linux build, without Proton or Wine, is on Bleeding Edge (early). Stable
+  gets it with a later release.
 
 [Building from source](docs/building.md#the-rust-launcher) covers building it, and
 [notes/rust-launcher.md](notes/rust-launcher.md) how it works.
