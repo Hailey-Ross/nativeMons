@@ -22,14 +22,14 @@ pub struct Emu3ds {
 pub const ZAKURO: Emu3ds = Emu3ds { id: "zakuro", name: "3DSrecomp+Zakuro (native, recommended)", short: "3DSrecomp+Zakuro", exe: if cfg!(windows) { "zakuro.exe" } else { "zakuro" }, native: true, repo: None, asset: None, tag: None, sha256: None };
 #[cfg(windows)]
 pub const ALL: [Emu3ds; 2] = [
-    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-896e03568"), sha256: Some("80f21bcd26ef8316898fbbc37018d09240bae7a6f89077981336dd752c8944ec") },
-    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-windows-x64.zip"), tag: Some("windows-ae0de8fec"), sha256: Some("20ad9d99b7aed2d20ca7a0fb414548787ecba7dd8a6382bb8d5b71e576e2c3ea") },
+    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-8109394d8"), sha256: Some("c88201f8523f899259f40ef05a30d98ea87ba2032c8d72f1a08a466691a7c8b5") },
+    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-windows-x64.zip"), tag: Some("windows-8d465694d"), sha256: Some("bdf63b0b419d3fec47aef2beb31ba0a1200e0f41a3f02ce0930f10e7dbe9b264") },
 ];
 /// Linux: the forks' AppImages, unpacked on install (no FUSE needed); AppRun starts the emulator.
 #[cfg(not(windows))]
 pub const ALL: [Emu3ds; 2] = [
-    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "AppRun", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-linux-x64.AppImage"), tag: Some("windows-896e03568"), sha256: Some("96fe67afd6b393acc7f8d460cc9a7659099ff473ad5d13224fa2c662fb3381db") },
-    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "AppRun", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-linux-x64.AppImage"), tag: Some("windows-ae0de8fec"), sha256: Some("a2605b0677ee29fa15ebe4d00772004230e9cca3f593c404bfaf3ad6acdeef1f") },
+    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "AppRun", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-linux-x64.AppImage"), tag: Some("windows-8109394d8"), sha256: Some("185c418ca5ecea4fcd3fd558268ccb501fe05acbaae9cb2ee19e36a761b48b3d") },
+    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "AppRun", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-linux-x64.AppImage"), tag: Some("windows-8d465694d"), sha256: Some("d8348ed0b0e44e63b566349a5ed6988be4be4ed17dec6901a2c2e25c7ae9c25e") },
 ];
 
 impl Emu3ds {
