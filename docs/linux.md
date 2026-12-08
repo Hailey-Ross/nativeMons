@@ -22,8 +22,7 @@ the Windows one.
 
 - **Engines:** Gen1Recomp, Fulldex, nativeplat, the Platinum PC port, the GBA player and 3DSrecomp+Zakuro are all
   native Linux builds in the zip.
-- **3DS emulators:** Azahar and AzaharPlus install from the launcher as Linux builds. Until an update now being
-  built arrives, they need JACK (`pipewire-jack` or `jack2`) installed to start.
+- **3DS emulators:** Azahar and AzaharPlus install from the launcher as Linux builds.
 - **Infinite Fusion:** it's a Windows game. It starts through Wine when `wine` is installed, and its saves are in
   Wine's folder (`WINEPREFIX`, or `~/.wine`).
 - **Wide layout:** on short landscape screens, such as the Deck's 1280x800, the launcher opens with the menu in a
