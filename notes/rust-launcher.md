@@ -61,7 +61,7 @@ The fixtures use copies of your own ROMs and saves, only read. Some of the scrip
 
 ## What's left
 
-On Windows the port is complete: every screen and page, the play flows for each engine (quick start, title-screen and town captures, game art, the 3DS builds and emulators, PC games), the dialogs, the save code, the updater, the command-line modes and the network paths, each checked against the C# launcher, and shipped in 0.0.9. The Linux side: it builds on Linux in CI with its tests and clippy (since 2026-12-06); native engine builds and a Linux package are next.
+On Windows the port is complete: every screen and page, the play flows for each engine (quick start, title-screen and town captures, game art, the 3DS builds and emulators, PC games), the dialogs, the save code, the updater, the command-line modes and the network paths, each checked against the C# launcher, and shipped in 0.0.9. On Linux: it builds in CI with its tests and clippy (since 2026-12-06) and ships in the Linux package with each engine's own Linux build, on Bleeding Edge from 2026-12-08 and on stable from 0.0.9g.
 
 ## How it ships
 

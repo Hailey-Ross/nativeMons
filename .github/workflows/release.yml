@@ -81,7 +81,7 @@ jobs:
             # A download link beside the Windows one.
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md
             link="[Download Linux ZIP](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ZIP) (early: Ubuntu 24.04, SteamOS 3.5 or newer, x86-64)"
-            grep -q 'Download Linux ZIP' notes.md || awk -v l="$link" '{print} /^\[Download Windows ZIP\]/{print ""; print l}' notes.md > notes.new.md
+            grep -q '\[Download Linux ZIP\](' notes.md || awk -v l="$link" '{print} /^\[Download Windows ZIP\]/{print ""; print l}' notes.md > notes.new.md
             [ -f notes.new.md ] && gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.new.md
             jq . release.json
           done

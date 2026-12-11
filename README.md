@@ -9,8 +9,9 @@
 > download or set up.
 > [More about the Rust launcher](#the-rust-launcher).
 
-**nativeMons** is a Windows launcher for playing every Pokémon generation, from Red to Ultra Moon, as native PC
-games. Pick a game from one menu with a controller, keyboard or mouse, and it starts on its own engine.
+**nativeMons** is a launcher for Windows (and, early, [Linux and the Steam Deck](docs/linux.md)) for playing every
+Pokémon generation, from Red to Ultra Moon, as native PC games. Pick a game from one menu with a controller,
+keyboard or mouse, and it starts on its own engine.
 
 - **Native ports, not emulation.** Each game runs on a PC port of it. Every engine is a fork that keeps pulling its
   upstream updates.

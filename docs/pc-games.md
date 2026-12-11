@@ -24,6 +24,9 @@ you can switch later:
 Infinite Fusion 2 works the same way, with its own folders: `games\infinitefusion2`, `state\saves\infinitefusion2` and
 `%APPDATA%\infinitefusion-hoenn`.
 
+On Linux they're Windows games: they start through Wine when `wine` is installed, and `%APPDATA%` is Wine's (see the
+[Linux guide](linux.md)).
+
 Good to know:
 - **Space:** about 5 GB for Infinite Fusion, about 3 GB for Infinite Fusion 2.
 - **Backups:** the launcher backs up the saves before each session (the newest 30, under `state\save-backups`), and

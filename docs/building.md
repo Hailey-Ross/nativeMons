@@ -17,6 +17,11 @@ with the Rust launcher as `NativeMonsLauncher.exe`, as releases ship it.
 - **To build somewhere else,** put that folder's path in a `build-output.txt` at the repo root.
 - **Rebuilding** keeps your settings, saves and `games\` folder.
 
+The Linux package is built in CI only, by `.github/workflows/linux-package.yml` on Ubuntu 22.04: the Rust launcher,
+mon-bridge, the OpenHome converter and the GBA player built for Linux, and each engine's own Linux build, in the
+Windows package's layout. It checks that every program finds its libraries, and both release workflows publish it
+beside the Windows zip.
+
 ## Only the launcher
 
 [The Rust launcher](#the-rust-launcher) can be built on its own. It can't run games without the engines, so point it
@@ -54,8 +59,8 @@ earlier C# launcher, which is kept on the `archive/csharp-launcher` branch.
   build), with `NATIVEMONS_FONTS_DIR` set for the drawing tests. The parity scripts are in `launcher-rs\tools` (see
   the notes).
 
-It ships for Windows only. CI also builds it on Linux, window included, and runs its tests and clippy there
-(the `linux` job in `.github/workflows/rust-launcher.yml`); it hasn't been run on Linux yet.
+It ships for Windows and Linux. CI builds it on both, window included, with its tests and clippy
+(`.github/workflows/rust-launcher.yml`).
 
 ## The pre-release check
 

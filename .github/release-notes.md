@@ -1,6 +1,6 @@
 ## Setup
 
-**What you need:** a Windows 10 or 11 PC, and your own Pokémon game files (ROMs). No games come with nativeMons.
+**What you need:** a Windows 10 or 11 PC, and your own Pokémon game files (ROMs). No games come with nativeMons. On Linux or a Steam Deck (early), download the Linux ZIP instead and follow [the Linux guide](https://github.com/Hailey-Ross/nativeMons/blob/main/docs/linux.md).
 
 1. **Download** the zip: click **Download Windows ZIP** above.
 2. **Unzip it.** Right-click the downloaded file and choose **Extract All...**, then **Extract**. Put the folder somewhere easy to find, such as your Documents or Desktop (not inside Program Files).
