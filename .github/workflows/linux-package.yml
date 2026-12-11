@@ -1,5 +1,5 @@
 # The Linux package: the Rust launcher and each engine's own Linux build, in the Windows package's layout, built and
-# checked as the artifact nativeMons-linux-x64. The Bleeding Edge workflow runs it and publishes the artifact.
+# checked as the artifact nativeMons-linux-x64. The Bleeding Edge and Release workflows run it and publish the artifact.
 name: Linux package
 
 on:
@@ -175,6 +175,8 @@ jobs:
         run: |
           # As the Windows package stamps it: the caller's build number, and the last stable version it came after.
           version=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+[a-z]?$' | sort -V | tail -1)
+          # Stable carries the number in VERSION.
+          [ "${{ inputs.channel }}" = stable ] && version=$(tr -d '[:space:]' < VERSION)
           printf 'channel=%s\nbuild=%s\nrevision=%s\nversion=%s\n' "${{ inputs.channel || 'linux-test' }}" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$version" > "$PKG/version.txt"
           cat "$PKG/version.txt"
           cd dist && zip -qr ../nativeMons-linux-x64.zip nativeMons

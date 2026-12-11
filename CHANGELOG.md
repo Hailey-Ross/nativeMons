@@ -2,6 +2,11 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## 0.0.9g
+
+- Linux and Steam Deck (early): a native Linux download beside the Windows one, with every engine built for Linux. Azahar and AzaharPlus install as Linux builds, and Infinite Fusion starts through Wine. See docs/linux.md.
+- Fulldex 1.9.1 for the DS games: undo turn and retry last battle, battle info, shiny hunt, a Pokemon Center anywhere, a move reminder, a game clock, and many fixes.
+
 ## 0.0.9f
 
 - Platinum PC port v0.2.6: support for the DS's GBA slot, and its graphics code reworked. Your save carries over as it is.

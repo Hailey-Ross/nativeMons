@@ -41,3 +41,47 @@ jobs:
           prerelease: "false"
           banner: "**STABLE, rolling build.** The latest working build, from the `main` branch. Please report bugs. For the newest features, try [bleeding edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge)."
           github-token: ${{ github.token }}
+
+  # The Linux package, beside the Windows build; its failure leaves the Windows release as it is.
+  linux:
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      channel: stable
+
+  # Added to the releases the Windows job made (stable, and vX.Y.Z when it's new): the zip, and its release.json entry.
+  linux-publish:
+    needs: [release, linux]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ZIP: nativeMons-linux-x64.zip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: VERSION
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: nativeMons-linux-x64
+
+      - name: Add to the releases
+        run: |
+          sha=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          printf '%s  %s' "$sha" "$ZIP" > "$ZIP.sha256"
+          for TAG in stable "v$(tr -d '[:space:]' < VERSION)"; do
+            rm -f release.json notes.md notes.new.md
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p release.json -O release.json || continue
+            # Only onto a release of this very commit: a kept vX.Y.Z from an earlier stable build stays as it was.
+            [ "$(jq -r .revision release.json)" = "$GITHUB_SHA" ] || { echo "$TAG is not this commit's release: skipped"; continue; }
+            jq --arg p "$ZIP" --arg s "$sha" '.linux = {package: $p, sha256: $s}' release.json > release.new.json
+            mv release.new.json release.json
+            gh release upload "$TAG" "$ZIP" "$ZIP.sha256" -R "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" release.json -R "$GITHUB_REPOSITORY" --clobber
+            # A download link beside the Windows one.
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+            link="[Download Linux ZIP](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ZIP) (early: Ubuntu 24.04, SteamOS 3.5 or newer, x86-64)"
+            grep -q 'Download Linux ZIP' notes.md || awk -v l="$link" '{print} /^\[Download Windows ZIP\]/{print ""; print l}' notes.md > notes.new.md
+            [ -f notes.new.md ] && gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.new.md
+            jq . release.json
+          done

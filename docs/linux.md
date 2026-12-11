@@ -2,21 +2,20 @@
 
 [Back to the README](../README.md)
 
-> **Early and not ready for everyone.** The native Linux build is on
-> [Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge) only, and nobody has played
-> a game on it on a real Linux PC or Steam Deck yet. Keep backups of your saves.
+> **Early and not ready for everyone.** Games start and run on it, but nobody has played one through on a real
+> Linux PC or Steam Deck yet. Keep backups of your saves.
 
 ## Getting it
 
-Download **Download Linux ZIP** from [Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge).
+Click **Download Linux ZIP** on [Stable](https://github.com/Hailey-Ross/nativeMons/releases/tag/stable), or on
+[Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge) for the newest changes.
 It needs an x86-64 PC with Ubuntu 24.04, SteamOS 3.5 or a newer system. No Proton or Wine is needed for the
 launcher.
 
 1. Unzip it into a folder in your home folder, such as `~/Applications/nativeMons`.
 2. Run `./NativeMonsLauncher` in that folder.
 
-A stable Linux download comes with a later stable release. The Linux build updates itself from Bleeding Edge, like
-the Windows one.
+The Linux build updates itself from the channel chosen on the Updates page (Stable or Dev), like the Windows one.
 
 ## What's in it
 
@@ -33,7 +32,9 @@ the Windows one.
 - On GitHub's build machines and an Arch Linux install: every program finds its libraries, the launcher draws its
   screens and runs, update checks, mods, Pokédex and wallpaper downloads work, Zakuro and nativeplat start, and the
   3DS emulators install and remove.
-- **Not tried yet:** playing a game, a real Steam Deck and Game Mode, controllers, Discord status, and the Steam
+- In a desktop window (Arch Linux under WSLg): the menu runs and powers off cleanly, and Red on Gen1Recomp, FireRed
+  on the GBA player and Platinum on Fulldex start, run until closed, and have their saves checked after.
+- **Not tried yet:** playing a game through, a real Steam Deck and Game Mode, controllers, Discord status, and the Steam
   button.
 
 ## Reporting problems

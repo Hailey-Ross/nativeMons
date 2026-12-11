@@ -45,7 +45,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         LOVE_VERSION: "11.5"
-        FULLDEX_RELEASE: "v1.8.0"
+        FULLDEX_RELEASE: "v1.9.1"
         PLATINUM_RELEASE: "v0.2.6"
         NATIVEPLAT_RELEASE: "windows-f46edf396"
         ZAKURO_RELEASE: "windows-6c52c97d3"
