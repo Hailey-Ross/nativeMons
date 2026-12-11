@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Platinum PC port v0.2.7: fixes for 3D objects disappearing (such as the lake) and better lighting, a setting for the game clock, and a key to swap the screens. Your save carries over as it is.
+
 ## 0.0.9g
 
 - Linux and Steam Deck (early): a native Linux download beside the Windows one, with every engine built for Linux. Azahar and AzaharPlus install as Linux builds, and Infinite Fusion starts through Wine. See docs/linux.md.
