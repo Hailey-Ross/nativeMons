@@ -174,7 +174,9 @@ jobs:
       - name: Version stamp and archive
         run: |
           # As the Windows package stamps it: the caller's build number, and the last stable version it came after.
-          version=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+[a-z]?$' | sort -V | tail -1)
+          version=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(([a-z])\2?)?$' \
+            | awk '{s=$0; sub(/^[0-9.]+/,"",s); printf "%s\t%d\t%s\t%s\n", substr($0,1,length($0)-length(s)), length(s), s, $0}' \
+            | sort -t "$(printf '\t')" -k1,1V -k2,2n -k3,3 | cut -f4 | tail -1)
           # Stable carries the number in VERSION.
           [ "${{ inputs.channel }}" = stable ] && version=$(tr -d '[:space:]' < VERSION)
           printf 'channel=%s\nbuild=%s\nrevision=%s\nversion=%s\n' "${{ inputs.channel || 'linux-test' }}" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$version" > "$PKG/version.txt"
