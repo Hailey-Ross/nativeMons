@@ -4,7 +4,7 @@ Each notable stable release raises the version, and its section here becomes its
 
 ## Next
 
-- Platinum PC port v0.2.7: fixes for 3D objects disappearing (such as the lake) and better lighting, a setting for the game clock, and a key to swap the screens. Your save carries over as it is.
+- Platinum PC port v0.2.8: fixes for 3D objects disappearing (such as the lake), lighting colors true to a real DS, fewer texture glitches in the field, a setting for the game clock, and a key to swap the screens. Your save carries over as it is.
 
 ## 0.0.9g
 

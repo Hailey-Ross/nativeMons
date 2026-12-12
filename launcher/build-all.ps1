@@ -6,7 +6,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $loveVersion = '11.5'
 $fulldexRelease = 'v1.9.1'
-$platinumRelease = 'v0.2.7'
+$platinumRelease = 'v0.2.8'
 $nativeplatRelease = 'windows-f46edf396'
 $zakuroRelease = 'windows-6c52c97d3'
 
