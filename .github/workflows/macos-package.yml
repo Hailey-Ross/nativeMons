@@ -85,10 +85,12 @@ jobs:
           done
           # LOVE's Mac app (a universal program); the launcher starts love.app/Contents/MacOS/love.
           curl -fsSL -o love.zip "https://github.com/love2d/love/releases/download/$LOVE_VERSION/love-$LOVE_VERSION-macos.zip"
-          # As LOVE ships it, links and its own signature kept (the zip stores links and the updater makes them again).
+          # As LOVE ships it, links kept (the zip stores links and the updater makes them again). LOVE 11.5's app isn't
+          # signed at all, and macOS runs no unsigned arm64 code: signed here, ad hoc.
           mkdir -p "$PKG/love"
           ditto -x -k love.zip "$PKG/love"
           rm love.zip
+          codesign --force --deep -s - "$PKG/love/love.app"
           codesign -v --deep "$PKG/love/love.app"
           lipo -info "$PKG/love/love.app/Contents/MacOS/love"
 
