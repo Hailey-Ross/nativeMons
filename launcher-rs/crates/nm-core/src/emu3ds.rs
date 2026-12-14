@@ -25,8 +25,14 @@ pub const ALL: [Emu3ds; 2] = [
     Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-windows-x64.zip"), tag: Some("windows-8109394d8"), sha256: Some("c88201f8523f899259f40ef05a30d98ea87ba2032c8d72f1a08a466691a7c8b5") },
     Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar.exe", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-windows-x64.zip"), tag: Some("windows-8d465694d"), sha256: Some("bdf63b0b419d3fec47aef2beb31ba0a1200e0f41a3f02ce0930f10e7dbe9b264") },
 ];
+/// macOS: no nativeMons build of either yet, so neither is offered.
+#[cfg(target_os = "macos")]
+pub const ALL: [Emu3ds; 2] = [
+    Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "azahar", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: None, tag: None, sha256: None },
+    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "azahar", native: false, repo: Some("Hailey-Ross/azahar"), asset: None, tag: None, sha256: None },
+];
 /// Linux: the forks' AppImages, unpacked on install (no FUSE needed); AppRun starts the emulator.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const ALL: [Emu3ds; 2] = [
     Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "AppRun", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-linux-x64.AppImage"), tag: Some("windows-8109394d8"), sha256: Some("185c418ca5ecea4fcd3fd558268ccb501fe05acbaae9cb2ee19e36a761b48b3d") },
     Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "AppRun", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-linux-x64.AppImage"), tag: Some("windows-8d465694d"), sha256: Some("d8348ed0b0e44e63b566349a5ed6988be4be4ed17dec6901a2c2e25c7ae9c25e") },

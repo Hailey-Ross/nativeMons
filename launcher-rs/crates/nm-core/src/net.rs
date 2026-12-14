@@ -140,8 +140,11 @@ mod tests {
         let key = rcgen::KeyPair::generate().unwrap();
         let mut leaf = rcgen::CertificateParams::new(vec!["submit.test".to_string(), "127.0.0.1".to_string()]).unwrap();
         leaf.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
-        leaf.not_before = rcgen::date_time_ymd(2025, 1, 1);
-        leaf.not_after = rcgen::date_time_ymd(2035, 1, 1);
+        // macOS refuses TLS server certificates valid for more than 825 days, even under a root it was given.
+        let ymd = |d: chrono::DateTime<chrono::Utc>| { use chrono::Datelike; rcgen::date_time_ymd(d.year(), d.month() as u8, d.day() as u8) };
+        let now = chrono::Utc::now();
+        leaf.not_before = ymd(now - chrono::Duration::days(2));
+        leaf.not_after = ymd(now + chrono::Duration::days(365));
         let leaf = leaf.signed_by(&key, &ca, &ca_key).unwrap();
         (ca.der().clone(), leaf.der().clone(), key.serialize_der())
     }

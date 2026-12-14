@@ -43,8 +43,8 @@ fn get(key: &str, fallback: &str) -> PathBuf {
 }
 fn exe_in(dir: &str, base: &str) -> String { format!("{}\\{}", dir, paths().exe(base)) }
 
-/// LOVE's Linux build is its AppImage unpacked: AppRun finds its libraries beside it.
-pub fn love() -> PathBuf { get("love", if cfg!(windows) { "love\\lovec.exe" } else { "love\\AppRun" }) }
+/// LOVE's Linux build is its AppImage unpacked: AppRun finds its libraries beside it. On macOS, its app's program.
+pub fn love() -> PathBuf { get("love", if cfg!(windows) { "love\\lovec.exe" } else if cfg!(target_os = "macos") { "love\\love.app\\Contents\\MacOS\\love" } else { "love\\AppRun" }) }
 pub fn gen1() -> PathBuf { get("gen1recomp", "engines\\gen1recomp") }
 pub fn fulldex() -> PathBuf { get("fulldex", &exe_in("engines\\fulldex", if cfg!(windows) { "Pokemon Fulldex" } else { "pokemon-ds-wide" })) }
 pub fn node() -> PathBuf { get("node", &exe_in("tools\\openhome", "node")) }
@@ -59,7 +59,7 @@ pub fn emulators() -> PathBuf { get("emulators", "emulators") }
 pub fn zakuro() -> PathBuf { get("zakuro", &exe_in("engines\\zakuro", "zakuro")) }
 pub fn patcher() -> PathBuf { get("patcher", "tools\\nds-patcher\\hails_patcher.py") }
 pub fn mon_bridge() -> PathBuf { get("monbridge", &exe_in("tools\\mon-bridge", "mon-bridge")) }
-pub fn mgba_core() -> PathBuf { get("mgbacore", if cfg!(windows) { "tools\\mgba\\mgba_libretro.dll" } else { "tools\\mgba\\mgba_libretro.so" }) }
+pub fn mgba_core() -> PathBuf { get("mgbacore", if cfg!(windows) { "tools\\mgba\\mgba_libretro.dll" } else if cfg!(target_os = "macos") { "tools\\mgba\\mgba_libretro.dylib" } else { "tools\\mgba\\mgba_libretro.so" }) }
 pub fn games_file() -> PathBuf { get("games", "games.json") }
 pub fn fulldex_dir() -> PathBuf { fulldex().parent().map(Path::to_path_buf).unwrap_or_default() }
 

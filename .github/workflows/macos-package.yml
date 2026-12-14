@@ -1,0 +1,253 @@
+# The macOS package (early, Apple Silicon): the Rust launcher and the engines that have a macOS build, in the Windows
+# package's layout, built and checked as the artifact nativeMons-macos-arm64. Bleeding Edge runs it and publishes it.
+# Nobody here has a Mac: what CI checks is all that is checked.
+name: macOS package
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: The release channel stamped in version.txt
+        type: string
+        default: macos-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-package:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      RUST_VERSION: "1.98.1"
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+      LOVE_VERSION: "11.5"
+      PKG: dist/nativeMons
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 30
+
+      - name: Check that no removed launcher files came back
+        run: sh engines/gen1recomp/tools/nativemons/check-removed.sh
+
+      # The same pins as the Windows package, read from its action.
+      - name: Pins
+        run: |
+          for k in FULLDEX_RELEASE; do
+            v=$(sed -nE "s/^[[:space:]]*$k: \"([^\"]+)\".*/\1/p" .github/actions/build-package/action.yml)
+            [ -n "$v" ] || { echo "no $k in build-package"; exit 1; }
+            echo "$k=$v" | tee -a "$GITHUB_ENV"
+          done
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            launcher-rs/target
+          key: macos-package-${{ env.RUST_VERSION }}-${{ hashFiles('launcher-rs/Cargo.lock') }}
+          restore-keys: macos-package-${{ env.RUST_VERSION }}-
+
+      - name: The launcher
+        run: |
+          mkdir -p "$PKG/fonts" "$PKG/licenses"
+          cp launcher/games.json "$PKG/"
+          cp launcher/fonts/* "$PKG/fonts/"
+          cargo build --release --locked --manifest-path launcher-rs/Cargo.toml -p nativemons --features shipped
+          cp launcher-rs/target/release/nativemons "$PKG/NativeMonsLauncher"
+          cp launcher-rs/fonts/* "$PKG/fonts/"
+          pwsh -NoProfile -File launcher-rs/tools/crate-licenses.ps1 -Out "$PKG/licenses/rust-crates.txt" -Features shipped -Target aarch64-apple-darwin
+          cp LICENSE README.md "$PKG/"
+          cp -r docs "$PKG/docs"
+
+      - name: Gen1Recomp and LOVE
+        run: |
+          gen1="$PKG/engines/gen1recomp"
+          mkdir -p "$gen1"
+          for f in engines/gen1recomp/* engines/gen1recomp/.[!.]*; do
+            case "$(basename "$f")" in .git|.github|docs|test|tests|mobile|ports|flatpak|scripts) continue ;; esac
+            [ -e "$f" ] && cp -r "$f" "$gen1/"
+          done
+          # LOVE's Mac app (a universal program); the launcher starts love.app/Contents/MacOS/love.
+          curl -fsSL -o love.zip "https://github.com/love2d/love/releases/download/$LOVE_VERSION/love-$LOVE_VERSION-macos.zip"
+          mkdir -p "$PKG/love"
+          ditto -x -k love.zip "$PKG/love"
+          rm love.zip
+          lipo -info "$PKG/love/love.app/Contents/MacOS/love"
+
+      - name: Fulldex
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Its own Mac build, taken out of the app: outside an .app it keeps ROMs, saves and settings beside the
+          # program, as the Windows and Linux builds do (Fulldex's pc_launcher.cpp, FOLDERS).
+          gh release download "$FULLDEX_RELEASE" -R mamesj/fulldex -p "pokemon-ds-wide-pc-macos-arm64.zip" -O fulldex.zip
+          mkdir -p fulldex-app "$PKG/engines/fulldex"
+          ditto -x -k fulldex.zip fulldex-app
+          app=$(find fulldex-app -maxdepth 2 -name '*.app' -type d | head -1)
+          [ -n "$app" ] || { echo "::error::no app in Fulldex's macOS zip"; ls -R fulldex-app | head -40; exit 1; }
+          cp "$app/Contents/MacOS/pokemon-ds-wide" "$PKG/engines/fulldex/"
+          cp -R "$app/Contents/Resources/." "$PKG/engines/fulldex/"
+          rm -rf fulldex-app fulldex.zip
+          chmod +x "$PKG/engines/fulldex/pokemon-ds-wide"
+          file "$PKG/engines/fulldex/pokemon-ds-wide"
+
+      # The stand-alone GBA player has no macOS build upstream (Fulldex's Mac app has it built in): tried here, and
+      # left out with a warning when it doesn't build. Homebrew's SDL2 goes beside it.
+      - name: The GBA player
+        continue-on-error: true
+        run: |
+          brew list sdl2 >/dev/null 2>&1 || brew install sdl2
+          cmake -S engines/fulldex/gba-wide -B gbawide-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build gbawide-build --parallel 4
+          gba="$PKG/engines/gbawide"
+          mkdir -p "$gba"
+          cp gbawide-build/gbawide "$gba/"
+          sdl=$(otool -L "$gba/gbawide" | awk '/libSDL2/{print $1; exit}')
+          if [ -n "$sdl" ]; then
+            cp "$(realpath "$sdl")" "$gba/libSDL2-2.0.0.dylib"
+            chmod u+w "$gba/libSDL2-2.0.0.dylib"
+            install_name_tool -id @executable_path/libSDL2-2.0.0.dylib "$gba/libSDL2-2.0.0.dylib"
+            install_name_tool -change "$sdl" @executable_path/libSDL2-2.0.0.dylib "$gba/gbawide"
+            codesign --force -s - "$gba/libSDL2-2.0.0.dylib" "$gba/gbawide"
+          fi
+          otool -L "$gba/gbawide"
+          cp engines/fulldex/gba-wide/README.md "$gba/README.md"
+          cp engines/fulldex/LICENSE "$gba/LICENSE.txt"
+          curl -fsSL https://raw.githubusercontent.com/mgba-emu/mgba/master/LICENSE -o "$gba/LICENSE-mGBA.txt"
+          curl -fsSL https://raw.githubusercontent.com/libsdl-org/SDL/SDL2/LICENSE.txt -o "$gba/LICENSE-SDL2.txt"
+          cp engines/fulldex/frontend/thirdparty/rcheevos/LICENSE "$gba/LICENSE-rcheevos.txt"
+          cp engines/fulldex/gba-wide/third_party/pokedaisy/NOTICE "$gba/NOTICE-PokeDaisy.txt"
+          cp engines/fulldex/gba-wide/third_party/pokedaisy/LICENSE "$gba/LICENSE-PokeDaisy.txt"
+
+      - name: No GBA player
+        if: ${{ failure() || !hashFiles('dist/nativeMons/engines/gbawide/gbawide') }}
+        run: |
+          rm -rf "$PKG/engines/gbawide"
+          echo "::warning::The GBA player didn't build for macOS; the package goes without it"
+
+      - name: Tools
+        run: |
+          # mGBA's libretro core, for romhacks' title screens.
+          mkdir -p "$PKG/tools/mgba"
+          curl -fsSL -o mgba.zip https://buildbot.libretro.com/nightly/apple/osx/arm64/latest/mgba_libretro.dylib.zip
+          unzip -q mgba.zip -d "$PKG/tools/mgba"
+          rm mgba.zip
+          [ -f "$PKG/tools/mgba/mgba_libretro.dylib" ]
+          curl -fsSL https://raw.githubusercontent.com/mgba-emu/mgba/master/LICENSE -o "$PKG/tools/mgba/LICENSE-mGBA.txt"
+          mkdir -p "$PKG/tools/nds-patcher"
+          cp tools/nds-patcher/LICENSE "$PKG/tools/nds-patcher/"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      # The same source as Windows, from a copy of its project with macOS as the target (it uses no Windows API).
+      - name: mon-bridge
+        run: |
+          mkdir -p mon-bridge-mac
+          cp tools/mon-bridge/Program.cs mon-bridge-mac/
+          sed -e 's#<TargetFramework>net10.0-windows<#<TargetFramework>net10.0<#' -e 's#<RuntimeIdentifier>win-x64<#<RuntimeIdentifier>osx-arm64<#' \
+            tools/mon-bridge/MonBridge.csproj > mon-bridge-mac/MonBridge.csproj
+          grep -q '<RuntimeIdentifier>osx-arm64<' mon-bridge-mac/MonBridge.csproj
+          dotnet publish mon-bridge-mac/MonBridge.csproj -c Release -o "$PKG/tools/mon-bridge"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: The OpenHome converter
+        run: pwsh -NoProfile -File tools/openhome-bridge/build.ps1 -Out "$PKG/tools/openhome" -Work openhome-work
+
+      - name: Version stamp and archive
+        run: |
+          version=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(([a-z])\2?)?$' \
+            | awk '{s=$0; sub(/^[0-9.]+/,"",s); printf "%s\t%d\t%s\t%s\n", substr($0,1,length($0)-length(s)), length(s), s, $0}' \
+            | sort -t "$(printf '\t')" -k1,1V -k2,2n -k3,3 | cut -f4 | tail -1)
+          printf 'channel=%s\nbuild=%s\nrevision=%s\nversion=%s\n' "${{ inputs.channel || 'macos-test' }}" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$version" > "$PKG/version.txt"
+          cat "$PKG/version.txt"
+          # Plain zip, links stored as the files they point to: the launcher's updater writes files only.
+          cd dist && zip -qr ../nativeMons-macos-arm64.zip nativeMons
+          cd .. && ls -l nativeMons-macos-arm64.zip && shasum -a 256 nativeMons-macos-arm64.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nativeMons-macos-arm64
+          path: nativeMons-macos-arm64.zip
+          retention-days: 7
+          if-no-files-found: error
+
+  # What a player gets, unpacked fresh on a Mac runner and started.
+  check:
+    needs: macos-package
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nativeMons-macos-arm64
+
+      - name: Unpack
+        run: unzip -q nativeMons-macos-arm64.zip && rm nativeMons-macos-arm64.zip
+
+      - name: Check the package
+        run: |
+          cd nativeMons
+          if find . -type f \( -iname '*.gb' -o -iname '*.gbc' -o -iname '*.gba' -o -iname '*.nds' -o -iname '*.3ds' -o -iname '*.cci' \
+            -o -iname '*.cia' -o -iname '*.cxi' -o -iname '*.sav' -o -name key1.bin \) | grep .; then echo "Game data in the package"; exit 1; fi
+          for p in assets/launcher assets/labels src/import/LauncherView.lua src/import/RomImporter.lua src/mods/LauncherMods.lua; do
+            [ ! -e "engines/gen1recomp/$p" ] || { echo "Removed launcher file in the package: $p"; exit 1; }
+          done
+          for p in NativeMonsLauncher games.json love/love.app/Contents/MacOS/love engines/gen1recomp/main.lua engines/fulldex/pokemon-ds-wide \
+            tools/mon-bridge/mon-bridge tools/openhome/node tools/openhome/convert.cjs tools/openhome/pkm_rs_bg.wasm tools/mgba/mgba_libretro.dylib \
+            fonts/NotoSansSymbols2-Regular.ttf licenses/rust-crates.txt; do
+            [ -e "$p" ] || { echo "Missing from the package: $p"; exit 1; }
+          done
+          # Every program runs on Apple Silicon, is signed (macOS kills unsigned arm64 code) and finds its libraries.
+          bad=0
+          for f in NativeMonsLauncher love/love.app/Contents/MacOS/love engines/fulldex/pokemon-ds-wide engines/gbawide/gbawide \
+                   tools/mon-bridge/mon-bridge tools/openhome/node tools/mgba/mgba_libretro.dylib; do
+            [ -e "$f" ] || continue
+            case "$f" in *.dylib) ;; *) [ -x "$f" ] || { echo "$f is not runnable"; bad=1; } ;; esac
+            lipo -archs "$f" | grep -qw arm64 || { echo "$f has no arm64 code: $(lipo -archs "$f")"; bad=1; }
+            codesign -v "$f" 2>/dev/null || { echo "$f: code signature not valid"; bad=1; }
+            for lib in $(otool -L "$f" | tail -n +2 | awk '{print $1}'); do
+              case "$lib" in /usr/lib/*|/System/*|@rpath/*) ;;
+                @executable_path/*) [ -e "$(dirname "$f")/${lib#@executable_path/}" ] || { echo "$f: missing $lib"; bad=1; } ;;
+                *) [ -e "$lib" ] || { echo "$f: missing $lib"; bad=1; } ;;
+              esac
+            done
+            echo "$f: $(lipo -archs "$f")"
+          done
+          [ $bad = 0 ]
+
+      # The launcher draws its main screen and runs its own loop for a few seconds, with no window.
+      - name: Smoke test
+        run: |
+          export NATIVEMONS_STATE="$RUNNER_TEMP/nm-state" HOME="$RUNNER_TEMP/nm-home"
+          mkdir -p "$NATIVEMONS_STATE" "$HOME"
+          cd nativeMons
+          ./NativeMonsLauncher --snapshot "$RUNNER_TEMP/main.png" main 600x1000
+          [ -s "$RUNNER_TEMP/main.png" ] && echo "main screen: $(stat -f %z "$RUNNER_TEMP/main.png") bytes"
+          perl -e 'alarm 120; exec @ARGV' ./NativeMonsLauncher --live-headless 5
+          love/love.app/Contents/MacOS/love --version
+          tools/openhome/node --version
+          rm -rf "$NATIVEMONS_STATE" "$HOME"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: macos-main-screen
+          path: ${{ runner.temp }}/main.png
+          retention-days: 7
+          if-no-files-found: ignore

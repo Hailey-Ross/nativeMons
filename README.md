@@ -69,7 +69,8 @@ The first engine listed is the default; a game's page switches it to another.
 - **[Dev](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge):** every new change as soon as it's
   made. It can break, so back up your saves.
 
-**What you need:** Windows 10 or 11 (or, early, [Linux or a Steam Deck](docs/linux.md)), and your own game files (ROMs).
+**What you need:** Windows 10 or 11 (or, early, [Linux or a Steam Deck](docs/linux.md), or very early an
+[Apple Silicon Mac](docs/macos.md)), and your own game files (ROMs).
 
 1. **Download it.** On the release page, click **Download Windows ZIP**.
 2. **Unzip it.** Right-click the file, choose **Extract All...**, then **Extract**. Keep the folder somewhere easy to
@@ -105,6 +106,7 @@ offers it when it finds one. The fix is built into the launcher, so nothing else
 | [Engines](docs/engines.md) | nativeplat, the Platinum PC port, and everything nativeMons is built from |
 | [Building from source](docs/building.md) | Building it yourself, the Rust launcher, and the pre-release check |
 | [Linux and Steam Deck (early)](docs/linux.md) | Early, not ready for everyone: the native Linux build |
+| [macOS (very early)](docs/macos.md) | Bleeding Edge only, untested on a real Mac: the Apple Silicon build |
 
 ## The Rust launcher
 

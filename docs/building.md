@@ -22,6 +22,11 @@ mon-bridge, the OpenHome converter and the GBA player built for Linux, and each 
 Windows package's layout. It checks that every program finds its libraries, and both release workflows publish it
 beside the Windows zip.
 
+The macOS package (very early, Apple Silicon) is built in CI only too, by `.github/workflows/macos-package.yml` on
+macOS 15: the launcher, mon-bridge, the OpenHome converter and LÖVE for macOS, Fulldex's own Mac build taken out of
+its app, and the GBA player when it builds. It checks each program is Apple Silicon code, signed and finds its
+libraries, then starts the launcher without a window. Only Bleeding Edge publishes it so far.
+
 ## Only the launcher
 
 [The Rust launcher](#the-rust-launcher) can be built on its own. It can't run games without the engines, so point it
@@ -59,8 +64,8 @@ earlier C# launcher, which is kept on the `archive/csharp-launcher` branch.
   build), with `NATIVEMONS_FONTS_DIR` set for the drawing tests. The parity scripts are in `launcher-rs\tools` (see
   the notes).
 
-It ships for Windows and Linux. CI builds it on both, window included, with its tests and clippy
-(`.github/workflows/rust-launcher.yml`).
+It ships for Windows and Linux, and very early for macOS. CI builds it on all three, window included, with its tests
+and clippy (`.github/workflows/rust-launcher.yml`).
 
 ## The pre-release check
 

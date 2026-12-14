@@ -14,10 +14,13 @@ pub const DEV_TAG: &str = "bleeding-edge";
 /// The launcher's own program, renamed rather than overwritten while it runs.
 const LAUNCHER: &str = if cfg!(windows) { "NativeMonsLauncher.exe" } else { "NativeMonsLauncher" };
 /// What a package must hold before anything is changed.
-const NEEDED: [&str; 6] = if cfg!(windows) {
-    ["NativeMonsLauncher.exe", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\Pokemon Fulldex.exe", "engines\\nativeplat\\nativeplat.exe", "tools\\mon-bridge\\mon-bridge.exe"]
+const NEEDED: &[&str] = if cfg!(windows) {
+    &["NativeMonsLauncher.exe", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\Pokemon Fulldex.exe", "engines\\nativeplat\\nativeplat.exe", "tools\\mon-bridge\\mon-bridge.exe"]
+} else if cfg!(target_os = "macos") {
+    // No nativeplat build for macOS yet.
+    &["NativeMonsLauncher", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\pokemon-ds-wide", "tools\\mon-bridge\\mon-bridge"]
 } else {
-    ["NativeMonsLauncher", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\pokemon-ds-wide", "engines\\nativeplat\\nativeplat", "tools\\mon-bridge\\mon-bridge"]
+    &["NativeMonsLauncher", "games.json", "engines\\gen1recomp\\main.lua", "engines\\fulldex\\pokemon-ds-wide", "engines\\nativeplat\\nativeplat", "tools\\mon-bridge\\mon-bridge"]
 };
 
 #[derive(Clone, Debug, Default)]

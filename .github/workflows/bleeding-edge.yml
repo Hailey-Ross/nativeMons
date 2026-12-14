@@ -68,3 +68,43 @@ jobs:
           grep -q '\[Download Linux ZIP\](' notes.md || awk -v l="$link" '{print} /^\[Download Windows ZIP\]/{print ""; print l}' notes.md > notes.new.md
           [ -f notes.new.md ] && gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.new.md
           jq . release.json
+
+  # The macOS package (early, Apple Silicon); its failure leaves the Windows and Linux releases as they are.
+  macos:
+    uses: ./.github/workflows/macos-package.yml
+    with:
+      channel: bleeding-edge
+
+  # After the Linux entry, so the two don't overwrite each other's release.json.
+  macos-publish:
+    needs: [bleeding-edge, macos, linux-publish]
+    if: ${{ !cancelled() && needs.bleeding-edge.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: bleeding-edge
+      ZIP: nativeMons-macos-arm64.zip
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nativeMons-macos-arm64
+
+      - name: Add to the release
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p release.json -O release.json
+          [ "$(jq -r .revision release.json)" = "$GITHUB_SHA" ] || { echo "::error::$TAG is not this commit's release"; exit 1; }
+          sha=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          printf '%s  %s' "$sha" "$ZIP" > "$ZIP.sha256"
+          jq --arg p "$ZIP" --arg s "$sha" '.macos = {package: $p, sha256: $s}' release.json > release.new.json
+          mv release.new.json release.json
+          gh release upload "$TAG" "$ZIP" "$ZIP.sha256" -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" release.json -R "$GITHUB_REPOSITORY" --clobber
+          # A download link under the others.
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+          link="[Download macOS ZIP](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ZIP) (early and untested on a real Mac: Apple Silicon, macOS 11 or newer)"
+          if ! grep -q '\[Download macOS ZIP\](' notes.md; then
+            after='[Download Windows ZIP]'; grep -q '^\[Download Linux ZIP\](' notes.md && after='[Download Linux ZIP]'
+            awk -v l="$link" -v a="$after" '{print} index($0, a) == 1 {print ""; print l}' notes.md > notes.new.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.new.md
+          fi
+          jq . release.json
