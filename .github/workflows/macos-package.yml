@@ -25,6 +25,8 @@ jobs:
       CARGO_TERM_COLOR: never
       LOVE_VERSION: "11.5"
       PKG: dist/nativeMons
+      # Fulldex's Mac build asks for macOS 11 too; every C, C++ and Rust part targets the same.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,7 +65,10 @@ jobs:
           mkdir -p "$PKG/fonts" "$PKG/licenses"
           cp launcher/games.json "$PKG/"
           cp launcher/fonts/* "$PKG/fonts/"
-          cargo build --release --locked --manifest-path launcher-rs/Cargo.toml -p nativemons --features shipped
+          # SDL3's Cocoa code checks the macOS version with clang's runtime helper, which Rust's link leaves out.
+          rt="$(clang --print-runtime-dir)/libclang_rt.osx.a"
+          [ -f "$rt" ] || { echo "::error::no $rt"; exit 1; }
+          RUSTFLAGS="-C link-arg=$rt" cargo build --release --locked --manifest-path launcher-rs/Cargo.toml -p nativemons --features shipped
           cp launcher-rs/target/release/nativemons "$PKG/NativeMonsLauncher"
           cp launcher-rs/fonts/* "$PKG/fonts/"
           pwsh -NoProfile -File launcher-rs/tools/crate-licenses.ps1 -Out "$PKG/licenses/rust-crates.txt" -Features shipped -Target aarch64-apple-darwin
