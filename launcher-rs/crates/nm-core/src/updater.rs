@@ -72,11 +72,12 @@ fn parse(text: &str) -> Result<Release, String> {
     let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
     let s = |k: &str| v.get(k).and_then(|x| match x { serde_json::Value::String(s) => Some(s.clone()), serde_json::Value::Null => None, o => Some(o.to_string()) });
     let build = v.get("build").map(|b| b.as_i64().map(|n| n as i32).or_else(|| b.as_str().and_then(|t| t.trim().parse().ok())).unwrap_or(0)).unwrap_or(0);
-    // Off Windows the package is the release's "linux" one; a release without it offers no update there.
+    // Off Windows the package is the release's "linux" or "macos" one; a release without it offers no update there.
     let (package, sha256) = if cfg!(windows) {
         (s("package"), s("sha256"))
     } else {
-        let l = |k: &str| v.get("linux").and_then(|o| o.get(k)).and_then(|x| x.as_str()).map(String::from);
+        let os = if cfg!(target_os = "macos") { "macos" } else { "linux" };
+        let l = |k: &str| v.get(os).and_then(|o| o.get(k)).and_then(|x| x.as_str()).map(String::from);
         (l("package"), l("sha256"))
     };
     Ok(Release { channel: s("channel"), revision: s("revision"), version: s("version"), package, sha256, build })
@@ -192,8 +193,8 @@ mod tests {
 
     #[test]
     fn package_for_this_platform() {
-        let both = super::parse(r#"{"channel":"stable","build":3,"package":"w.zip","sha256":"aa","linux":{"package":"l.zip","sha256":"bb"}}"#).unwrap();
-        let want = if cfg!(windows) { (Some("w.zip"), Some("aa")) } else { (Some("l.zip"), Some("bb")) };
+        let both = super::parse(r#"{"channel":"stable","build":3,"package":"w.zip","sha256":"aa","linux":{"package":"l.zip","sha256":"bb"},"macos":{"package":"m.zip","sha256":"cc"}}"#).unwrap();
+        let want = if cfg!(windows) { (Some("w.zip"), Some("aa")) } else if cfg!(target_os = "macos") { (Some("m.zip"), Some("cc")) } else { (Some("l.zip"), Some("bb")) };
         assert_eq!((both.package.as_deref(), both.sha256.as_deref()), want);
         // A release from before Linux packages: nothing to install off Windows.
         let old = super::parse(r#"{"channel":"stable","build":3,"package":"w.zip","sha256":"aa"}"#).unwrap();

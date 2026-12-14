@@ -59,7 +59,14 @@ fn wine() -> bool {
     }
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
+fn ram_gb() -> f32 {
+    let mut bytes: u64 = 0;
+    let mut len = std::mem::size_of::<u64>();
+    let ok = unsafe { libc::sysctlbyname(c"hw.memsize".as_ptr(), (&mut bytes as *mut u64).cast(), &mut len, std::ptr::null_mut(), 0) } == 0;
+    if ok { bytes as f32 / 1073741824.0 } else { 0.0 }
+}
+#[cfg(all(unix, not(target_os = "macos")))]
 fn ram_gb() -> f32 {
     std::fs::read_to_string("/proc/meminfo").ok().and_then(|t| parse_meminfo(&t)).unwrap_or(0.0)
 }

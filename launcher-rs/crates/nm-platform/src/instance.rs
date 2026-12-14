@@ -83,13 +83,19 @@ pub fn acquire(name: &str, _state: &Path) -> Option<Instance> {
     Some(Instance { handle: h })
 }
 
+/// The doorbell socket's folder: XDG_RUNTIME_DIR, or on macOS the per-user TMPDIR.
+#[cfg(unix)]
+fn runtime_dir() -> Option<std::ffi::OsString> {
+    std::env::var_os("XDG_RUNTIME_DIR").or_else(|| if cfg!(target_os = "macos") { std::env::var_os("TMPDIR") } else { None })
+}
+
 #[cfg(unix)]
 pub fn acquire(_name: &str, state: &Path) -> Option<Instance> {
     use std::os::unix::io::AsRawFd;
     let _ = std::fs::create_dir_all(state);
     let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(state.join("launcher.lock")).ok()?;
     if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 { return None; }
-    let listener = std::env::var_os("XDG_RUNTIME_DIR").and_then(|d| {
+    let listener = runtime_dir().and_then(|d| {
         let p = socket_path(Path::new(&d), state);
         let _ = std::fs::remove_file(&p);
         let l = std::os::unix::net::UnixListener::bind(&p).ok()?;
@@ -140,7 +146,7 @@ pub fn ring_others(post: bool, front: bool, _state: &Path) -> usize {
 
 #[cfg(unix)]
 pub fn ring_others(post: bool, _front: bool, state: &Path) -> usize {
-    let Some(d) = std::env::var_os("XDG_RUNTIME_DIR") else { return 0 };
+    let Some(d) = runtime_dir() else { return 0 };
     if !post { return 0; }
     match std::os::unix::net::UnixStream::connect(socket_path(Path::new(&d), state)) { Ok(_) => 1, Err(_) => 0 }
 }

@@ -577,7 +577,9 @@ fn start(w: i32, h: i32, host: nm_ui::launcher::Host) -> nm_ui::launcher::Launch
 fn open_folder(p: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer.exe").arg(p).spawn();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(p).spawn();
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(p).spawn();
 }
 

@@ -247,7 +247,34 @@ pub fn processes() -> Vec<ProcInfo> {
     out
 }
 
-#[cfg(not(windows))]
+/// macOS has no /proc: libproc's pid list, each one's BSD info (name, parent) and path.
+#[cfg(target_os = "macos")]
+pub fn processes() -> Vec<ProcInfo> {
+    let mut out = Vec::new();
+    unsafe {
+        let n = libc::proc_listallpids(std::ptr::null_mut(), 0);
+        if n <= 0 { return out; }
+        let mut pids = vec![0 as libc::c_int; n as usize + 64];
+        let n = libc::proc_listallpids(pids.as_mut_ptr().cast(), (pids.len() * std::mem::size_of::<libc::c_int>()) as libc::c_int);
+        for &pid in pids.iter().take(n.max(0) as usize) {
+            if pid <= 0 { continue; }
+            let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+            let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+            let (name, parent) = if libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&mut info as *mut libc::proc_bsdinfo).cast(), size) == size {
+                let raw = if info.pbi_name[0] != 0 { &info.pbi_name[..] } else { &info.pbi_comm[..] };
+                let bytes: Vec<u8> = raw.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+                (String::from_utf8_lossy(&bytes).into_owned(), info.pbi_ppid)
+            } else { (String::new(), 0) };
+            let mut buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+            let len = libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32);
+            let exe = (len > 0).then(|| String::from_utf8_lossy(&buf[..len as usize]).into_owned());
+            out.push(ProcInfo { id: pid as u32, name, exe, parent });
+        }
+    }
+    out
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn processes() -> Vec<ProcInfo> {
     let mut out = Vec::new();
     let Ok(rd) = std::fs::read_dir("/proc") else { return out };

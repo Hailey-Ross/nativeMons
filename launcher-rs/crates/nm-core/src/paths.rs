@@ -7,7 +7,7 @@ pub trait Paths: Send + Sync {
     fn here(&self) -> PathBuf;
     /// The state folder: NATIVEMONS_STATE, else <here>/state.
     fn state(&self) -> PathBuf;
-    /// %APPDATA% (LOVE's folder follows it); the XDG data home on Linux.
+    /// %APPDATA% (LOVE's folder follows it); Application Support on macOS; the XDG data home on Linux.
     fn app_data(&self) -> PathBuf;
     /// A program's file name: "x.exe" on Windows, "x" elsewhere.
     fn exe(&self, base: &str) -> String;
@@ -21,6 +21,8 @@ impl Paths for SystemPaths {
     fn app_data(&self) -> PathBuf {
         if let Some(v) = std::env::var_os("APPDATA") { return PathBuf::from(v); }
         if cfg!(windows) { return PathBuf::new(); }
+        // LÖVE keeps its saves in Application Support on macOS.
+        if cfg!(target_os = "macos") { return PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library/Application Support"); }
         std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"))
     }
     fn exe(&self, base: &str) -> String { if cfg!(windows) { format!("{}.exe", base) } else { base.to_string() } }
