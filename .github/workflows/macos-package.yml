@@ -85,9 +85,14 @@ jobs:
           done
           # LOVE's Mac app (a universal program); the launcher starts love.app/Contents/MacOS/love.
           curl -fsSL -o love.zip "https://github.com/love2d/love/releases/download/$LOVE_VERSION/love-$LOVE_VERSION-macos.zip"
-          mkdir -p "$PKG/love"
-          ditto -x -k love.zip "$PKG/love"
+          ditto -x -k love.zip love-app
           rm love.zip
+          # Links resolved into files, as the zip and the updater keep them, then the app signed again for that layout.
+          mkdir -p "$PKG/love"
+          cp -RL love-app/love.app "$PKG/love/"
+          rm -rf love-app
+          codesign --force --deep -s - "$PKG/love/love.app"
+          codesign -v --deep "$PKG/love/love.app"
           lipo -info "$PKG/love/love.app/Contents/MacOS/love"
 
       - name: Fulldex
@@ -105,32 +110,43 @@ jobs:
           cp -R "$app/Contents/Resources/." "$PKG/engines/fulldex/"
           rm -rf fulldex-app fulldex.zip
           chmod +x "$PKG/engines/fulldex/pokemon-ds-wide"
+          # Its signature sealed the app it came in; signed again on its own (macOS runs no unsigned arm64 code).
+          codesign --force -s - "$PKG/engines/fulldex/pokemon-ds-wide"
           file "$PKG/engines/fulldex/pokemon-ds-wide"
 
       # The stand-alone GBA player has no macOS build upstream (Fulldex's Mac app has it built in): tried here, and
-      # left out with a warning when it doesn't build. Homebrew's SDL2 goes beside it.
+      # left out with a warning when it doesn't build.
       - name: The GBA player
         continue-on-error: true
         run: |
-          brew list sdl2 >/dev/null 2>&1 || brew install sdl2
-          cmake -S engines/fulldex/gba-wide -B gbawide-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          # SDL2 from its release source for macOS 11, as everything else (Homebrew's sdl2 is sdl2-compat, built for
+          # the runner's own macOS); it goes beside the player.
+          curl -fsSL -o sdl2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz
+          echo "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165  sdl2.tar.gz" | shasum -a 256 -c
+          tar -xzf sdl2.tar.gz
+          cmake -S SDL2-2.32.10 -B sdl2-build -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF \
+            -DCMAKE_INSTALL_PREFIX="$PWD/sdl2-root"
+          cmake --build sdl2-build --parallel 4
+          cmake --install sdl2-build
+          # PokeDaisy's VERSION file is <version> to C++ on macOS's case-insensitive disk; nothing builds from it.
+          mv engines/fulldex/gba-wide/third_party/pokedaisy/VERSION engines/fulldex/gba-wide/third_party/pokedaisy/VERSION.txt
+          cmake -S engines/fulldex/gba-wide -B gbawide-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/sdl2-root"
           cmake --build gbawide-build --parallel 4
           gba="$PKG/engines/gbawide"
           mkdir -p "$gba"
           cp gbawide-build/gbawide "$gba/"
+          cp sdl2-root/lib/libSDL2-2.0.0.dylib "$gba/"
+          chmod u+w "$gba/libSDL2-2.0.0.dylib" "$gba/gbawide"
+          install_name_tool -id @executable_path/libSDL2-2.0.0.dylib "$gba/libSDL2-2.0.0.dylib"
           sdl=$(otool -L "$gba/gbawide" | awk '/libSDL2/{print $1; exit}')
-          if [ -n "$sdl" ]; then
-            cp "$(realpath "$sdl")" "$gba/libSDL2-2.0.0.dylib"
-            chmod u+w "$gba/libSDL2-2.0.0.dylib"
-            install_name_tool -id @executable_path/libSDL2-2.0.0.dylib "$gba/libSDL2-2.0.0.dylib"
-            install_name_tool -change "$sdl" @executable_path/libSDL2-2.0.0.dylib "$gba/gbawide"
-            codesign --force -s - "$gba/libSDL2-2.0.0.dylib" "$gba/gbawide"
-          fi
+          [ -n "$sdl" ] && install_name_tool -change "$sdl" @executable_path/libSDL2-2.0.0.dylib "$gba/gbawide"
+          codesign --force -s - "$gba/libSDL2-2.0.0.dylib"
+          codesign --force -s - "$gba/gbawide"
           otool -L "$gba/gbawide"
           cp engines/fulldex/gba-wide/README.md "$gba/README.md"
           cp engines/fulldex/LICENSE "$gba/LICENSE.txt"
           curl -fsSL https://raw.githubusercontent.com/mgba-emu/mgba/master/LICENSE -o "$gba/LICENSE-mGBA.txt"
-          curl -fsSL https://raw.githubusercontent.com/libsdl-org/SDL/SDL2/LICENSE.txt -o "$gba/LICENSE-SDL2.txt"
+          cp SDL2-2.32.10/LICENSE.txt "$gba/LICENSE-SDL2.txt"
           cp engines/fulldex/frontend/thirdparty/rcheevos/LICENSE "$gba/LICENSE-rcheevos.txt"
           cp engines/fulldex/gba-wide/third_party/pokedaisy/NOTICE "$gba/NOTICE-PokeDaisy.txt"
           cp engines/fulldex/gba-wide/third_party/pokedaisy/LICENSE "$gba/LICENSE-PokeDaisy.txt"
