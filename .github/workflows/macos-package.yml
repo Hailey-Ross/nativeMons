@@ -129,6 +129,16 @@ jobs:
           cmake --install sdl2-build
           # PokeDaisy's VERSION file is <version> to C++ on macOS's case-insensitive disk; nothing builds from it.
           mv engines/fulldex/gba-wide/third_party/pokedaisy/VERSION engines/fulldex/gba-wide/third_party/pokedaisy/VERSION.txt
+          # Its achievements code has a Mac half (achievements_http_apple.mm) that only Fulldex's own build lists: added
+          # here as Fulldex builds it.
+          cat >> engines/fulldex/gba-wide/CMakeLists.txt <<'CM'
+          if(APPLE AND TARGET gbawide-player AND TARGET gbawide-rcheevos)
+              set(_gbaw_mm "${GBAW_FULLDEX_FRONTEND}/achievements_http_apple.mm")
+              target_sources(gbawide-player PRIVATE "${_gbaw_mm}")
+              set_source_files_properties("${_gbaw_mm}" PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x objective-c++")
+              target_link_libraries(gbawide-player PRIVATE "-framework Foundation")
+          endif()
+          CM
           cmake -S engines/fulldex/gba-wide -B gbawide-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/sdl2-root"
           cmake --build gbawide-build --parallel 4
           gba="$PKG/engines/gbawide"
