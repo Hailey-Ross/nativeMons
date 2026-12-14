@@ -13,6 +13,14 @@ fn entry_time(e: &zip::read::ZipFile<'_>) -> Option<std::time::SystemTime> {
 /// ExtractToFile: the entry's bytes, then its time on the file.
 pub fn extract_entry<R: Read + Seek>(archive: &mut zip::ZipArchive<R>, i: usize, to: &Path) -> Result<(), String> {
     let mut e = archive.by_index(i).map_err(|x| x.to_string())?;
+    // A stored link (macOS app bundles keep their frameworks' Versions/Current as links): made again as a link.
+    #[cfg(unix)]
+    if e.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
+        let mut target = String::new();
+        e.read_to_string(&mut target).map_err(|x| x.to_string())?;
+        let _ = std::fs::remove_file(to);
+        return std::os::unix::fs::symlink(target, to).map_err(|x| x.to_string());
+    }
     let when = entry_time(&e);
     let mut out = std::fs::File::create(to).map_err(|x| x.to_string())?;
     std::io::copy(&mut e, &mut out).map_err(|x| x.to_string())?;
@@ -70,6 +78,22 @@ mod tests {
         super::extract_entry(&mut a, 1, &dir.join("data.txt")).unwrap();
         let mode = |n: &str| std::fs::metadata(dir.join(n)).unwrap().permissions().mode() & 0o777;
         assert_eq!((mode("prog"), mode("data.txt")), (0o755, 0o644));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn links_stay_links() {
+        let dir = std::env::temp_dir().join(format!("nm-zips-links-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Versions/A")).unwrap();
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        w.add_symlink("Current", "A", zip::write::FileOptions::default()).unwrap();
+        let mut a = zip::ZipArchive::new(w.finish().unwrap()).unwrap();
+        let to = dir.join("Versions/Current");
+        super::extract_entry(&mut a, 0, &to).unwrap();
+        // Again over the link already there, as an update does.
+        super::extract_entry(&mut a, 0, &to).unwrap();
+        assert_eq!(std::fs::read_link(&to).unwrap(), std::path::PathBuf::from("A"));
+        assert!(to.is_dir());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

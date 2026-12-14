@@ -85,13 +85,10 @@ jobs:
           done
           # LOVE's Mac app (a universal program); the launcher starts love.app/Contents/MacOS/love.
           curl -fsSL -o love.zip "https://github.com/love2d/love/releases/download/$LOVE_VERSION/love-$LOVE_VERSION-macos.zip"
-          ditto -x -k love.zip love-app
-          rm love.zip
-          # Links resolved into files, as the zip and the updater keep them, then the app signed again for that layout.
+          # As LOVE ships it, links and its own signature kept (the zip stores links and the updater makes them again).
           mkdir -p "$PKG/love"
-          cp -RL love-app/love.app "$PKG/love/"
-          rm -rf love-app
-          codesign --force --deep -s - "$PKG/love/love.app"
+          ditto -x -k love.zip "$PKG/love"
+          rm love.zip
           codesign -v --deep "$PKG/love/love.app"
           lipo -info "$PKG/love/love.app/Contents/MacOS/love"
 
@@ -197,8 +194,8 @@ jobs:
             | sort -t "$(printf '\t')" -k1,1V -k2,2n -k3,3 | cut -f4 | tail -1)
           printf 'channel=%s\nbuild=%s\nrevision=%s\nversion=%s\n' "${{ inputs.channel || 'macos-test' }}" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$version" > "$PKG/version.txt"
           cat "$PKG/version.txt"
-          # Plain zip, links stored as the files they point to: the launcher's updater writes files only.
-          cd dist && zip -qr ../nativeMons-macos-arm64.zip nativeMons
+          # Links stored as links (LOVE's app needs them); the launcher's updater makes them again.
+          cd dist && zip -qry ../nativeMons-macos-arm64.zip nativeMons
           cd .. && ls -l nativeMons-macos-arm64.zip && shasum -a 256 nativeMons-macos-arm64.zip
 
       - uses: actions/upload-artifact@v7
@@ -236,7 +233,8 @@ jobs:
           done
           # Every program runs on Apple Silicon, is signed (macOS kills unsigned arm64 code) and finds its libraries.
           bad=0
-          for f in NativeMonsLauncher love/love.app/Contents/MacOS/love engines/fulldex/pokemon-ds-wide engines/gbawide/gbawide \
+          codesign -v --deep love/love.app || { echo "love.app: code signature not valid"; bad=1; }
+          for f in NativeMonsLauncher engines/fulldex/pokemon-ds-wide engines/gbawide/gbawide \
                    tools/mon-bridge/mon-bridge tools/openhome/node tools/mgba/mgba_libretro.dylib; do
             [ -e "$f" ] || continue
             case "$f" in *.dylib) ;; *) [ -x "$f" ] || { echo "$f is not runnable"; bad=1; } ;; esac
