@@ -35,7 +35,7 @@ pub const ALL: [Emu3ds; 2] = [
 #[cfg(not(any(windows, target_os = "macos")))]
 pub const ALL: [Emu3ds; 2] = [
     Emu3ds { id: "azaharplus", name: "AzaharPlus-modified (nativeMons)", short: "AzaharPlus", exe: "AppRun", native: false, repo: Some("Hailey-Ross/AzaharPlus"), asset: Some("azaharplus-nativemons-linux-x64.AppImage"), tag: Some("windows-8109394d8"), sha256: Some("185c418ca5ecea4fcd3fd558268ccb501fe05acbaae9cb2ee19e36a761b48b3d") },
-    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "AppRun", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-linux-x64.AppImage"), tag: Some("windows-8d465694d"), sha256: Some("d8348ed0b0e44e63b566349a5ed6988be4be4ed17dec6901a2c2e25c7ae9c25e") },
+    Emu3ds { id: "azahar", name: "Azahar-modified (nativeMons)", short: "Azahar", exe: "AppRun", native: false, repo: Some("Hailey-Ross/azahar"), asset: Some("azahar-nativemons-linux-x64.AppImage"), tag: Some("windows-05b73af5e"), sha256: Some("693c467519f98e5be661fab9b53c96600b9e643a2e8879f18922e8939ee4d0c6") },
 ];
 
 impl Emu3ds {
