@@ -5,7 +5,7 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $loveVersion = '11.5'
-$fulldexRelease = 'v1.9.2'
+$fulldexRelease = 'v1.9.3'
 $platinumRelease = 'v0.2.8'
 $nativeplatRelease = 'windows-f46edf396'
 $zakuroRelease = 'windows-6c52c97d3'

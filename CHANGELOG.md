@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## 0.0.9i
+
+- Fulldex 1.9.3. It only fixes Fulldex's own native DS builder, which nativeMons doesn't use, so the DS games play as in 1.9.2.
+
 ## 0.0.9h
 
 - Fulldex 1.9.2 for the DS games: sharp 3D in 4:3, overworld zoom stops at 1.5x, battle cries kept with Speed Up Waits, HeartGold and SoulSilver cheats fixed, the Dowsing Machine moved where it stays visible in Black 2 and White 2, and romhack saves can no longer overwrite clean game saves.
