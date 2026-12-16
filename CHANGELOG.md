@@ -2,8 +2,9 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9h
 
+- Fulldex 1.9.2 for the DS games: sharp 3D in 4:3, overworld zoom stops at 1.5x, battle cries kept with Speed Up Waits, HeartGold and SoulSilver cheats fixed, the Dowsing Machine moved where it stays visible in Black 2 and White 2, and romhack saves can no longer overwrite clean game saves.
 - Platinum PC port v0.2.8: fixes for 3D objects disappearing (such as the lake), lighting colors true to a real DS, fewer texture glitches in the field, a setting for the game clock, and a key to swap the screens. Your save carries over as it is.
 
 ## 0.0.9g

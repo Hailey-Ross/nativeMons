@@ -5,7 +5,7 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $loveVersion = '11.5'
-$fulldexRelease = 'v1.9.1'
+$fulldexRelease = 'v1.9.2'
 $platinumRelease = 'v0.2.8'
 $nativeplatRelease = 'windows-f46edf396'
 $zakuroRelease = 'windows-6c52c97d3'
@@ -174,6 +174,11 @@ else {
 Step 'GBA player'
 $gbaSource = Join-Path $repo 'engines\fulldex\gba-wide'
 $gbaTools = 'cmake', 'ninja', 'g++' | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
+# Not on PATH: MSYS2's own folder on any drive (msys64\ucrt64\bin).
+if ($gbaTools) {
+    $ucrt = Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'msys64\ucrt64\bin' } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'g++.exe') } | Select-Object -First 1
+    if ($ucrt) { $env:PATH = "$env:PATH;$ucrt"; $gbaTools = 'cmake', 'ninja', 'g++' | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) } }
+}
 if (-not (Test-Path -LiteralPath (Join-Path $gbaSource 'CMakeLists.txt'))) { Write-Host 'Skipped: the Fulldex fork has no gba-wide folder at this pin.' }
 elseif ($gbaTools) { Write-Host "Skipped: needs $($gbaTools -join ', ') (MSYS2 UCRT64 with SDL2). GBA games play in Fulldex." }
 else {
