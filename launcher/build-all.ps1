@@ -2,6 +2,8 @@
 # The versions below match .github\actions\build-package\action.yml: change them together.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# MSBuild workers (dotnet, CMake's Visual Studio steps) exit with the build instead of lingering.
+$env:MSBUILDDISABLENODEREUSE = '1'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $loveVersion = '11.5'
