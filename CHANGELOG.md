@@ -2,6 +2,15 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- The launcher uses far less CPU while it sits on the menu: about 9% of one core instead of 75% on Windows, and 38% instead of 98% on SteamOS.
+- Faster drawing of the wide layout, about 2.4 times quicker per frame at the Steam Deck's 1280x800.
+- Romhack title screens on the home screen again (the Rust launcher had lost them).
+- Title screens now appear for games found after the first start: a ROM folder added during setup or later, or ROMs dropped on the window.
+- Setup: adding a folder goes back to the setup step with what it found; the welcome page fits wide windows.
+- Linux and Steam Deck: a Gen1Recomp game kept ready for Play no longer shows its window over the launcher.
+
 ## 0.0.9i
 
 - Fulldex 1.9.3. It only fixes Fulldex's own native DS builder, which nativeMons doesn't use, so the DS games play as in 1.9.2.

@@ -25,16 +25,6 @@ pub fn may_draw(asked: bool, visible: bool, light: bool, since_last: Duration) -
 }
 pub fn tick_for(visible: bool) -> Duration { if visible { TICK } else { HIDDEN_TICK } }
 
-/// One process scan per tick, shared by every check that asks in that tick (RunningGames and the like).
-#[derive(Default)]
-pub struct ProcScan { tick: u64, list: Option<Vec<nm_core::proc::ProcInfo>> }
-impl ProcScan {
-    pub fn get(&mut self, tick: u64) -> &[nm_core::proc::ProcInfo] {
-        if self.tick != tick || self.list.is_none() { self.list = Some(nm_core::proc::processes()); self.tick = tick; }
-        self.list.as_deref().unwrap()
-    }
-}
-
 /// The launcher's start: Some(exit code) when another launcher of this folder took the request.
 pub fn single_instance(argv: &[String]) -> Result<instance::Instance, i32> {
     let state = nm_core::config::state();
@@ -411,7 +401,6 @@ pub fn run_loop<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, plac
     let (mut last_frame, mut light_read, mut tick) = (clock(win), Instant::now(), 0u64);
     let mut power_top: Option<i32> = None;
     let mut want = false;
-    let mut scan = ProcScan::default();
     let mut guide: Option<GuideShown> = None;
     // RequestTick: a request waits for the start to finish; one that comes while a game or task runs is dropped.
     let mut pending: Option<instance::Request> = None;
@@ -481,7 +470,6 @@ pub fn run_loop<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, plac
             l.light = nm_ui::light::effective(nm_ui::light::read(), place.light_auto);
         }
         let visible = win.visible();
-        let _running = scan.get(tick);
         let (wx, wy) = win.position();
         l.morph.window = (wx, wy, cw, ch);
         l.start_tick(cw, ch);
@@ -893,13 +881,5 @@ mod tests {
         assert!(!may_draw(true, false, false, Duration::from_secs(1)));
         assert!(!may_draw(false, true, false, Duration::from_secs(1)));
         assert_eq!(tick_for(false), HIDDEN_TICK);
-    }
-    #[test]
-    fn one_scan_per_tick() {
-        let mut s = ProcScan::default();
-        let n = s.get(1).len();
-        assert!(n > 0);
-        let p = s.get(1).as_ptr();
-        assert_eq!(p, s.get(1).as_ptr());
     }
 }

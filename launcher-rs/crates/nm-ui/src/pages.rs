@@ -780,8 +780,8 @@ pub fn folder_added_page(c: &Ctx, folder: &str) -> Page {
     let have = games.iter().filter(|g| g.playable()).count();
     let roms = games.iter().filter(|g| g.fulldex_rom.is_some() || g.found_unsupported.is_some()).count();
     let mut p = Page::new("Folder added");
-    let finish = Item::new(if c.first_setup { "Complete setup" } else { "Done" }, "Go to the main screen.", true).icon('\u{E73E}');
-    let another = Item::new(if have > 0 { "Add another folder" } else { "Try another folder" }, "Choose a folder.", true).icon('\u{E710}');
+    let finish = Item::new(if c.first_setup { "Complete setup" } else { "Done" }, "Go to the main screen.", true).icon('\u{E73E}').run(|l| l.finish_folders());
+    let another = Item::new(if have > 0 { "Add another folder" } else { "Try another folder" }, "Choose a folder.", true).icon('\u{E710}').run(|l| l.add_folder());
     if have > 0 {
         p.body = Some(format!("{}\n\nFound {} of {} games.\n\nYou're ready to play. If you keep some games in another folder, add that one too.", folder, have, games.len()));
         p.items.push(finish);

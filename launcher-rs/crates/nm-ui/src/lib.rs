@@ -23,6 +23,7 @@ pub mod play;
 pub mod quick;
 pub mod play_snaps;
 pub mod game_art;
+pub mod gba_art;
 pub mod guide;
 pub mod dialogs;
 pub mod drop;

@@ -142,8 +142,19 @@ impl Launcher {
                 let chosen = paths[0].clone();
                 let mut l = nm_core::config::rom_folders();
                 if !l.contains(&chosen) { l.push(chosen.clone()); nm_core::config::save_rom_folders(&l); }
+                let in_setup = self.pages.iter().any(|p| p.step >= 0);
                 self.back_to_main();
                 self.rescan();
+                // During setup the step itself says what was found (SetupAgain(1)).
+                if in_setup {
+                    self.setup_at = self.now();
+                    self.setup_from = None;
+                    let p = crate::setup::setup_page(self.ctx(), 1, false);
+                    self.push(p);
+                    self.ask_about_encrypted();
+                    self.dirty = true;
+                    return;
+                }
                 let p1 = pages::folders_page(self.ctx());
                 let p2 = pages::folder_added_page(self.ctx(), &chosen);
                 self.push(p1);
@@ -172,6 +183,7 @@ impl Launcher {
     pub fn rescan(&mut self) {
         let cur = self.current_game().map(|g| g.id.clone());
         if let Ok(lib) = nm_core::library::Library::scan(&nm_core::engines::gen1_cli) {
+            crate::capture::capture_new(&lib.games);
             let c = self.ctx.as_mut().unwrap();
             c.lib = lib;
             c.current = cur.and_then(|id| c.lib.games.iter().position(|g| g.id == id && g.playable())).or_else(|| c.lib.games.iter().position(|g| g.playable()));

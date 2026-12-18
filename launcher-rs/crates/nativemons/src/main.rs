@@ -149,6 +149,8 @@ fn cli(argv: &[String]) -> Option<i32> {
     use std::path::Path;
     let n = argv.len();
     let is = |name: &str| n > 0 && argv[0] == name;
+    // --gba-art <rom> <folder> <frames> <press> <shots>: a romhack's title screen frames, run on mGBA.
+    if n >= 6 && is("--gba-art") { return Some(nm_ui::gba_art::cli(argv)); }
     // --3ds-config <result> <emulator> <game>: the emulator settings the launcher writes, with no emulator run.
     if n == 4 && is("--3ds-config") {
         use nm_core::{ctr3ds_saves, emu3ds};

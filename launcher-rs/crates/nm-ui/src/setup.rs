@@ -111,9 +111,15 @@ impl Launcher {
         let acc = accent(th);
         let ez = |d: f32| ease((appear - d) / 0.4);
         let alpha = |d: f32| (255.0 * ez(d)) as i32;
-        let size = wf * if p.items.len() > 2 { 0.27 } else { 0.32 };
         let cx = wf / 2.0;
         let ay = hf * if p.step_only { 0.11 } else { 0.14 };
+        let (b_h, gap) = (hf * 0.068, hf * 0.014);
+        let by = hf * 0.93 - p.items.len() as f32 * (b_h + gap);
+        // In a wide window the picture shrinks so the words above the buttons still fit.
+        let words = hf * 0.077 + self.fonts.title.height() as f32 * 1.5
+            + g.measure_string_w(p.body.as_deref().unwrap_or(""), &self.fonts.body, (wf - 2.0 * m) as i32).height + 2.0
+            + if p.step == 1 && !(config::rom_folders().is_empty() && config::rom_files().is_empty()) { self.fonts.small.height() as f32 * 2.0 } else { 0.0 };
+        let size = (wf * if p.items.len() > 2 { 0.27 } else { 0.32 }).min(by - ay - words);
         let pop = back_out((appear - 0.02) / 0.5);
         let k = pop.max(0.0);
         if k > 0.0 {
@@ -146,9 +152,6 @@ impl Launcher {
         y += bh + hf * 0.02;
         if p.step == 1 { self.setup_folders(g, w, m, y, alpha(0.26)); }
         // Buttons, stacked from the bottom: the selected one filled in the game's color.
-        let b_h = hf * 0.068;
-        let gap = hf * 0.014;
-        let by = hf * 0.93 - p.items.len() as f32 * (b_h + gap);
         for (i, it) in p.items.iter().enumerate() {
             let d = 0.3 + i as f32 * 0.06;
             let a = ez(d);

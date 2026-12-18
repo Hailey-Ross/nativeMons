@@ -376,6 +376,16 @@ pub fn capture_missing(games: &[GameEntry], busy: impl Fn() -> bool, first: impl
         }
     });
 }
+/// After a rescan: pictures for the games it found, in the background (the start makes them only for games it saw).
+pub fn capture_new(games: &[GameEntry]) {
+    crate::game_art::set_library(games);
+    if test_no_capture() { return; }
+    let games = games.to_vec();
+    std::thread::spawn(move || {
+        let g2 = games.clone();
+        capture_missing(&games, move || art_jobs::player_busy() || !nm_core::saves::running_games(&g2).is_empty(), || {});
+    });
+}
 // A picture that can't be made isn't tried at every start: only after the ROM or the launcher changes.
 fn failed_file() -> PathBuf { art_root().join("failed.txt") }
 fn fail_key(g: &GameEntry, town: bool) -> String {

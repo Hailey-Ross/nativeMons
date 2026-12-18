@@ -45,6 +45,7 @@ impl Launcher {
                 .chain(if other.is_empty() { None } else { Some(format!("Not used: {}", other.iter().map(name).collect::<Vec<_>>().join(", "))) })
                 .collect();
             let (have, all) = (lib.games.iter().filter(|g| g.playable()).count(), lib.games.len());
+            crate::capture::capture_new(&lib.games);
             // PickCurrent with the library read again.
             let cur = l.current_game().map(|g| g.id.clone());
             if let Some(c) = l.ctx.as_mut() {

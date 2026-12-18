@@ -1024,6 +1024,48 @@ impl Graphics {
             let a = c.a as f32;
             [a, c.r as f32 * a / 255.0, c.g as f32 * a / 255.0, c.b as f32 * a / 255.0]
         };
+        if t.kx == 0.0 && t.ky == 0.0 && x0 < x1 {
+            // No rotation: u depends only on the column and v only on the row, so both are worked out once and each
+            // source row is premultiplied once; every pixel still runs the same arithmetic as below.
+            let cols: Vec<Option<(i32, f32)>> = (x0..x1).map(|dx| {
+                let wx = (dx as f32 - t.tx) / t.sx;
+                let u = if r.width == sw { wx - r.x } else { (wx - r.x) / r.width * sw };
+                if u < 0.0 || u >= sw { None } else { let ix = u.floor() as i32; Some((ix, u - ix as f32)) }
+            }).collect();
+            // A source row blended across each column (`top` of one output row is `bot` of the row above it).
+            let lerp_row = |iy: i32| -> Vec<[f32; 4]> {
+                let src: Vec<[f32; 4]> = (0..=img.width).map(|x| px(x, iy)).collect();
+                cols.iter().map(|c| match *c {
+                    Some((ix, ax)) => { let (a, b) = (src[ix as usize], src[ix as usize + 1]); std::array::from_fn(|k| a[k] + (b[k] - a[k]) * ax) }
+                    None => [0.0; 4],
+                }).collect()
+            };
+            let mut rows: Option<(i32, Vec<[f32; 4]>, Vec<[f32; 4]>)> = None;
+            for dy in y0..y1 {
+                let wy = (dy as f32 - t.ty) / t.sy;
+                let v = if r.height == sh { wy - r.y } else { (wy - r.y) / r.height * sh };
+                if v < 0.0 || v >= sh { continue; }
+                let iy = v.floor() as i32;
+                let ay = v - iy as f32;
+                if rows.as_ref().map(|x| x.0) != Some(iy) {
+                    let a = match rows.take() { Some((k, _, b)) if k + 1 == iy => b, _ => lerp_row(iy) };
+                    rows = Some((iy, a, lerp_row(iy + 1)));
+                }
+                let (_, ra, rb) = rows.as_ref().unwrap();
+                let base = dy * self.bmp.width;
+                for (j, (dx, c)) in (x0..x1).zip(cols.iter()).enumerate() {
+                    if c.is_none() { continue; }
+                    if self.clip.as_ref().is_some_and(|c| !c.at(dx, dy)) { continue; }
+                    let i = (base + dx) as usize;
+                    let (top, bot) = (ra[j], rb[j]);
+                    let mut o = [0u32; 4];
+                    for k in 0..4 { o[k] = (top[k] + (bot[k] - top[k]) * ay + 0.5).clamp(0.0, 255.0) as u32; }
+                    for k in 1..4 { o[k] = o[k].min(o[0]); }
+                    self.bmp.data[i] = blend_pm_n(self.bmp.data[i], o, 1, 1);
+                }
+            }
+            return;
+        }
         for dy in y0..y1 {
             for dx in x0..x1 {
                 let w = back(dx as f32, dy as f32);

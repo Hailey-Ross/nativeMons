@@ -38,6 +38,8 @@ $g = "$PSScriptRoot\run-goldens.ps1"; $rp = "$PSScriptRoot\run-replay.ps1"
 $main = "main;games;settings;gameoptions;game;folders;emu;credits;wallpapers;browse;import;setup-1;updatebanner;splash;main:sun;main:moon;main:omegaruby;main:ultramoon"
 if (& $has "goldens") { & powershell -NoProfile -File $g -Root "$Work\goldens" -Screens $main -Anim "open-Games;poweroff" | Out-Null }
 if (& $has "goldens") { & powershell -NoProfile -File $g -Root "$Work\goldens" -Screens "main" -Size 1600x1000 | Out-Null }
+# The Steam Deck's screen: every main-root screen in the wide layout at 1280x800.
+if (& $has "goldens") { & powershell -NoProfile -File $g -Root "$Work\goldens" -Screens $main -Size 1280x800 | Out-Null }
 if (& $has "goldens-gen1") { & powershell -NoProfile -File $g -Root "$Work\goldens-gen1" -Screens "mods;dex;dexentry;saves:red;saves:crystal" | Out-Null }
 if (& $has "goldens-boxes") { foreach ($s in "600x1000", "1600x1000") { & powershell -NoProfile -File $g -Root "$Work\goldens-boxes" -Screens "boxes;boxheld;boxchoose" -Size $s | Out-Null } }
 if (& $has "goldens") { & powershell -NoProfile -File $rp -Frames -KeepFrames -Root "$Work\goldens" -Scripts "keys-games;pad-settings;pad-gameoptions;pad-repeat;mouse-folders;mouse-back;back-main;games-game;wheel-settings;controls;controls-sheet;setup-leave;setup-steps;rust-pages" | Out-Null }

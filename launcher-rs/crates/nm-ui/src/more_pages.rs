@@ -22,6 +22,7 @@ fn answered(g: &GameEntry) { config::write(&format!("zakuro-share-answered-{}.tx
 /// Rescan: the library read again (the C# does it behind a Busy card), then `then`.
 pub fn rescan(l: &mut Launcher, then: impl FnOnce(&mut Launcher)) {
     if let Ok(lib) = nm_core::library::Library::scan(&nm_core::engines::gen1_cli) {
+        crate::capture::capture_new(&lib.games);
         let cur = l.ctx().current.and_then(|i| l.ctx().lib.games.get(i)).map(|g| g.id.clone());
         let c = l.ctx.as_mut().unwrap();
         c.current = cur.and_then(|id| lib.games.iter().position(|g| g.id == id)).or_else(|| lib.games.iter().position(|g| g.playable()));
