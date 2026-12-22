@@ -830,7 +830,7 @@ pub fn recomp_ask_page(games: &[&GameEntry], play: Option<&GameEntry>) -> Page {
     let names = games.iter().map(|g| g.title.as_str()).collect::<Vec<_>>().join(", ");
     p.body = Some(format!("{}{} natively with 3DSrecomp+Zakuro after a one-time build of {} code, made on this PC from your own dump. The build never leaves this PC.\n\nAbout {} minutes {}here ({} in Settings), at the lowest priority, so you can keep using your PC.{}",
         names, if one { " plays" } else { " play" }, if one { "its" } else { "their" }, min, if one { "" } else { "per game " }, if recomp::fast() { "Fast" } else { "Quiet" },
-        if recomp::zig_exe().is_file() { "" } else { " The first build downloads Zig, the C compiler it uses (about 100 MB)." }));
+        if recomp::zig_exe().is_file() { String::new() } else { format!(" The first build downloads Zig, the C compiler it uses (about {} MB).", recomp::zig_download_mb()) }));
     let ids: Vec<String> = games.iter().map(|g| g.id.clone()).collect();
     let play_id = play.map(|g| g.id.clone());
     p.items.push(Item::new(if play.is_some() { "Build, then play" } else { "Build now" }, "", true).icon('\u{E896}').info("Esc or B stops a build; it starts over next time.")

@@ -13,8 +13,19 @@ use std::time::Instant;
 /// What Zakuro's COMPATIBILITY.md lists as playable recompiled, plus Moon.
 const TITLES: [&str; 8] = ["0004000000055D00", "0004000000055E00", "000400000011C400", "000400000011C500", "0004000000164800", "0004000000175E00", "00040000001B5000", "00040000001B5100"];
 pub const ZIG_VERSION: &str = "0.17.0";
-const ZIG_URL: &str = "https://ziglang.org/download/0.17.0/zig-x86_64-windows-0.17.0.zip";
-const ZIG_SHA256: &str = "b5663f69581dcf391293fbf16c06cb80d81d806545ce618b4d0bab7f0eb8c428";
+/// This system's Zig: its folder, archive, checksum and size in MB, as Zakuro's zig.rs pins them.
+fn zig_archive() -> Option<(&'static str, &'static str, &'static str, u32)> {
+    Some(match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => ("zig-x86_64-windows-0.17.0", ".zip", "b5663f69581dcf391293fbf16c06cb80d81d806545ce618b4d0bab7f0eb8c428", 100),
+        ("windows", "aarch64") => ("zig-aarch64-windows-0.17.0", ".zip", "0a59d91fa1cb40cf068e9b0954434ce973500c7a2ea749f1e01af62cdab52d26", 96),
+        ("linux", "x86_64") => ("zig-x86_64-linux-0.17.0", ".tar.xz", "1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026", 57),
+        ("linux", "aarch64") => ("zig-aarch64-linux-0.17.0", ".tar.xz", "9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8", 53),
+        ("macos", "x86_64") => ("zig-x86_64-macos-0.17.0", ".tar.xz", "4f9a1c5269aa17ebda5e6d3c2b89d6cbf36f7d2b22a0306e9ab98f25f95529c6", 59),
+        ("macos", "aarch64") => ("zig-aarch64-macos-0.17.0", ".tar.xz", "b607e9b9234790a008116ae5bdb71c6243b84b9fb42a53a9e70fde41c06c536a", 54),
+        _ => return None,
+    })
+}
+pub fn zig_download_mb() -> u32 { zig_archive().map_or(100, |a| a.3) }
 fn zakuro_dir() -> PathBuf { config::zakuro().parent().map(|p| p.to_path_buf()).unwrap_or_default() }
 pub fn tool() -> PathBuf { zakuro_dir().join(crate::config::paths().exe("nativemons-recomp")) }
 pub fn installed() -> bool { config::zakuro().is_file() && tool().is_file() }
@@ -24,13 +35,13 @@ fn ctr(g: &GameEntry) -> String { g.ctr.as_deref().unwrap_or("").to_uppercase() 
 fn plain(g: &GameEntry) -> String { g.ctr_plain_rom.clone().unwrap_or_default() }
 fn s(p: &Path) -> String { p.display().to_string() }
 fn plus(p: &Path, suffix: &str) -> PathBuf { PathBuf::from(format!("{}{}", p.display(), suffix)) }
-pub fn library_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.dll", ctr(g))) }
+pub fn library_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.{}", ctr(g), std::env::consts::DLL_EXTENSION)) }
 fn stamp_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.txt", ctr(g))) }
 pub fn built(g: &GameEntry) -> bool { g.ctr.is_some() && library_of(g).is_file() && stamp_of(g).is_file() }
 fn work() -> PathBuf { dir().join("work") }
 fn cache() -> PathBuf { dir().join("cache") }
 fn zig_home() -> PathBuf { crate::ctr3ds_saves::root().join(format!("zig-{}", ZIG_VERSION)) }
-pub fn zig_exe() -> PathBuf { zig_home().join(format!("zig-x86_64-windows-{}", ZIG_VERSION)).join(crate::config::paths().exe("zig")) }
+pub fn zig_exe() -> PathBuf { zig_home().join(zig_archive().map_or("zig", |a| a.0)).join(crate::config::paths().exe("zig")) }
 pub fn fast() -> bool { config::read("3ds-build-speed.txt", "fast") != "quiet" }
 pub fn set_fast(on: bool) { config::write("3ds-build-speed.txt", if on { "fast" } else { "quiet" }); }
 fn processors() -> i32 { std::thread::available_parallelism().map(|n| n.get() as i32).unwrap_or(1) }
@@ -167,19 +178,24 @@ pub fn shared_hint_files() -> Vec<PathBuf> { hints_files(&shared_dir()) }
 
 /// Zig, the C compiler, downloaded once and checked against its pinned checksum (the one Zakuro pins).
 pub fn ensure_zig() -> Option<String> {
-    let (zip, temp) = (plus(&zig_home(), ".download.zip"), plus(&zig_home(), ".new"));
+    let Some((name, ext, sha, _)) = zig_archive() else { return Some("Zig has no build for this system, so 3DS games can't be built here.".into()) };
+    let (zip, temp) = (plus(&zig_home(), &format!(".download{ext}")), plus(&zig_home(), ".new"));
     let r = (|| -> Result<Option<String>, String> {
         let io = |x: std::io::Error| x.to_string();
         if zig_exe().is_file() { return Ok(None); }
         std::fs::create_dir_all(crate::ctr3ds_saves::root()).map_err(io)?;
-        crate::net::download_file(ZIG_URL, &zip, None, &mut |_| {})?;
-        if crate::save_guard::hash_of(&zip).to_lowercase() != ZIG_SHA256 { return Ok(Some("The download wasn't the expected file, so it wasn't used.".into())); }
+        crate::net::download_file(&format!("https://ziglang.org/download/{ZIG_VERSION}/{name}{ext}"), &zip, None, &mut |_| {})?;
+        if crate::save_guard::hash_of(&zip).to_lowercase() != sha { return Ok(Some("The download wasn't the expected file, so it wasn't used.".into())); }
         // Unpacked in place: a virus scanner still reading the new files blocks moving their folder.
         if zig_home().is_dir() { std::fs::remove_dir_all(zig_home()).map_err(io)?; }
-        crate::zips::extract_all(&s(&zip), &zig_home())?;
+        if ext == ".zip" { crate::zips::extract_all(&s(&zip), &zig_home())?; } else {
+            std::fs::create_dir_all(zig_home()).map_err(io)?;
+            let ok = std::process::Command::new("tar").arg("-xJf").arg(&zip).arg("-C").arg(zig_home()).status().map_err(|x| format!("tar could not start, {x}"))?.success();
+            if !ok { return Err("tar could not unpack Zig.".into()); }
+        }
         if zig_exe().is_file() { return Ok(None); }
         let _ = std::fs::remove_dir_all(zig_home());
-        Ok(Some("The download was missing zig.exe.".into()))
+        Ok(Some(format!("The download was missing {}.", crate::config::paths().exe("zig"))))
     })();
     let _ = std::fs::remove_file(&zip);
     if temp.is_dir() { let _ = std::fs::remove_dir_all(&temp); }
@@ -210,7 +226,8 @@ fn build_into(g: &GameEntry, library: &Path, work: &Path) -> std::io::Result<Sta
     let hints_for = appdata.join("3dsrecomp").join(format!("{}.hints", ctr(g)));
     std::fs::create_dir_all(hints_for.parent().unwrap())?;
     if hints_file(g).is_file() { std::fs::copy(hints_file(g), &hints_for)?; } else if hints_for.is_file() { std::fs::remove_file(&hints_for)?; }
-    psi.set_env("APPDATA", &s(&appdata));
+    // 3dsrecomp reads <title id>.hints from its data folder: %APPDATA% on Windows, XDG_DATA_HOME elsewhere.
+    psi.set_env(if cfg!(windows) { "APPDATA" } else { "XDG_DATA_HOME" }, &s(&appdata));
     psi.set_env("CC", "zig cc");
     psi.set_env("NATIVEMONS_RECOMP_COMPILER", &format!("zig {}", ZIG_VERSION));
     psi.set_env("ZIG_GLOBAL_CACHE_DIR", &s(&dir().join("zig-cache")));
@@ -475,6 +492,21 @@ mod tests {
         g.ctr = Some("0004000000055D00".into());
         build_into(&g, &dir().join("0004000000055D00.dll"), &dir().join("work-test")).unwrap();
         assert_eq!(settle_key(&g, used_shared(&dir().join("0004000000055D00.dll"))), "");
+        let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+    }
+}
+
+/// Downloads this system's Zig (about 60 to 100 MB): run by hand with --ignored.
+#[cfg(test)]
+mod zig_tests {
+    #[test]
+    #[ignore]
+    fn zig_downloads_and_runs_on_this_system() {
+        std::env::set_var("NATIVEMONS_STATE", std::env::temp_dir().join(format!("nm-zig-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+        assert_eq!(super::ensure_zig(), None);
+        let out = std::process::Command::new(super::zig_exe()).arg("version").output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), super::ZIG_VERSION);
         let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
     }
 }

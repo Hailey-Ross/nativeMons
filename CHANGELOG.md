@@ -10,6 +10,7 @@ Each notable stable release raises the version, and its section here becomes its
 - Title screens now appear for games found after the first start: a ROM folder added during setup or later, or ROMs dropped on the window.
 - Setup: adding a folder goes back to the setup step with what it found; the welcome page fits wide windows.
 - Linux and Steam Deck: a Gen1Recomp game kept ready for Play no longer shows its window over the launcher.
+- Linux and Steam Deck: building 3DS games with 3DSrecomp+Zakuro works; the launcher downloaded Windows' Zig compiler and stopped with "The download was missing zig.exe" (#36).
 
 ## 0.0.9i
 
