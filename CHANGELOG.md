@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## 0.0.9k
+
+- Platinum PC port v0.2.9: a crash report file when the game crashes, the Pokemon, item, settings and cheat menus usable with a gamepad, and fixes for fog, particles in the intro and battles, and see-through 3D objects. Your save carries over as it is.
+
 ## 0.0.9j
 
 - The launcher uses far less CPU while it sits on the menu: about 9% of one core instead of 75% on Windows, and 38% instead of 98% on SteamOS.
