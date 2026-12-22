@@ -2,7 +2,7 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9j
 
 - The launcher uses far less CPU while it sits on the menu: about 9% of one core instead of 75% on Windows, and 38% instead of 98% on SteamOS.
 - Faster drawing of the wide layout, about 2.4 times quicker per frame at the Steam Deck's 1280x800.
