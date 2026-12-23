@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- 3DSrecomp+Zakuro: the launcher checks Zakuro's findings against your own dump before it asks to share them or rebuilds a game in the background. Places inside code the build already has can't change a build, so they're no longer sent, and no longer trigger a 15-minute rebuild that comes out the same.
+
 ## 0.0.9k
 
 - Platinum PC port v0.2.9: a crash report file when the game crashes, the Pokemon, item, settings and cheat menus usable with a gamepad, and fixes for fog, particles in the intro and battles, and see-through 3D objects. Your save carries over as it is.

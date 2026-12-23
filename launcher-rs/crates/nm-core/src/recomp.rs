@@ -68,7 +68,8 @@ pub fn state(g: &GameEntry) -> String {
     let lib = library_of(g);
     let stamp = if stamp_of(g).is_file() { match read_lines(&stamp_of(g)) { Some(x) => x, None => return "missing".into() } } else { Vec::new() };
     if !lib.is_file() || stamp.is_empty() || stamp[0].trim() != rom_key(g) { return "missing".into(); }
-    let mut better = stamp.len() > 1 && stamp[1].trim().parse::<i32>().is_ok_and(|covered| hint_count(g) - covered >= IMPROVE_AFTER);
+    let mut better = stamp.len() > 1 && stamp[1].trim().parse::<i32>().is_ok_and(|covered| hint_count(g) - covered >= IMPROVE_AFTER)
+        && gains(stamp.get(3).and_then(|c| c.trim().parse::<usize>().ok()), useful_count(g));
     let sk = shared_key(g);
     if !sk.is_empty() && (stamp.len() < 3 || stamp[2].trim() != sk) { better = true; }
     let key = format!("{}|{}|{}", s(&lib), crate::library::last_write_ticks(&lib), crate::library::last_write_ticks(&tool()));
@@ -87,14 +88,58 @@ pub fn state(g: &GameEntry) -> String {
     };
     if known == "ready" && better { "old".into() } else { known }
 }
+/// Whether a rebuild would take in anything: findings 3dsrecomp skips (inside code it has) change no build. Not
+/// checked yet, it rebuilds as before; a build stamped before this counted all of them.
+fn gains(covered: Option<usize>, useful: Option<usize>) -> bool {
+    match (covered, useful) { (_, None) => true, (Some(c), Some(u)) => u > c, (None, Some(u)) => u > 0 }
+}
+/// After a session, off the UI thread: the findings pruned again once they grew enough to matter, so state() and the
+/// game page see what a rebuild or a share would actually take in.
+pub fn check_findings(g: &GameEntry) {
+    let Some(stamp) = read_lines(&stamp_of(g)) else { return };
+    if stamp.len() > 1 && stamp[1].trim().parse::<i32>().is_ok_and(|covered| hint_count(g) - covered >= IMPROVE_AFTER) { let _ = useful_hints(g); }
+}
+fn useful_mark(g: &GameEntry) -> String { useful_count(g).map(|n| n.to_string()).unwrap_or_default() }
 /// After a session: ask to share once the findings grew by IMPROVE_AFTER since the last answer.
 pub fn ask_to_share() -> bool { config::read("zakuro-share-ask.txt", "on") != "never" }
 pub fn set_ask_to_share(on: bool) { config::write("zakuro-share-ask.txt", if on { "on" } else { "never" }); }
+/// Runs the prune (slow): only off the UI thread.
 pub fn should_ask_share(g: &GameEntry) -> bool {
     let last = config::read(&format!("zakuro-share-answered-{}.txt", g.id), "0").parse::<i32>().unwrap_or(0);
-    ask_to_share() && hint_count(g) - last >= IMPROVE_AFTER
+    if !ask_to_share() || hint_count(g) - last < IMPROVE_AFTER { return false; }
+    let shared = config::read(&format!("zakuro-share-useful-{}.txt", g.id), "0").parse::<usize>().unwrap_or(0);
+    useful_hints(g).is_ok_and(|u| u.len() > shared)
 }
-pub fn answered(g: &GameEntry) { config::write(&format!("zakuro-share-answered-{}.txt", g.id), &hint_count(g).to_string()); }
+pub fn answered(g: &GameEntry) {
+    config::write(&format!("zakuro-share-answered-{}.txt", g.id), &hint_count(g).to_string());
+    if let Some(n) = useful_count(g) { config::write(&format!("zakuro-share-useful-{}.txt", g.id), &n.to_string()); }
+}
+/// Zakuro also writes down jumps into the middle of code the build has, which no build can use: 3dsrecomp skips hints
+/// inside functions it already found. The findings worth sharing are what the same prune the shared lists get keeps.
+fn useful_file(g: &GameEntry) -> PathBuf { dir().join(format!("{}.useful.hints", ctr(g))) }
+fn useful_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.useful.of", ctr(g))) }
+fn read_useful(g: &GameEntry) -> Option<Vec<String>> {
+    if std::fs::read_to_string(useful_of(g)).ok()?.trim() != hint_count(g).to_string() { return None; }
+    let re = regex::Regex::new("^[0-9A-Fa-f]{8}$").unwrap();
+    Some(config::lines(&std::fs::read_to_string(useful_file(g)).ok()?).iter().map(|l| l.trim().to_string()).filter(|l| re.is_match(l)).collect())
+}
+/// How many findings are worth sharing, when the prune ran on the current list.
+pub fn useful_count(g: &GameEntry) -> Option<usize> { read_useful(g).map(|v| v.len()) }
+/// The findings worth sharing, pruned against the player's own dump (slow the first time: it reads the game's code).
+pub fn useful_hints(g: &GameEntry) -> Result<Vec<String>, String> {
+    if hint_count(g) == 0 { return Ok(Vec::new()); }
+    if let Some(v) = read_useful(g) { return Ok(v); }
+    let raw = hint_count(g);
+    let _ = std::fs::remove_file(useful_of(g));
+    let psi = StartInfo::new(tool(), &format!("prune \"{}\" \"{}\" \"{}\"", plain(g), s(&hints_file(g)), s(&useful_file(g))));
+    let f = proc::run(&psi, 600).map_err(|e| e.to_string())?;
+    if f.code != Some(0) {
+        let why = format!("{}\n{}", f.out, f.err).lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
+        return Err(if why.is_empty() { "the findings couldn't be checked".into() } else { why });
+    }
+    std::fs::write(useful_of(g), raw.to_string()).map_err(|e| e.to_string())?;
+    read_useful(g).ok_or_else(|| "the checked findings couldn't be read".into())
+}
 /// "<title id>-<code hash>" of the dump, which names a shared list; None when it can't be read.
 pub fn code_id(g: &GameEntry) -> Option<String> {
     let psi = StartInfo::new(tool(), &format!("id \"{}\"", plain(g)));
@@ -109,15 +154,15 @@ pub fn share_versions() -> String {
     format!("nativeMons {}, Zakuro {}", crate::updater::installed_label(), if zakuro.is_empty() { "unknown" } else { &zakuro })
 }
 /// The addresses alone, for sharing: one per line. .txt, since GitHub refuses a .hints attachment.
-pub fn share_file(g: &GameEntry, code_id: &str) -> std::io::Result<PathBuf> {
+pub fn share_file(g: &GameEntry, code_id: &str) -> Result<PathBuf, String> {
+    let keep = useful_hints(g)?;
+    if keep.is_empty() { return Err(NOTHING_TO_SHARE.into()); }
     let to = dir().join("share").join(format!("{}.hints.txt", code_id));
-    std::fs::create_dir_all(to.parent().unwrap())?;
-    let re = regex::Regex::new("^(0x)?[0-9A-Fa-f]{1,8}$").unwrap();
-    let t = std::fs::read_to_string(hints_file(g))?;
-    let keep: Vec<String> = config::lines(&t).iter().map(|l| l.trim().to_string()).filter(|l| re.is_match(l)).collect();
-    config::write_all_lines(&to, &keep)?;
+    std::fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+    config::write_all_lines(&to, &keep).map_err(|e| e.to_string())?;
     Ok(to)
 }
+pub const NOTHING_TO_SHARE: &str = "There's nothing to share: every place Zakuro found is inside code 3dsrecomp already builds, so no build would change.";
 
 // ---------- shared findings ----------
 const HINTS_BRANCH: &str = "https://raw.githubusercontent.com/Hailey-Ross/zakuro/nativemons-hints/";
@@ -252,7 +297,7 @@ pub fn finish(g: &GameEntry, code: i32) -> bool {
     delete_leftovers();
     let used = used_shared(&library_of(g));
     let used = if ok { settle_key(g, used) } else { used };
-    if ok { let _ = config::write_all_lines(&stamp_of(g), &[rom_key(g), hint_count(g).to_string(), used]); }
+    if ok { let _ = config::write_all_lines(&stamp_of(g), &[rom_key(g), hint_count(g).to_string(), used, useful_mark(g)]); }
     else if library_of(g).is_file() && code != 0 { let _ = std::fs::remove_file(library_of(g)); }
     prune_cache(3 << 30);
     ok
@@ -365,7 +410,7 @@ fn improve_quietly_as(g: &GameEntry, first: bool) {
     let st = state(g);
     if st != if first { state(g) } else { "old".to_string() } { return; }
     if first && crate::ctr_header_fix::needs(&plain(g)) { return; }
-    let covered = hint_count(g);
+    let covered = format!("{}\n{}", hint_count(g), useful_mark(g));
     let Ok(mut psi) = build_into(g, &next(g), &quiet_work()) else { return };
     psi.idle = Some(mask_of((processors() / 2).clamp(1, 64)));
     let verb = if first { "Building" } else { "Improving" };
@@ -395,7 +440,7 @@ fn improve_quietly_as(g: &GameEntry, first: bool) {
         delete_leftovers();
         if dir().join("zig-cache").is_dir() { let _ = std::fs::remove_dir_all(dir().join("zig-cache")); }
         if ok {
-            let _ = std::fs::write(plus(&next(&g), ".covers"), covered.to_string());
+            let _ = std::fs::write(plus(&next(&g), ".covers"), covered);
             swap_in(&g);
             BANNER.lock().unwrap().done_at = Some(Instant::now());
         } else {
@@ -412,14 +457,17 @@ pub fn swap_in(g: &GameEntry) {
     if !n.is_file() || crate::saves::emu_running(&proc::processes(), &crate::emu3ds::ZAKURO) { return; }
     let _ = (|| -> std::io::Result<()> {
         let covers_f = plus(&n, ".covers");
-        let covers = if covers_f.is_file() { std::fs::read_to_string(&covers_f)?.trim().to_string() } else { hint_count(g).to_string() };
+        // "<raw>\n<pruned>" since the pruned count; one line before.
+        let covers = if covers_f.is_file() { std::fs::read_to_string(&covers_f)? } else { format!("{}\n{}", hint_count(g), useful_mark(g)) };
+        let mut covers = covers.lines().map(|l| l.trim().to_string());
+        let (raw, pruned) = (covers.next().unwrap_or_default(), covers.next().unwrap_or_default());
         let used = used_shared(&n);
         std::fs::create_dir_all(dir())?;
         std::fs::copy(&n, library_of(g))?;
         std::fs::remove_file(&n)?;
         let used = settle_key(g, used);
         if covers_f.exists() { std::fs::remove_file(&covers_f)?; }
-        config::write_all_lines(&stamp_of(g), &[rom_key(g), covers, used])
+        config::write_all_lines(&stamp_of(g), &[rom_key(g), raw, used, pruned])
     })();
 }
 /// A quiet rebuild cut off by the launcher closing leaves its work folder: cleared at start.
@@ -493,6 +541,30 @@ mod tests {
         build_into(&g, &dir().join("0004000000055D00.dll"), &dir().join("work-test")).unwrap();
         assert_eq!(settle_key(&g, used_shared(&dir().join("0004000000055D00.dll"))), "");
         let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+    }    /// The pruned list is used only for the findings it was made from: once Zakuro writes down more, it's checked again.
+    #[test]
+    fn the_pruned_list_follows_the_findings() {
+        let _turn = crate::config::state_test_lock();
+        std::env::set_var("NATIVEMONS_STATE", std::env::temp_dir().join(format!("nm-submit-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+        let g = GameEntry { id: "x".into(), ctr: Some("0004000000055D00".into()), ..Default::default() };
+        std::fs::create_dir_all(dir()).unwrap();
+        assert_eq!(useful_hints(&g), Ok(Vec::new()));
+        std::fs::write(hints_file(&g), "# where Zakuro interpreted\n00100001\n00100104\n00100200\n").unwrap();
+        assert_eq!(useful_count(&g), None);
+        std::fs::write(useful_file(&g), "00100104\nnot an address\n").unwrap();
+        std::fs::write(useful_of(&g), "3").unwrap();
+        assert_eq!(useful_count(&g), Some(1));
+        assert_eq!(useful_hints(&g), Ok(vec!["00100104".to_string()]));
+        // More findings: the old prune no longer counts.
+        std::fs::write(hints_file(&g), "00100001\n00100104\n00100200\n00100300\n").unwrap();
+        assert_eq!(useful_count(&g), None);
+        // A shared list built from it is the pruned one; none worth sharing makes no file.
+        std::fs::write(useful_of(&g), "4").unwrap();
+        assert_eq!(std::fs::read_to_string(share_file(&g, "0004000000055D00-1").unwrap()).unwrap().trim(), "00100104");
+        std::fs::write(useful_file(&g), "").unwrap();
+        assert_eq!(share_file(&g, "0004000000055D00-1"), Err(NOTHING_TO_SHARE.to_string()));
+        let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
     }
 }
 
@@ -508,6 +580,15 @@ mod zig_tests {
         let out = std::process::Command::new(super::zig_exe()).arg("version").output().unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), super::ZIG_VERSION);
         let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+    }
+    /// A rebuild only for findings a build takes in; unchecked ones rebuild as before.
+    #[test]
+    fn rebuilds_only_for_findings_a_build_takes_in() {
+        assert!(super::gains(Some(3), None));
+        assert!(!super::gains(Some(3), Some(3)));
+        assert!(super::gains(Some(3), Some(4)));
+        assert!(!super::gains(None, Some(0)));
+        assert!(super::gains(None, Some(2)));
     }
 }
 

@@ -488,8 +488,16 @@ impl Launcher {
                 // The emulator's own output, kept for when something didn't work (one file per emulator, last session only).
                 let _ = config::write_all_lines(&nm_core::ctr3ds_saves::emu_data(&e).join("nativemons-last-output.txt"), &l.log);
                 let Some(g) = l.game(&id) else { return };
-                l.busy("Collecting your save", { let g = g.clone(); move || Ok(nm_core::ctr3ds_saves::collect(&e, &g)) }, move |l, r| {
+                // Whether to ask to share is decided here too: it prunes the findings against the dump, which is slow.
+                let ask = e.native && code == 0;
+                l.busy("Collecting your save", { let g = g.clone(); move || {
+                    let k = nm_core::ctr3ds_saves::collect(&e, &g);
+                    // Whether a quiet rebuild would take anything in is read from the pruned findings below.
+                    if ask { nm_core::recomp::check_findings(&g); }
+                    Ok((k, ask && nm_core::recomp::should_ask_share(&g)))
+                } }, move |l, r| {
                     use nm_core::recomp;
+                    let (r, ask_share) = match r { Ok((k, a)) => (Ok(k), a), Err(y) => (Err(y), false) };
                     match r {
                         Err(y) => l.jobs.notice_after = Some(y),
                         Ok(Some(k)) => l.jobs.notice_after = Some(k),
@@ -505,7 +513,7 @@ impl Launcher {
                         Ok(None) => {}
                     }
                     l.finished(&g.id, code);
-                    if e.native && code == 0 && recomp::should_ask_share(&g) { l.push(crate::more_pages::share_hints_page(&g, true)); }
+                    if ask_share { l.push(crate::more_pages::share_hints_page(&g, true)); }
                 });
             }));
             // Wallpapers from this session's play, while it runs.

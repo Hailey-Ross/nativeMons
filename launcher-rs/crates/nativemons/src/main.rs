@@ -214,6 +214,8 @@ fn cli(argv: &[String]) -> Option<i32> {
         let result = match g {
             Some(g) if g.on_recomp() => {
                 if argv[3] == "state" { format!("{} {}", recomp::state(g), g.ctr_plain_rom.as_deref().unwrap_or("")) }
+                // The findings worth sharing, as the after-play check prunes them, and what a rebuild would make of them.
+                else if argv[3] == "findings" { match recomp::useful_hints(g) { Ok(v) => format!("findings {} useful {} state {}", recomp::hint_count(g), v.len(), recomp::state(g)), Err(x) => format!("failed: {}", x) } }
                 else { recomp::ensure_zig().unwrap_or_else(|| recomp_build(g)) }
             }
             _ => format!("not available: {}", match g { None => "no such game", Some(_) if !recomp::installed() => "engine missing", Some(g) if !recomp::supports(g) => "not supported", _ => "no decrypted dump" }),

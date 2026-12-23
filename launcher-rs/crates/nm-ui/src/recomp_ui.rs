@@ -176,6 +176,18 @@ impl Launcher {
         if recomp::banner_showing() { self.dirty = true; }
     }
 
+    /// The game page's Share: the findings checked first, off the UI thread; the page only when some are worth sharing.
+    pub fn share_checked(&mut self, id: &str) {
+        let Some(g) = self.game(id) else { return };
+        let id = id.to_string();
+        if self.hooks.replay { self.push_game(&id, |_, g| crate::more_pages::share_hints_page(g, false)); return; }
+        let gw = g.clone();
+        self.busy("Checking your findings", move || recomp::useful_hints(&gw), move |l, r| match r {
+            Ok(v) if v.is_empty() => l.show_text("Nothing to share", recomp::NOTHING_TO_SHARE),
+            Ok(_) => l.push_game(&id, |_, g| crate::more_pages::share_hints_page(g, false)),
+            Err(x) => l.show_text("Couldn't check them", &x),
+        });
+    }
     /// ShareHintsPage's Share: the list goes to the submission service over HTTPS. A replay sends nothing: it notes it
     /// and gets the C# replay's receipt.
     pub fn share_send(&mut self, id: &str) {
@@ -185,11 +197,14 @@ impl Launcher {
         self.busy("Sending your list", move || {
             let Some(code) = recomp::code_id(&gw) else { return Ok((false, Err("The game's code version couldn't be read.".to_string()))) };
             if replay { return Ok((true, Ok("a replay".to_string()))); }
-            let lines: Vec<String> = std::fs::read_to_string(recomp::hints_file(&gw)).map(|t| config::lines(&t).into_iter().map(String::from).collect()).map_err(|e| e.to_string())?;
+            // Only what a build can use: the rest would be refused at review anyway.
+            let lines = match recomp::useful_hints(&gw) { Ok(v) => v, Err(x) => return Ok((true, Err(x))) };
+            if lines.is_empty() { return Ok((true, Err(recomp::NOTHING_TO_SHARE.to_string()))); }
             Ok((true, nm_core::submit::zakuro_hints(&code, &lines)))
         }, move |l, r| {
             if replay && r.as_ref().is_ok_and(|x| x.0) { l.todo("Submit.ZakuroHints"); }
             match r.and_then(|x| x.1) {
+                Err(x) if x == recomp::NOTHING_TO_SHARE => l.show_text("Nothing to share", &x),
                 Err(x) => l.show_text("Not sent", &format!("Your list wasn't sent: {}.\n\nIt's kept on this PC; you can share it again from the game's page, or through GitHub.", x)),
                 Ok(receipt) => l.show_text("Sent, thank you!", &format!("Your findings for {} are on their way. They're checked, then go into the shared lists every launcher downloads.\n\nReceipt: {}", title, receipt)),
             }
@@ -202,11 +217,11 @@ impl Launcher {
         let gw = g.clone();
         self.busy("Preparing the list", move || {
             let id = recomp::code_id(&gw);
-            let file = match &id { Some(c) if !replay => Some(recomp::share_file(&gw, c).map_err(|e| e.to_string())?), _ => None };
+            let file = match &id { Some(c) if !replay => Some(recomp::share_file(&gw, c)?), _ => None };
             Ok((id, file))
         }, move |l, r| {
             if replay && r.as_ref().is_ok_and(|x| x.0.is_some()) { l.todo("Recomp.ShareFile"); }
-            let (id, file) = match r { Ok((Some(i), Some(f))) => (i, f), Ok(_) => { l.show_text("Couldn't prepare it", "The game's code version couldn't be read."); return; } Err(x) => { l.show_text("Couldn't prepare it", &x); return; } };
+            let (id, file) = match r { Ok((Some(i), Some(f))) => (i, f), Ok(_) => { l.show_text("Couldn't prepare it", "The game's code version couldn't be read."); return; } Err(x) if x == recomp::NOTHING_TO_SHARE => { l.show_text("Nothing to share", &x); return; } Err(x) => { l.show_text("Couldn't prepare it", &x); return; } };
             l.effects.push(Effect::OpenFolder(file.display().to_string()));
             let url = format!("https://github.com/Hailey-Ross/nativeMons/issues/new?template=zakuro-hints.yml&title={}&game={}&code={}&versions={}",
                 escape_data(&format!("Zakuro hints: {} {}", g.title, id)), escape_data(&g.title), escape_data(&id), escape_data(&recomp::share_versions()));
