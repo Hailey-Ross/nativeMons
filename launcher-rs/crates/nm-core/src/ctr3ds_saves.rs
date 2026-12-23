@@ -171,7 +171,9 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
             let _ = save_guard::backup(g, Some(&main_), &format!("from-{}", e.id));
             std::fs::remove_dir_all(&save)?;
             if emu_meta(e, g).is_file() { std::fs::remove_file(emu_meta(e, g))?; }
-            note = Some(format!("The save {} wrote this time failed its check ({}), so it wasn't kept: your previous save is still the one in use. The damaged one is in this game's backups.", e.short, bad));
+            // With no earlier save there is nothing to protect: a new game closed before its first save writes one
+            // that doesn't read yet. It still never goes into use; only the warning is left out.
+            if main(g).is_file() { note = Some(format!("The save {} wrote this time failed its check ({}), so it wasn't kept: your previous save is still the one in use. The damaged one is in this game's backups.", e.short, bad)) }
         } else if save.is_dir() && main_.is_file() {
             mirror(Some(&save), &master(g).join("data"))?;
             if emu_meta(e, g).is_file() { save_guard::write_in_place(&emu_meta(e, g), &master(g).join("metadata"))?; }

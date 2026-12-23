@@ -4,6 +4,7 @@ Each notable stable release raises the version, and its section here becomes its
 
 ## 0.0.9l
 
+- 3DSrecomp+Zakuro: closing a new 3DS game before its first save no longer warns that the save is damaged. The save it wrote by then can't be read yet, so it still goes to the backups instead of into use; the warning is only for when an earlier save was protected.
 - 3DSrecomp+Zakuro: the launcher checks Zakuro's findings against your own dump before it asks to share them or rebuilds a game in the background. Places inside code the build already has can't change a build, so they're no longer sent, and no longer trigger a 15-minute rebuild that comes out the same.
 
 ## 0.0.9k
