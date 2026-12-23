@@ -2,7 +2,7 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.0.9l
 
 - 3DSrecomp+Zakuro: the launcher checks Zakuro's findings against your own dump before it asks to share them or rebuilds a game in the background. Places inside code the build already has can't change a build, so they're no longer sent, and no longer trigger a 15-minute rebuild that comes out the same.
 
