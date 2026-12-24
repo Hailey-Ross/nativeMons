@@ -243,7 +243,9 @@ pub fn dex_games_page(c: &Ctx, d: &Dex) -> Page {
     let mut p = Page::new("By game");
     for g in c.lib.games.iter().filter(|x| (x.save_tools() || (x.ctr.is_some() && reads_dex(x))) && counts_in_collection(x)) {
         let has = d.get(&g.id);
-        let mut it = Item::new(&format!("{}: {}", g.title, match has { Some(x) => format!("{} of {}", x.caught.len(), g.dex), None => "no save".into() }), "", has.is_some()).icon('\u{E7FC}');
+        let (title, id, last) = (g.title.clone(), g.id.clone(), g.dex.clamp(1, REGION_START[REGIONS.len()] - 1));
+        let mut it = Item::new(&format!("{}: {}", g.title, match has { Some(x) => format!("{} of {}", x.caught.len(), g.dex), None => "no save".into() }), "", has.is_some()).icon('\u{E7FC}')
+            .run(move |l| l.push_dex(|c, d| dex_list_page(c, d, &title, 1, last, Some(&id))));
         it.theme = Some(theme_of(g));
         let saves = nm_core::save_sets::all(g).len();
         it.info = if has.is_some() { format!("{}, out of the {} entries in this game.", if saves > 1 { format!("Different Pokemon caught across your {} saves", saves) } else { "Caught in this save".into() }, g.dex) } else { "No save to read yet. Play and save once.".into() };
@@ -584,6 +586,40 @@ pub struct DexEntry {
     pub rows: Vec<(String, Theme, bool, bool)>,
     /// GameBadges: the games (in the collection) it's caught in, in library order: title, theme, shiny.
     pub badges: Vec<(String, Theme, bool)>,
+    /// Opened from one of your games PokeAPI knows: what holds in that game (todo 25).
+    pub game: Option<std::rc::Rc<GameAnswer>>,
+}
+
+/// The game-aware sections: that game's type chart, evolution line and wild places.
+#[derive(Clone, Debug, Default)]
+pub struct GameAnswer {
+    pub title: String,
+    /// Multiplier x100 (400, 200, 50, 25, 0) and the attacking types.
+    pub weak: Vec<(u32, Vec<String>)>,
+    /// The line: name, how (empty for the first form; None when it can't evolve in this game), this one.
+    pub line: Vec<(String, Option<String>, bool)>,
+    pub wild: Vec<nm_core::dex_data::Encounter>,
+    /// Not wild here: the form it evolves from that is, if any.
+    pub evolve_from: Option<String>,
+}
+
+/// GameAnswer for a Pokemon in one of the player's games; None for games PokeAPI doesn't have.
+pub fn game_answer(c: &Ctx, d: &Dex, id: i32, only: Option<&str>) -> Option<GameAnswer> {
+    use nm_core::dex_data as dd;
+    let g = c.lib.games.iter().find(|g| Some(g.id.as_str()) == only)?;
+    let v = dd::for_game(g)?;
+    let s = u16::try_from(id).ok()?;
+    if dd::species_generation(s) == 0 || dd::species_generation(s) > v.gen { return None; }
+    let name = |x: u16| d.name(x as i32);
+    let weak = dd::defense(&dd::typing(s, v.gen), v.gen).into_iter().map(|(m, ts)| (m, ts.into_iter().map(|t| titled(dd::types()[t].0)).collect())).collect();
+    let line = dd::evolution_line(s, v, &name).into_iter().map(|st| (name(st.species), st.how, st.species == s)).collect();
+    let wild = dd::encounters(s, v);
+    let mut evolve_from = None;
+    if wild.is_empty() {
+        let mut up = dd::evolution_line(s, v, &name).into_iter().find(|st| st.species == s).map(|st| st.from).unwrap_or(0);
+        while up > 0 { if !dd::encounters(up, v).is_empty() { evolve_from = Some(name(up)); break; } up = dd::evolution_line(up, v, &name).into_iter().find(|st| st.species == up).map(|st| st.from).unwrap_or(0); }
+    }
+    Some(GameAnswer { title: g.title.replace("Pokemon ", ""), weak, line, wild, evolve_from })
 }
 
 /// What the wide panel and the entry page read of the collection for one Pokemon.
@@ -599,13 +635,13 @@ pub fn dex_entry_page(c: &Ctx, d: &Dex, id: i32, only: Option<&str>) -> Page {
     let mut p = Page::new(&format!("#{:03} {}", id, d.name(id)));
     p.dex_id = id;
     p.dex_shiny = d.shiny(c, id, only);
-    let key = |g: &GameEntry| { let gid = g.base_id.clone().unwrap_or_else(|| g.id.clone()); if gid == "black2" { "black-2".to_string() } else if gid == "white2" { "white-2".to_string() } else { gid } };
+    let key = nm_core::dex_data::flavor_key;
     let mut from: Vec<(String, String, i32)> = d.by.iter().filter(|(_, x)| x.caught.contains(&id)).filter_map(|(gid, _)| c.lib.games.iter().find(|g| &g.id == gid)).map(|g| (key(g), g.title.clone(), g.dex)).collect();
     from.extend(c.lib.games.iter().rev().map(|g| (key(g), g.title.clone(), g.dex)));
     let mut rows: Vec<(String, Theme, bool, bool)> = d.by.iter().filter(|(gid, x)| match only { Some(o) => gid == o, None => c.lib.games.iter().find(|g| &g.id == gid).is_some_and(counts_in_collection) } && (x.caught.contains(&id) || x.seen.contains(&id)))
         .filter_map(|(gid, x)| c.lib.games.iter().find(|g| &g.id == gid).map(|g| (g.title.clone(), theme_of(g), x.caught.contains(&id), x.shiny.contains(&id)))).collect();
     rows.sort_by_key(|r| if r.2 { 0 } else { 1 });
-    p.dex_entry = Some(std::rc::Rc::new(DexEntry { caught: d.caught(c, id, only), flavor_from: from, rows, badges: Vec::new() }));
+    p.dex_entry = Some(std::rc::Rc::new(DexEntry { caught: d.caught(c, id, only), flavor_from: from, rows, badges: Vec::new(), game: game_answer(c, d, id, only).map(std::rc::Rc::new) }));
     p
 }
 
@@ -622,7 +658,8 @@ impl Launcher {
         let pad = wf * 0.04;
         let rad = wf * 0.04;
         let gap = hf * 0.016;
-        p.body_scroll = p.body_scroll.min((p.dex_height - view).max(0.0)).max(0.0);
+        // Clamped once the page's height is known (0 before its first draw).
+        if p.dex_height > 0.0 { p.body_scroll = p.body_scroll.min((p.dex_height - view).max(0.0)).max(0.0); }
         let kept = g.save();
         g.set_clip_rect(area);
         let top0 = y - p.body_scroll;
@@ -728,6 +765,7 @@ impl Launcher {
                 cy += ab_h + gap;
             }
         }
+        if let Some(ga) = e.game.clone() { cy = self.dex_game_sections(g, &ga, m, cy, width, pad, rad, gap); }
         // Where you have it.
         let game_h = hf * 0.068;
         if !e.rows.is_empty() {
@@ -755,6 +793,53 @@ impl Launcher {
 }
 
 impl Launcher {
+    /// The game-aware cards on the entry page: weaknesses, evolutions and where to catch it, for one game. Returns the
+    /// y below them.
+    #[allow(clippy::too_many_arguments)]
+    fn dex_game_sections(&mut self, g: &mut Graphics, ga: &GameAnswer, m: f32, mut cy: f32, width: f32, pad: f32, rad: f32, gap: f32) -> f32 {
+        let (small, small_bold, body) = (self.fonts.small.clone(), self.fonts.small_bold.clone(), self.fonts.body.clone());
+        let sh = small.height() as f32;
+        let tw = width - 2.0 * pad;
+        let card_of = |l: &mut Self, g: &mut Graphics, cy: &mut f32, heading: String, lines: Vec<(String, String)>| {
+            let label_w = tw * 0.34;
+            let hs: Vec<f32> = lines.iter().map(|(a, b)| {
+                let left = if a.is_empty() { 0.0 } else { g.measure_string_w(a, &small_bold, label_w as i32).height };
+                let right = g.measure_string_w(b, &body, (if a.is_empty() { tw } else { tw - label_w }) as i32).height;
+                left.max(right) + sh * 0.45
+            }).collect();
+            let box_h = sh * 1.5 + hs.iter().sum::<f32>() + pad * 1.1;
+            g.fill_path(&solid(PHONE_ROW), &round(RectangleF::new(m, *cy, width, box_h), rad));
+            l.w(g, &heading, &small, PHONE_SUB, RectangleF::new(m + pad, *cy + pad * 0.5, tw, sh * 1.3), Near, Near, false);
+            let mut ly = *cy + pad * 0.5 + sh * 1.5;
+            for ((a, b), h) in lines.iter().zip(hs) {
+                if a.is_empty() { l.w(g, b, &body, PHONE_TEXT, RectangleF::new(m + pad, ly, tw, h), Near, Near, true); }
+                else {
+                    l.w(g, a, &small_bold, PHONE_TEXT, RectangleF::new(m + pad, ly, label_w, h), Near, Near, true);
+                    l.w(g, b, &body, PHONE_TEXT, RectangleF::new(m + pad + label_w, ly, tw - label_w, h), Near, Near, true);
+                }
+                ly += h;
+            }
+            *cy += box_h + gap;
+        };
+        let mult = |x: u32| match x { 400 => "4x damage", 200 => "2x damage", 50 => "1/2 damage", 25 => "1/4 damage", 0 => "No damage", _ => "" }.to_string();
+        let weak: Vec<(String, String)> = if ga.weak.is_empty() { vec![(String::new(), "Every type does normal damage.".into())] } else { ga.weak.iter().map(|(x, ts)| (mult(*x), ts.join(", "))).collect() };
+        card_of(self, g, &mut cy, format!("Weaknesses and resistances in {}", ga.title), weak);
+        if ga.line.len() > 1 {
+            let line = ga.line.iter().map(|(n, how, me)| (format!("{}{}", n, if *me { " (this one)" } else { "" }), match how { Some(h) if h.is_empty() => "First form".to_string(), Some(h) => h.clone(), None => "Can't evolve in this game".into() })).collect();
+            card_of(self, g, &mut cy, format!("Evolution in {}", ga.title), line);
+        } else {
+            card_of(self, g, &mut cy, format!("Evolution in {}", ga.title), vec![(String::new(), "It doesn't evolve in this game.".into())]);
+        }
+        let wild: Vec<(String, String)> = if ga.wild.is_empty() {
+            vec![(String::new(), match &ga.evolve_from { Some(f) => format!("Not found in the wild in {}. Evolve it from {}.", ga.title, f), None => format!("Not found in the wild in {}.", ga.title) })]
+        } else {
+            ga.wild.iter().map(|w| (w.place.clone(), format!("{}, Lv {}{}{}{}", w.method, w.min, if w.max > w.min { format!("-{}", w.max) } else { String::new() },
+                if w.chance > 0 { format!(", {}%", w.chance) } else { String::new() }, if w.conditions.is_empty() { String::new() } else { format!(" ({})", w.conditions.join(", ")) }))).collect()
+        };
+        card_of(self, g, &mut cy, format!("Where to catch it in {}", ga.title), wild);
+        cy
+    }
+
     /// DexPanelName: the wide panel's name for a Pokemon, a Poke Ball before it once caught, a star after a shiny,
     /// then its kind, the games it's caught in and its entry.
     pub(crate) fn dex_panel_name(&mut self, g: &mut Graphics, it: &Item, title: &str, mut x: f32, mut y: f32, tw: f32, bottom: f32) {

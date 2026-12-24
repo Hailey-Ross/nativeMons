@@ -8,6 +8,7 @@ pub mod ctr3ds_saves;
 pub mod discord;
 pub mod ctr_header_fix;
 pub mod custom_games;
+pub mod dex_data;
 pub mod emu3ds;
 pub mod engines;
 pub mod game_entry;

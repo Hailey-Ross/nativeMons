@@ -1,0 +1,703 @@
+# from to trigger group-order level item held location region time move move-type happiness beauty affection physical party-species party-type trade-species rain upside-down gender
+1	2	level-up	3	16															0	0	
+2	3	level-up	3	32															0	0	
+4	5	level-up	3	16															0	0	
+5	6	level-up	3	36															0	0	
+7	8	level-up	3	16															0	0	
+8	9	level-up	3	36															0	0	
+10	11	level-up	3	7															0	0	
+11	12	level-up	3	10															0	0	
+13	14	level-up	3	7															0	0	
+14	15	level-up	3	10															0	0	
+16	17	level-up	3	18															0	0	
+17	18	level-up	3	36															0	0	
+19	20	level-up	3	20															0	0	
+21	22	level-up	3	20															0	0	
+23	24	level-up	3	22															0	0	
+172	25	level-up	5									220							0	0	
+25	26	use-item	3		thunder-stone														0	0	
+27	28	level-up	3	22															0	0	
+29	30	level-up	3	16															0	0	
+30	31	use-item	3		moon-stone														0	0	
+32	33	level-up	3	16															0	0	
+33	34	use-item	3		moon-stone														0	0	
+173	35	level-up	5									160							0	0	
+35	36	use-item	3		moon-stone														0	0	
+37	38	use-item	3		fire-stone														0	0	
+174	39	level-up	5									160							0	0	
+39	40	use-item	3		moon-stone														0	0	
+41	42	level-up	3	22															0	0	
+43	44	level-up	3	21															0	0	
+44	45	use-item	3		leaf-stone														0	0	
+46	47	level-up	3	24															0	0	
+48	49	level-up	3	31															0	0	
+50	51	level-up	3	26															0	0	
+52	53	level-up	3	28															0	0	
+54	55	level-up	3	33															0	0	
+56	57	level-up	3	28															0	0	
+58	59	use-item	3		fire-stone														0	0	
+60	61	level-up	3	25															0	0	
+61	62	use-item	3		water-stone														0	0	
+63	64	level-up	3	16															0	0	
+64	65	trade	3																0	0	
+66	67	level-up	3	28															0	0	
+67	68	trade	3																0	0	
+69	70	level-up	3	21															0	0	
+70	71	use-item	3		leaf-stone														0	0	
+72	73	level-up	3	30															0	0	
+74	75	level-up	3	25															0	0	
+75	76	trade	3																0	0	
+77	78	level-up	3	40															0	0	
+79	80	level-up	3	37															0	0	
+81	82	level-up	3	30															0	0	
+84	85	level-up	3	31															0	0	
+86	87	level-up	3	34															0	0	
+88	89	level-up	3	38															0	0	
+90	91	use-item	3		water-stone														0	0	
+92	93	level-up	3	25															0	0	
+93	94	trade	3																0	0	
+96	97	level-up	3	26															0	0	
+98	99	level-up	3	28															0	0	
+100	101	level-up	3	30															0	0	
+102	103	use-item	3		leaf-stone														0	0	
+104	105	level-up	3	28															0	0	
+236	106	level-up	5	20											1				0	0	
+236	107	level-up	5	20											-1				0	0	
+109	110	level-up	3	35															0	0	
+111	112	level-up	3	42															0	0	
+440	113	level-up	12			oval-stone			day										0	0	
+116	117	level-up	3	32															0	0	
+118	119	level-up	3	33															0	0	
+120	121	use-item	3		water-stone														0	0	
+439	122	level-up	12							mimic									0	0	
+238	124	level-up	5	30															0	0	
+239	125	level-up	5	30															0	0	
+240	126	level-up	5	30															0	0	
+129	130	level-up	3	20															0	0	
+133	134	use-item	3		water-stone														0	0	
+133	135	use-item	3		thunder-stone														0	0	
+133	136	use-item	3		fire-stone														0	0	
+138	139	level-up	3	40															0	0	
+140	141	level-up	3	40															0	0	
+446	143	level-up	12									160							0	0	
+147	148	level-up	3	30															0	0	
+148	149	level-up	3	55															0	0	
+152	153	level-up	5	16															0	0	
+153	154	level-up	5	32															0	0	
+155	156	level-up	5	14															0	0	
+156	157	level-up	5	36															0	0	
+158	159	level-up	5	18															0	0	
+159	160	level-up	5	30															0	0	
+161	162	level-up	5	15															0	0	
+163	164	level-up	5	20															0	0	
+165	166	level-up	5	18															0	0	
+167	168	level-up	5	22															0	0	
+42	169	level-up	5									160							0	0	
+170	171	level-up	5	27															0	0	
+175	176	level-up	5									160							0	0	
+177	178	level-up	5	25															0	0	
+179	180	level-up	5	15															0	0	
+180	181	level-up	5	30															0	0	
+44	182	use-item	5		sun-stone														0	0	
+298	183	level-up	7									160							0	0	
+183	184	level-up	5	18															0	0	
+438	185	level-up	12							mimic									0	0	
+61	186	trade	5			kings-rock													0	0	
+187	188	level-up	5	18															0	0	
+188	189	level-up	5	27															0	0	
+191	192	use-item	5		sun-stone														0	0	
+194	195	level-up	5	20															0	0	
+133	196	level-up	5						day			160							0	0	
+133	197	level-up	5						night			160							0	0	
+79	199	trade	5			kings-rock													0	0	
+360	202	level-up	7	15															0	0	
+204	205	level-up	5	31															0	0	
+95	208	trade	5			metal-coat													0	0	
+209	210	level-up	5	23															0	0	
+123	212	trade	5			metal-coat													0	0	
+216	217	level-up	5	30															0	0	
+218	219	level-up	5	38															0	0	
+220	221	level-up	5	33															0	0	
+223	224	level-up	5	25															0	0	
+458	226	level-up	12													223			0	0	
+228	229	level-up	5	24															0	0	
+117	230	trade	5			dragon-scale													0	0	
+231	232	level-up	5	25															0	0	
+137	233	trade	5			up-grade													0	0	
+236	237	level-up	5	20											0				0	0	
+113	242	level-up	5									160							0	0	
+246	247	level-up	5	30															0	0	
+247	248	level-up	5	55															0	0	
+252	253	level-up	7	16															0	0	
+253	254	level-up	7	36															0	0	
+255	256	level-up	7	16															0	0	
+256	257	level-up	7	36															0	0	
+258	259	level-up	7	16															0	0	
+259	260	level-up	7	36															0	0	
+261	262	level-up	7	18															0	0	
+263	264	level-up	7	20															0	0	
+265	266	level-up	7	7															0	0	
+266	267	level-up	7	10															0	0	
+265	268	level-up	7	7															0	0	
+268	269	level-up	7	10															0	0	
+270	271	level-up	7	14															0	0	
+271	272	use-item	7		water-stone														0	0	
+273	274	level-up	7	14															0	0	
+274	275	use-item	7		leaf-stone														0	0	
+276	277	level-up	7	22															0	0	
+278	279	level-up	7	25															0	0	
+280	281	level-up	7	20															0	0	
+281	282	level-up	7	30															0	0	
+283	284	level-up	7	22															0	0	
+285	286	level-up	7	23															0	0	
+287	288	level-up	7	18															0	0	
+288	289	level-up	7	36															0	0	
+290	291	level-up	7	20															0	0	
+290	292	shed	7																0	0	
+293	294	level-up	7	20															0	0	
+294	295	level-up	7	40															0	0	
+296	297	level-up	7	24															0	0	
+300	301	use-item	7		moon-stone														0	0	
+304	305	level-up	7	32															0	0	
+305	306	level-up	7	42															0	0	
+307	308	level-up	7	37															0	0	
+309	310	level-up	7	26															0	0	
+406	315	level-up	12						day			160							0	0	
+316	317	level-up	7	26															0	0	
+318	319	level-up	7	30															0	0	
+320	321	level-up	7	40															0	0	
+322	323	level-up	7	33															0	0	
+325	326	level-up	7	32															0	0	
+328	329	level-up	7	35															0	0	
+329	330	level-up	7	45															0	0	
+331	332	level-up	7	32															0	0	
+333	334	level-up	7	35															0	0	
+339	340	level-up	7	30															0	0	
+341	342	level-up	7	30															0	0	
+343	344	level-up	7	36															0	0	
+345	346	level-up	7	40															0	0	
+347	348	level-up	7	40															0	0	
+349	350	level-up	7										170						0	0	
+353	354	level-up	7	37															0	0	
+355	356	level-up	7	37															0	0	
+433	358	level-up	12						night			220							0	0	
+361	362	level-up	7	42															0	0	
+363	364	level-up	7	32															0	0	
+364	365	level-up	7	44															0	0	
+366	367	trade	7			deep-sea-tooth													0	0	
+366	368	trade	7			deep-sea-scale													0	0	
+371	372	level-up	7	30															0	0	
+372	373	level-up	7	50															0	0	
+374	375	level-up	7	20															0	0	
+375	376	level-up	7	45															0	0	
+387	388	level-up	12	18															0	0	
+388	389	level-up	12	32															0	0	
+390	391	level-up	12	14															0	0	
+391	392	level-up	12	36															0	0	
+393	394	level-up	12	16															0	0	
+394	395	level-up	12	36															0	0	
+396	397	level-up	12	14															0	0	
+397	398	level-up	12	34															0	0	
+399	400	level-up	12	15															0	0	
+401	402	level-up	12	10															0	0	
+403	404	level-up	12	15															0	0	
+404	405	level-up	12	30															0	0	
+315	407	use-item	12		shiny-stone														0	0	
+408	409	level-up	12	30															0	0	
+410	411	level-up	12	30															0	0	
+412	413	level-up	12	20															0	0	1
+412	414	level-up	12	20															0	0	2
+415	416	level-up	12	21															0	0	1
+418	419	level-up	12	26															0	0	
+420	421	level-up	12	25															0	0	
+422	423	level-up	12	30															0	0	
+190	424	level-up	12							double-hit									0	0	
+425	426	level-up	12	28															0	0	
+427	428	level-up	12									160							0	0	
+200	429	use-item	12		dusk-stone														0	0	
+198	430	use-item	12		dusk-stone														0	0	
+431	432	level-up	12	38															0	0	
+434	435	level-up	12	34															0	0	
+436	437	level-up	12	33															0	0	
+443	444	level-up	12	24															0	0	
+444	445	level-up	12	48															0	0	
+447	448	level-up	12						day			160							0	0	
+449	450	level-up	12	34															0	0	
+451	452	level-up	12	40															0	0	
+453	454	level-up	12	37															0	0	
+456	457	level-up	12	31															0	0	
+459	460	level-up	12	40															0	0	
+215	461	level-up	12			razor-claw			night										0	0	
+82	462	level-up	12				mt-coronet	4											0	0	
+108	463	level-up	12							rollout									0	0	
+112	464	trade	12			protector													0	0	
+114	465	level-up	12							ancient-power									0	0	
+125	466	trade	12			electirizer													0	0	
+126	467	trade	12			magmarizer													0	0	
+176	468	use-item	12		shiny-stone														0	0	
+193	469	level-up	12							ancient-power									0	0	
+133	470	level-up	12				eterna-forest	4											0	0	
+133	471	level-up	12				sinnoh-route-217	4											0	0	
+207	472	level-up	12			razor-fang			night										0	0	
+221	473	level-up	12							ancient-power									0	0	
+233	474	trade	12			dubious-disc													0	0	
+281	475	use-item	12		dawn-stone														0	0	2
+299	476	level-up	12				mt-coronet	4											0	0	
+356	477	trade	12			reaper-cloth													0	0	
+361	478	use-item	12		dawn-stone														0	0	1
+495	496	level-up	15	17															0	0	
+496	497	level-up	15	36															0	0	
+498	499	level-up	15	17															0	0	
+499	500	level-up	15	36															0	0	
+501	502	level-up	15	17															0	0	
+502	503	level-up	15	36															0	0	
+504	505	level-up	15	20															0	0	
+506	507	level-up	15	16															0	0	
+507	508	level-up	15	32															0	0	
+509	510	level-up	15	20															0	0	
+511	512	use-item	15		leaf-stone														0	0	
+513	514	use-item	15		fire-stone														0	0	
+515	516	use-item	15		water-stone														0	0	
+517	518	use-item	15		moon-stone														0	0	
+519	520	level-up	15	21															0	0	
+520	521	level-up	15	32															0	0	
+522	523	level-up	15	27															0	0	
+524	525	level-up	15	25															0	0	
+525	526	trade	15																0	0	
+527	528	level-up	15									160							0	0	
+529	530	level-up	15	31															0	0	
+532	533	level-up	15	25															0	0	
+533	534	trade	15																0	0	
+535	536	level-up	15	25															0	0	
+536	537	level-up	15	36															0	0	
+540	541	level-up	15	20															0	0	
+541	542	level-up	15									220							0	0	
+543	544	level-up	15	22															0	0	
+544	545	level-up	15	30															0	0	
+546	547	use-item	15		sun-stone														0	0	
+548	549	use-item	15		sun-stone														0	0	
+551	552	level-up	15	29															0	0	
+552	553	level-up	15	40															0	0	
+554	555	level-up	15	35															0	0	
+557	558	level-up	15	34															0	0	
+559	560	level-up	15	39															0	0	
+562	563	level-up	15	34															0	0	
+564	565	level-up	15	37															0	0	
+566	567	level-up	15	37															0	0	
+568	569	level-up	15	36															0	0	
+570	571	level-up	15	30															0	0	
+572	573	use-item	15		shiny-stone														0	0	
+574	575	level-up	15	32															0	0	
+575	576	level-up	15	41															0	0	
+577	578	level-up	15	32															0	0	
+578	579	level-up	15	41															0	0	
+580	581	level-up	15	35															0	0	
+582	583	level-up	15	35															0	0	
+583	584	level-up	15	47															0	0	
+585	586	level-up	15	34															0	0	
+588	589	trade	15															616	0	0	
+590	591	level-up	15	39															0	0	
+592	593	level-up	15	40															0	0	
+595	596	level-up	15	36															0	0	
+597	598	level-up	15	40															0	0	
+599	600	level-up	15	38															0	0	
+600	601	level-up	15	49															0	0	
+602	603	level-up	15	39															0	0	
+603	604	use-item	15		thunder-stone														0	0	
+605	606	level-up	15	42															0	0	
+607	608	level-up	15	41															0	0	
+608	609	use-item	15		dusk-stone														0	0	
+610	611	level-up	15	38															0	0	
+611	612	level-up	15	48															0	0	
+613	614	level-up	15	37															0	0	
+616	617	trade	15															588	0	0	
+619	620	level-up	15	50															0	0	
+622	623	level-up	15	43															0	0	
+624	625	level-up	15	52															0	0	
+627	628	level-up	15	54															0	0	
+629	630	level-up	15	54															0	0	
+633	634	level-up	15	50															0	0	
+634	635	level-up	15	64															0	0	
+636	637	level-up	15	59															0	0	
+349	350	trade	15			prism-scale													0	0	
+82	462	level-up	15				chargestone-cave	5											0	0	
+299	476	level-up	15				chargestone-cave	5											0	0	
+133	470	level-up	15				pinwheel-forest	5											0	0	
+133	471	level-up	15				twist-mountain	5											0	0	
+682	683	trade	15			sachet													0	0	
+661	662	level-up	17	17															0	0	
+708	709	trade	17																0	0	
+662	663	level-up	17	35															0	0	
+653	654	level-up	17	16															0	0	
+686	687	level-up	17	30															0	1	
+654	655	level-up	17	36															0	0	
+650	651	level-up	17	16															0	0	
+692	693	level-up	17	37															0	0	
+651	652	level-up	17	36															0	0	
+656	657	level-up	17	16															0	0	
+657	658	level-up	17	36															0	0	
+679	680	level-up	17	35															0	0	
+704	705	level-up	17	40															0	0	
+665	666	level-up	17	12															0	0	
+664	665	level-up	17	9															0	0	
+688	689	level-up	17	39															0	0	
+710	711	trade	17																0	0	
+659	660	level-up	17	20															0	0	
+669	670	level-up	17	19															0	0	
+670	671	use-item	17		shiny-stone														0	0	
+680	681	use-item	17		dusk-stone														0	0	
+674	675	level-up	17	32													dark		0	0	
+684	685	trade	17			whipped-dream													0	0	
+690	691	level-up	17	48															0	0	
+696	697	level-up	17	39					day										0	0	
+698	699	level-up	17	39					night										0	0	
+712	713	level-up	17	37															0	0	
+694	695	use-item	17		sun-stone														0	0	
+667	668	level-up	17	35															0	0	
+672	673	level-up	17	32															0	0	
+705	706	level-up	17	50															1	0	
+714	715	level-up	17	48															0	0	
+677	678	level-up	17	25															0	0	2
+133	700	level-up	17								fairy			2					0	0	
+82	462	level-up	17				kalos-route-13	6											0	0	
+133	470	level-up	17				kalos-route-20	6											0	0	
+133	471	level-up	17				frost-cavern	6											0	0	
+299	476	level-up	17				kalos-route-13	6											0	0	
+82	462	level-up	19				blush-mountain	7											0	0	
+104	105	level-up	19	28					night										0	0	
+82	462	level-up	19				vast-poni-canyon	7											0	0	
+299	476	level-up	19				blush-mountain	7											0	0	
+299	476	level-up	19				vast-poni-canyon	7											0	0	
+737	738	level-up	19				vast-poni-canyon	7											0	0	
+722	723	level-up	19	17															0	0	
+723	724	level-up	19	34															0	0	
+725	726	level-up	19	17															0	0	
+726	727	level-up	19	34															0	0	
+728	729	level-up	19	17															0	0	
+729	730	level-up	19	34															0	0	
+731	732	level-up	19	14															0	0	
+732	733	level-up	19	28															0	0	
+734	735	level-up	19	20					day										0	0	
+736	737	level-up	19	20															0	0	
+737	738	level-up	19				blush-mountain	7											0	0	
+739	740	level-up	19				mount-lanakila	7											0	0	
+742	743	level-up	19	25															0	0	
+744	745	level-up	19	25					day										0	0	
+744	745	level-up	19	25					night										0	0	
+747	748	level-up	19	38															0	0	
+749	750	level-up	19	30															0	0	
+751	752	level-up	19	22															0	0	
+753	754	level-up	19	34					day										0	0	
+755	756	level-up	19	24															0	0	
+757	758	level-up	19	33															0	0	1
+759	760	level-up	19	27															0	0	
+761	762	level-up	19	18															0	0	
+762	763	level-up	19							stomp									0	0	
+767	768	level-up	19	30															0	0	
+769	770	level-up	19	42															0	0	
+772	773	level-up	19									160							0	0	
+782	783	level-up	19	35															0	0	
+783	784	level-up	19	45															0	0	
+789	790	level-up	19	43															0	0	
+790	791	level-up	19	53															0	0	
+790	792	level-up	19	53															0	0	
+803	804	level-up	20							dragon-pulse									0	0	
+82	462	use-item	22		thunder-stone														0	0	
+133	470	use-item	22		leaf-stone														0	0	
+133	471	use-item	22		ice-stone														0	0	
+133	700	level-up	22								fairy	160							0	0	
+737	738	use-item	22		thunder-stone														0	0	
+810	811	level-up	22	16															0	0	
+811	812	level-up	22	35															0	0	
+813	814	level-up	22	16															0	0	
+814	815	level-up	22	35															0	0	
+816	817	level-up	22	16															0	0	
+817	818	level-up	22	35															0	0	
+819	820	level-up	22	24															0	0	
+821	822	level-up	22	18															0	0	
+822	823	level-up	22	38															0	0	
+824	825	level-up	22	10															0	0	
+825	826	level-up	22	30															0	0	
+827	828	level-up	22	18															0	0	
+829	830	level-up	22	20															0	0	
+831	832	level-up	22	24															0	0	
+833	834	level-up	22	22															0	0	
+835	836	level-up	22	25															0	0	
+837	838	level-up	22	18															0	0	
+838	839	level-up	22	34															0	0	
+840	841	use-item	22		tart-apple														0	0	
+840	842	use-item	22		sweet-apple														0	0	
+843	844	level-up	22	36															0	0	
+846	847	level-up	22	26															0	0	
+848	849	level-up	22	30															0	0	
+850	851	level-up	22	28															0	0	
+852	853	level-up	22							taunt									0	0	
+854	855	use-item	22		cracked-pot														0	0	
+856	857	level-up	22	32															0	0	
+857	858	level-up	22	42															0	0	
+859	860	level-up	22	32															0	0	
+860	861	level-up	22	42															0	0	
+868	869	spin	22			strawberry-sweet			day										0	0	
+872	873	level-up	22						night			160							0	0	
+878	879	level-up	22	34															0	0	
+885	886	level-up	22	50															0	0	
+886	887	level-up	22	60															0	0	
+891	892	tower-of-darkness	23																0	0	
+891	892	tower-of-waters	23																0	0	
+27	28	use-item	19		ice-stone														0	0	
+37	38	use-item	19		ice-stone														0	0	
+52	53	level-up	19									160							0	0	
+52	863	level-up	22	28															0	0	
+79	80	use-item	23		galarica-cuff														0	0	
+79	199	use-item	23		galarica-wreath														0	0	
+83	865	three-critical-hits	22																0	0	
+122	866	level-up	22	42															0	0	
+222	864	level-up	22	38															0	0	
+264	862	level-up	22	35					night										0	0	
+554	555	use-item	22		ice-stone														0	0	
+562	867	take-damage	22				dusty-bowl	8											0	0	
+744	745	level-up	19	25					dusk										0	0	
+19	20	level-up	19	20					night										0	0	
+234	899	agile-style-move	26																0	0	
+123	900	use-item	26		black-augurite														0	0	
+217	901	use-item	26		peat-block				full-moon										0	0	
+550	902	recoil-damage	26																0	0	2
+215	903	use-item	26		razor-claw				day										0	0	
+211	904	strong-style-move	26																0	0	
+906	907	level-up	27	16															0	0	
+907	908	level-up	27	36															0	0	
+909	910	level-up	27	16															0	0	
+910	911	level-up	27	36															0	0	
+912	913	level-up	27	16															0	0	
+913	914	level-up	27	36															0	0	
+915	916	level-up	27	18															0	0	2
+917	918	level-up	27	15															0	0	
+919	920	level-up	27	24															0	0	
+921	922	level-up	27	18															0	0	
+922	923	level-up	27																0	0	
+924	925	in-battle-level-up	27	25															0	0	
+926	927	level-up	27	26															0	0	
+928	929	level-up	27	25															0	0	
+929	930	level-up	27	35															0	0	
+932	933	level-up	27	24															0	0	
+933	934	level-up	27	38															0	0	
+935	936	use-item	27		auspicious-armor														0	0	
+935	937	use-item	27		malicious-armor														0	0	
+938	939	use-item	27		thunder-stone														0	0	
+940	941	level-up	27	25															0	0	
+942	943	level-up	27	30															0	0	
+944	945	level-up	27	28															0	0	
+946	947	level-up	27																0	0	
+948	949	level-up	27	30															0	0	
+951	952	use-item	27		fire-stone														0	0	
+953	954	level-up	27																0	0	
+955	956	level-up	27	35															0	0	
+957	958	level-up	27	24															0	0	
+958	959	level-up	27	38															0	0	
+960	961	level-up	27	26															0	0	
+963	964	level-up	27	38															0	0	
+965	966	level-up	27	40															0	0	
+969	970	level-up	27	35															0	0	
+971	972	level-up	27	30					night										0	0	
+974	975	use-item	27		ice-stone														0	0	
+57	979	use-move	27																0	0	
+194	980	level-up	27	20															0	0	
+203	981	level-up	27							twin-beam									0	0	
+206	982	level-up	27							hyper-drill									0	0	
+625	983	three-defeated-bisharp	27																0	0	
+996	997	level-up	27	35															0	0	
+997	998	level-up	27	54															0	0	
+999	1000	gimmighoul-coins	27																0	0	
+739	740	use-item	27		ice-stone														0	0	
+299	476	use-item	27		thunder-stone														0	0	
+211	904	level-up	27							barb-barrage									0	0	
+211	904	use-move	30																0	0	
+25	26	use-item	19		thunder-stone														0	0	
+50	51	level-up	19	26															0	0	
+74	75	level-up	19	25															0	0	
+75	76	trade	19																0	0	
+88	89	level-up	19	38															0	0	
+102	103	use-item	19		leaf-stone														0	0	
+58	59	use-item	26		fire-stone														0	0	
+100	101	use-item	26		leaf-stone														0	0	
+155	156	level-up	26	17															0	0	
+156	157	level-up	26	36															0	0	
+502	503	level-up	26	36															0	0	
+548	549	use-item	26		sun-stone														0	0	
+570	571	level-up	26	30															0	0	
+627	628	level-up	26	54															0	0	
+704	705	level-up	26	40															0	0	
+705	706	level-up	26	50															1	0	
+712	713	level-up	26	37															0	0	
+723	724	level-up	26	36															0	0	
+77	78	level-up	22	40															0	0	
+109	110	level-up	22	35															0	0	
+439	122	level-up	22							mimic									0	0	
+263	264	level-up	22	20															0	0	
+891	892	use-item	27		scroll-of-darkness														0	0	
+891	892	use-item	27		scroll-of-waters														0	0	
+840	1011	use-item	28		syrupy-apple														0	0	
+884	1018	use-item	29		metal-alloy														0	0	
+1011	1019	level-up	29							dragon-cheer									0	0	
+1012	1013	use-item	28		unremarkable-teacup														0	0	
+1012	1013	use-item	28		masterpiece-teacup														0	0	
+82	462	level-up	18				new-mauville	3											0	0	
+299	476	level-up	18				new-mauville	3											0	0	
+133	470	level-up	18				petalburg-woods	3											0	0	
+133	471	level-up	18				shoal-cave	3											0	0	
+133	470	level-up	19				lush-jungle	7											0	0	
+133	471	level-up	19				mount-lanakila	7											0	0	
+854	855	use-item	22		chipped-pot														0	0	
+349	350	level-up	18										170						0	0	
+710	711	trade	17																0	0	
+710	711	trade	17																0	0	
+710	711	trade	17																0	0	
+677	678	level-up	17	25															0	0	1
+915	916	level-up	27	18															0	0	1
+848	849	level-up	22	30															0	0	
+924	925	in-battle-level-up	27	25															0	0	
+206	982	level-up	27							hyper-drill									0	0	
+550	902	recoil-damage	26																0	0	1
+265	266	level-up	17	7															0	0	
+265	268	level-up	17	7															0	0	
+412	413	level-up	12	20															0	0	1
+412	413	level-up	12	20															0	0	1
+808	809	meltan-candies	21																0	0	
+669	670	level-up	17	19															0	0	
+669	670	level-up	17	19															0	0	
+669	670	level-up	17	19															0	0	
+669	670	level-up	17	19															0	0	
+670	671	use-item	17		shiny-stone														0	0	
+670	671	use-item	17		shiny-stone														0	0	
+670	671	use-item	17		shiny-stone														0	0	
+670	671	use-item	17		shiny-stone														0	0	
+422	423	level-up	12	30															0	0	
+585	586	level-up	15	34															0	0	
+585	586	level-up	15	34															0	0	
+585	586	level-up	15	34															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+664	665	level-up	17	9															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+665	666	level-up	17	12															0	0	
+868	869	spin	22			strawberry-sweet			day										0	0	
+868	869	spin	22			strawberry-sweet			night										0	0	
+868	869	spin	22			strawberry-sweet			night										0	0	
+868	869	spin	22			strawberry-sweet			night										0	0	
+868	869	spin	22			strawberry-sweet			night										0	0	
+868	869	spin	22			strawberry-sweet			day										0	0	
+868	869	spin	22			strawberry-sweet			day										0	0	
+868	869	spin	22			strawberry-sweet			dusk										0	0	
+868	869	spin	22			berry-sweet			day										0	0	
+868	869	spin	22			berry-sweet			day										0	0	
+868	869	spin	22			berry-sweet			night										0	0	
+868	869	spin	22			berry-sweet			night										0	0	
+868	869	spin	22			berry-sweet			night										0	0	
+868	869	spin	22			berry-sweet			night										0	0	
+868	869	spin	22			berry-sweet			day										0	0	
+868	869	spin	22			berry-sweet			day										0	0	
+868	869	spin	22			berry-sweet			dusk										0	0	
+868	869	spin	22			love-sweet			day										0	0	
+868	869	spin	22			love-sweet			day										0	0	
+868	869	spin	22			love-sweet			night										0	0	
+868	869	spin	22			love-sweet			night										0	0	
+868	869	spin	22			love-sweet			night										0	0	
+868	869	spin	22			love-sweet			night										0	0	
+868	869	spin	22			love-sweet			day										0	0	
+868	869	spin	22			love-sweet			day										0	0	
+868	869	spin	22			love-sweet			dusk										0	0	
+868	869	spin	22			star-sweet			day										0	0	
+868	869	spin	22			star-sweet			day										0	0	
+868	869	spin	22			star-sweet			night										0	0	
+868	869	spin	22			star-sweet			night										0	0	
+868	869	spin	22			star-sweet			night										0	0	
+868	869	spin	22			star-sweet			night										0	0	
+868	869	spin	22			star-sweet			day										0	0	
+868	869	spin	22			star-sweet			day										0	0	
+868	869	spin	22			star-sweet			dusk										0	0	
+868	869	spin	22			clover-sweet			day										0	0	
+868	869	spin	22			clover-sweet			day										0	0	
+868	869	spin	22			clover-sweet			night										0	0	
+868	869	spin	22			clover-sweet			night										0	0	
+868	869	spin	22			clover-sweet			night										0	0	
+868	869	spin	22			clover-sweet			night										0	0	
+868	869	spin	22			clover-sweet			day										0	0	
+868	869	spin	22			clover-sweet			day										0	0	
+868	869	spin	22			clover-sweet			dusk										0	0	
+868	869	spin	22			flower-sweet			day										0	0	
+868	869	spin	22			flower-sweet			day										0	0	
+868	869	spin	22			flower-sweet			night										0	0	
+868	869	spin	22			flower-sweet			night										0	0	
+868	869	spin	22			flower-sweet			night										0	0	
+868	869	spin	22			flower-sweet			night										0	0	
+868	869	spin	22			flower-sweet			day										0	0	
+868	869	spin	22			flower-sweet			day										0	0	
+868	869	spin	22			flower-sweet			dusk										0	0	
+868	869	spin	22			ribbon-sweet			day										0	0	
+868	869	spin	22			ribbon-sweet			day										0	0	
+868	869	spin	22			ribbon-sweet			night										0	0	
+868	869	spin	22			ribbon-sweet			night										0	0	
+868	869	spin	22			ribbon-sweet			night										0	0	
+868	869	spin	22			ribbon-sweet			night										0	0	
+868	869	spin	22			ribbon-sweet			day										0	0	
+868	869	spin	22			ribbon-sweet			day										0	0	
+868	869	spin	22			ribbon-sweet			dusk										0	0	
+64	65	use-item	26		linking-cord														0	0	
+67	68	use-item	26		linking-cord														0	0	
+75	76	use-item	26		linking-cord														0	0	
+93	94	use-item	26		linking-cord														0	0	
+95	208	use-item	26		metal-coat														0	0	
+123	212	use-item	26		metal-coat														0	0	
+112	464	use-item	26		protector														0	0	
+125	466	use-item	26		electirizer														0	0	
+126	467	use-item	26		magmarizer														0	0	
+137	233	use-item	26		up-grade														0	0	
+233	474	use-item	26		dubious-disc														0	0	
+356	477	use-item	26		reaper-cloth														0	0	
+440	113	use-item	26		oval-stone				day										0	0	
+207	472	use-item	26		razor-fang				night										0	0	
+215	461	use-item	26		razor-claw				night										0	0	
+133	470	use-item	25		leaf-stone														0	0	
+133	470	level-up	25				eterna-forest	4											0	0	
+133	471	use-item	25		ice-stone														0	0	
+133	471	level-up	25				sinnoh-route-217	4											0	0	
+82	462	use-item	25		thunder-stone														0	0	
+82	462	level-up	25				mt-coronet	4											0	0	
+299	476	level-up	25				mt-coronet	4											0	0	
+349	350	level-up	25										170						0	0	
+349	350	trade	25			meteorite													0	0	
+562	867	take-damage	30				lumiose-city	6											0	0	
+215	903	level-up	27			razor-claw			day										0	0	

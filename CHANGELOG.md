@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Pokédex: a game's row under By game opens that game's Pokédex, and an entry opened from one of your games shows that game's weaknesses and resistances, its evolutions and where to catch it, from PokeAPI's data built into the launcher. Omega Ruby, Alpha Sapphire, Ultra Sun and Ultra Moon entries now show their own Pokédex text.
+
 ## 0.0.9l
 
 - 3DSrecomp+Zakuro: closing a new 3DS game before its first save no longer warns that the save is damaged. The save it wrote by then can't be read yet, so it still goes to the backups instead of into use; the warning is only for when an earlier save was protected.

@@ -134,11 +134,20 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
                 "dexother" => { push.push(dex_home_page(c, &d)); push.push(dex_other_page(c, &d)); }
                 "dexgames" => { push.push(dex_home_page(c, &d)); push.push(dex_games_page(c, &d)); }
                 "dexgame" => {
-                    if let Some(one) = find(&preview_id) { let g = &c.lib.games[one]; push.push(dex_other_page(c, &d)); push.push(dex_list_page(c, &d, &g.title, 1, 151, Some(&g.id))); }
+                    if let Some(one) = find(&preview_id) {
+                        let g = &c.lib.games[one];
+                        push.push(if g.is_hack() || g.pc.is_some() { dex_other_page(c, &d) } else { dex_games_page(c, &d) });
+                        push.push(dex_list_page(c, &d, &g.title, 1, if g.dex > 0 { g.dex } else { 151 }, Some(&g.id)));
+                    }
                 }
                 "dexentry" => {
-                    let species: i32 = preview_id.as_deref().and_then(|v| v.parse().ok()).unwrap_or(25);
-                    push.push(dex_entry_page(c, &d, species, None));
+                    // dexentry:<species> or dexentry:<species>@<game id> (as opened from that game's list).
+                    let (sp, game) = match preview_id.as_deref().and_then(|v| v.split_once('@')) { Some((s, g)) => (Some(s.to_string()), Some(g.to_string())), None => (preview_id.clone(), None) };
+                    let species: i32 = sp.as_deref().and_then(|v| v.parse().ok()).unwrap_or(25);
+                    let mut page = dex_entry_page(c, &d, species, game.as_deref());
+                    // NATIVEMONS_TEST_SCROLL: pixels down, for the cards below the fold.
+                    page.body_scroll = std::env::var("NATIVEMONS_TEST_SCROLL").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+                    push.push(page);
                 }
                 _ => {
                     let species: i32 = preview_id.as_deref().and_then(|v| v.parse().ok()).unwrap_or(25);

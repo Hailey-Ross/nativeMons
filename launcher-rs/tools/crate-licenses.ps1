@@ -57,6 +57,14 @@ foreach ($c in $crates) {
         [void]$sb.AppendLine($t)
     }
 }
+# Data built into the launcher: the Pokedex tables from PokeAPI (nm-core\data\pokedex, BSD-3-Clause).
+$pokeapi = Join-Path $root 'crates/nm-core/data/pokedex/LICENSE-pokeapi.txt'
+if (Test-Path -LiteralPath $pokeapi) {
+    [void]$sb.AppendLine("=" * 100)
+    [void]$sb.AppendLine("PokeAPI data (Pokedex type charts, evolutions, encounters)  (BSD-3-Clause)  https://github.com/PokeAPI/pokeapi")
+    [void]$sb.AppendLine("=" * 100)
+    [void]$sb.AppendLine([IO.File]::ReadAllText($pokeapi).Replace("`r`n", "`n").Trim())
+}
 $dirOut = Split-Path $Out -Parent
 if ($dirOut) { New-Item -ItemType Directory -Force $dirOut | Out-Null }
 [IO.File]::WriteAllText($Out, $sb.ToString().Replace("`r`n", "`n").Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding $false))
