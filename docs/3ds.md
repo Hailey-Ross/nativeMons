@@ -18,7 +18,11 @@ optional fallback, for encrypted dumps or if you'd rather use one.
 - **My Collection** counts their Pokédex, and **Move Pokemon** moves box Pokémon in and out of them (Gen 6 and 7,
   with the same rules as the other games). After a move, that slot's save states go to its backups, so loading an
   old one can't undo the move.
-- **Not yet:** exporting and importing 3DS saves.
+- **Import saves** (in Settings) brings in a 3DS game's save from Azahar, Lime3DS or Citra (and the Azahar and Citra
+  Flatpaks on Linux), backing up the old one first. **Not yet:** exporting 3DS saves.
+- **Randomized runs:** **Randomize** on a game's page makes a randomized run of it, a game of its own with its own
+  saves; a randomized dump in your ROM folders becomes a game of its own too (see
+  [Nuzlocke and randomized runs](runs.md#randomized-runs)).
 - **Looks:** each game has a drawn theme of its region (Kalos, Hoenn or Alola) in its own colors. Its wallpapers can
   come from your own play: while a 3DS game runs with its window in front, the launcher keeps a few pictures of the
   top screen (leaving out menus and dark or repeated ones) and shows one at random. They stay on your PC.
@@ -40,8 +44,8 @@ Sun's, and it plays the same).
   speed** picks Fast (all but one processor thread) or Quiet (half). Esc or B stops a build.
 - A sister game (X after Y, and so on) builds faster, from the parts they share.
 - Pressing Play on a game that's still building says so, and offers the emulator for now.
-- Builds stay on your PC, in `state\3ds\recomp`. The first one downloads Zig, the C compiler it uses (about 100 MB,
-  checked against a pinned checksum).
+- Builds stay on your PC, in `state\3ds\recomp`. The first one downloads Zig, the C compiler it uses (about 100 MB on
+  Windows, 57 MB on Linux, checked against a pinned checksum).
 
 **A dump marked encrypted when it isn't.** Some decrypting tools leave the header saying "encrypted" (often for Omega
 Ruby, Alpha Sapphire and the Sun and Moon games), and Zakuro and 3dsrecomp refuse it. **Fix 3DS header** (on the
@@ -52,8 +56,10 @@ Emulators play the dump the same either way.
 **Playing:**
 - **Controls** are Fulldex's keys (Settings > Controls lists them, and so does the guide button's overlay), and a
   controller by the letters on its buttons. Hold the right trigger (or Tab) to fast forward, up to 4 times the
-  speed. Change either in Zakuro's menu (Esc), under Controls; the launcher sets the controller only once. While the
-  guide overlay is open, the controller doesn't reach the game.
+  speed. Change either in Zakuro's menu (Esc), under Controls. **Controller buttons** on the game's page, or
+  **Settings > Button layout**, set the controller each time the game starts instead, and a game's own choice wins;
+  with neither set, Zakuro keeps its own buttons. While the guide overlay is open, the controller doesn't reach the
+  game.
 - **Screen:** it opens on the launcher's screen, with a big top screen and a small bottom one (F9 or Zakuro's menu
   changes that, and it stays). **Game options** set its volume, fullscreen and Smooth scaling (off means sharp
   pixels). In a window, it's sized to fit the screen.
@@ -64,12 +70,14 @@ Emulators play the dump the same either way.
 - **60 fps (Zakuro)** on a game's page turns on Zakuro's community code for X, Y, Omega Ruby, Sun, Ultra Sun or Ultra
   Moon. It doubles the game's speed too, and only works on the game version it was tested on.
 - **Zakuro mods folder** opens the game's mods folder (laid out as for Luma3DS and Azahar). Cheats are in Zakuro's
-  menu.
+  menu. A randomized run has no such row: it lays its own files in that folder while it plays.
 
-**It gets faster as you play.** Zakuro notes the places in a game's code its build didn't cover. After a session that
-found enough of them, the launcher rebuilds the game quietly in the background (lowest priority, half the processor
-threads, usually under a minute thanks to the cache), with a small banner showing its progress. Your next play uses
-it. Closing the launcher stops a rebuild, and the next session starts it again.
+**It gets faster as you play.** Zakuro notes the places in a game's code its build didn't cover. They're checked
+against your own dump first: places inside code the build already has can't help it, so they never start a rebuild
+and are never sent. After a session that found enough new ones, the launcher rebuilds the game quietly in the
+background (lowest priority, half the processor threads, usually under a minute thanks to the cache), with a small
+banner showing its progress. Your next play uses it. Closing the launcher stops a rebuild, and the next session starts
+it again.
 
 **Sharing helps everyone.** After such a session, the launcher asks whether to share that list: **Yes**, **No**
 (asked again after more new findings), or **Never ask again** (**Settings > Ask to share Zakuro findings** turns it
@@ -77,6 +85,7 @@ back on, and the game's page can share any time).
 - **Yes** sends the list straight to nativeMons' own submission service,
   [submit.hails.app](https://github.com/Hailey-Ross/nativemons-submit), signed by your launcher. No account is
   needed, and it holds only addresses (numbers like `0010022D`): no game code, save or anything about you.
+- **A randomized run's findings are never shared:** its game data isn't the original's.
 - **Share through GitHub instead** opens a form on this repository and puts your list on the clipboard to paste in.
 - Once checked, a list goes into the shared lists, which every launcher downloads at start-up and every few hours,
   with no update needed. A built game whose shared list grew is rebuilt quietly to cover it.
@@ -98,7 +107,8 @@ When a newer build of your emulator is ready, Play asks whether to update first;
 stops the question for that one update.
 
 **Controls, as on Fulldex:** every connected controller is mapped by the letters on its buttons, and a second
-profile, "Keyboard (Fulldex keys)", has Fulldex's keys. The emulator binds each button to one device, so pick that
-profile in its Controls to play on the keyboard. The launcher also sets Vulkan with background shader building (the
-first minutes of a game get smoother each time you play), your **Game options** volume, and no "are you sure" when
-closing.
+profile, "Keyboard (Fulldex keys)", has Fulldex's keys. **Controller buttons** on a game's page, or **Settings >
+Button layout**, set the buttons each time the game starts, as for Zakuro. The emulator binds each button to one
+device, so pick that profile in its Controls to play on the keyboard. The launcher also sets Vulkan with background
+shader building (the first minutes of a game get smoother each time you play), your **Game options** volume, and no
+"are you sure" when closing.

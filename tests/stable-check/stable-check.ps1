@@ -881,6 +881,10 @@ if (On 'window') {
     if ($wa.Width -ge 1000 -and $wa.Width -gt $wa.Height * 1.2) { $rows = $rows[0..11] + @($null) + $rows[12..($rows.Count - 1)] }
     # The Rust launcher has a Light mode row after Quick start (it logs each page's rows; the C# doesn't).
     if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Light mode:' -Quiet) { $rows = $rows[0..11] + @($null) + $rows[12..($rows.Count - 1)] }
+    # The Rust launcher's Button layout row (after Controls) and Pokedex while you play row (before Updates) flip settings.
+    function RowAt([string]$name) { for ($j = 0; $j -lt $rows.Count; $j++) { if ($rows[$j] -and $rows[$j][0] -eq $name) { return $j } }; -1 }
+    if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Button layout:' -Quiet) { $j = RowAt 'Controls'; $rows = $rows[0..$j] + @($null) + $rows[($j + 1)..($rows.Count - 1)] }
+    if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Pokedex while you play:' -Quiet) { $j = RowAt 'Updates'; $rows = $rows[0..($j - 1)] + @($null) + $rows[$j..($rows.Count - 1)] }
     # Once a step has gone wrong, no more keys: a press on the wrong screen could start a game.
     for ($i = 0; $i -lt $rows.Count -and -not $script:lost; $i++) { if ($rows[$i]) { Visit $rows[$i][0] $rows[$i][1] 3 }; if ($i -lt $rows.Count - 1 -and -not $script:lost) { [StableWin]::Key($h,$D) } }
     [StableWin]::Key($h,$B); T window 'back on the home screen' (WaitPage '^1\|nativeMons' 10) "$(Now)"
@@ -897,7 +901,9 @@ if (On 'window') {
     [void](WaitPage 'Platinum$' 300); Start-Sleep 1
     $before = Get-Content $pick
     [void][StableWin]::Shot($h,"$Report\shots\win-gamepage.png")
-    1..2 | ForEach-Object { [StableWin]::Key($h,$D) }
+    # Play, Engine, then Randomize on a game that can be randomized, then ROM version.
+    $downs = if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Randomize' -Quiet) { 3 } else { 2 }
+    1..$downs | ForEach-Object { [StableWin]::Key($h,$D) }
     # The picker may open on the dump in use, or with nothing highlighted: try moving down one, two, then up.
     $moves = @(@(), @($D), @($D,$D), @($U))
     for ($k = 0; $k -lt $moves.Count; $k++) {

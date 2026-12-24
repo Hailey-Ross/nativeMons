@@ -105,7 +105,7 @@ impl GameEntry {
     /// A randomized run plays only on 3DSrecomp+Zakuro, the one engine its files are laid into.
     pub fn on_3ds(&self) -> bool { !self.is_variant() && self.ctr.is_some() && self.ctr_rom.is_some() && crate::emu3ds::enabled() && crate::emu3ds::for_game(Some(self)).is_some() }
     pub fn playable(&self) -> bool { self.on_gen1() || self.on_fulldex() || self.on_port() || self.on_nativeplat() || self.on_pc() || self.on_recomp() || self.on_3ds() }
-    /// 3DS games stay out of the other save tools (export, import), which don't know their saves yet.
+    /// 3DS games stay out of the tools that take a plain save file, such as export; the others handle 3DS saves themselves.
     pub fn save_tools(&self) -> bool { self.playable() && self.pc.is_none() && self.ctr.is_none() }
     pub fn has_both(&self) -> bool { self.on_gen1() && (self.on_fulldex() || self.on_nativeplat()) }
     /// The player's choice where both engines can run it; Fulldex by default (widescreen).

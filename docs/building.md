@@ -10,8 +10,10 @@ Open `launcher\build.bat` (or run `launcher\build-all.ps1`) to build everything 
 with the Rust launcher as `NativeMonsLauncher.exe`, as releases ship it.
 - **It needs** Git, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (for mon-bridge), and what
   [the Rust launcher](#the-rust-launcher) needs.
-- **It downloads** LÖVE, and the published Windows builds of Fulldex, the Platinum PC port, nativeplat and
-  3DSrecomp+Zakuro.
+- **It downloads** LÖVE, the published Windows builds of Fulldex, the Platinum PC port, nativeplat and
+  3DSrecomp+Zakuro, and mGBA's libretro core (for romhacks' title screens; without it they show their base game's).
+- **With CMake, Ninja and MinGW GCC** (MSYS2 UCRT64, with SDL2) installed too, it builds the GBA player. Without them,
+  it's skipped and GBA games play in Fulldex.
 - **With Node, Corepack and Rust** installed too, it builds the OpenHome converter. Without them, moves between
   generations use a simpler copy.
 - **To build somewhere else,** put that folder's path in a `build-output.txt` at the repo root.
@@ -19,8 +21,10 @@ with the Rust launcher as `NativeMonsLauncher.exe`, as releases ship it.
 
 The Linux package is built in CI only, by `.github/workflows/linux-package.yml` on Ubuntu 22.04: the Rust launcher,
 mon-bridge, the OpenHome converter and the GBA player built for Linux, and each engine's own Linux build, in the
-Windows package's layout. It checks that every program finds its libraries, and both release workflows publish it
-beside the Windows zip.
+Windows package's layout. It checks that every program finds its libraries, and packs the same package as
+`nativeMons-linux-x64.AppImage` too (with `launcher-rs/tools/appimage`; appimagetool and its runtime are pinned by
+SHA-256), then checks the AppImage copies itself out and starts the launcher. Both release workflows publish the zip
+and the AppImage beside the Windows zip; the launcher's own updates use the zip.
 
 The macOS package (very early, Apple Silicon) is built in CI only too, by `.github/workflows/macos-package.yml` on
 macOS 15: the launcher, mon-bridge, the OpenHome converter and LÖVE for macOS, Fulldex's own Mac build taken out of

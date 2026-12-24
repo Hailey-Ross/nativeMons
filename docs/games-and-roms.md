@@ -2,15 +2,15 @@
 
 [Back to the README](../README.md)
 
-Which dumps each engine takes, what happens when you have several versions of one game, and ROM hacks.
+Which dumps each engine takes, what happens when you have several versions of one game, ROM hacks and randomized
+dumps.
 
 ## Which engine a game starts with
 
 A game with more than one engine starts on the first one listed in the README's
 [Supported games](../README.md#supported-games) (Fulldex where it has the game); switch engines on its page. Each
-engine accepts certain versions
-of a ROM, mostly the US release, and the launcher tells you if yours isn't one. nativeMons runs on Windows, and early on
-[Linux and the Steam Deck](linux.md).
+engine accepts certain versions of a ROM, mostly the US release, and the launcher tells you if yours isn't one.
+nativeMons runs on Windows, early on [Linux and the Steam Deck](linux.md), and very early on [macOS](macos.md).
 
 ## Accepted ROMs
 
@@ -38,13 +38,20 @@ page shows the hash it found.
 | Ruby | nativeplat | `f28b6ffc97847e94a6c21a63cacf633ee5c8df1e` (Rev 0)<br>`5b64eacf892920518db4ec664e62a086dd5f5bc8` (Rev 2) |
 | Sapphire | nativeplat | `3ccbbd45f8553c36463f13b938e833f652b793e4` (Rev 0)<br>`89b45fb172e6b55d51fc0e61989775187f6fe63c` (Rev 2) |
 | Emerald | nativeplat | `f3ae088181bf583e55daf962a92bb46f4f1d07b7` |
+| Black | Fulldex | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
+| White | Fulldex | `bc696a0dfb448c7b3a8a206f0f8214411a039208` |
+| Black 2 | Fulldex | `e51e6dfb8678a3d19dcd2a10691b96a569ca0abb` |
+| White 2 | Fulldex | `b5d7490be7b415b8f1e672a53e978a9cc667e56a` |
 
-**Fulldex and the Platinum PC port** don't check a hash. They go by the game code in the ROM's header, so most dumps
-of a supported game work.
+**Fulldex and the Platinum PC port** don't check a hash to play a game. They go by the game code in the ROM's header,
+so most dumps of a supported game work. But only a game's clean dumps (the ones in the table above; for Black, White,
+Black 2 and White 2, the Fulldex rows) play as that game, on its own saves. Any other dump of it becomes a game of its
+own (see [ROM hacks](#rom-hacks)).
 
 **3DS games** (`.3ds` or `.cci` cartridge dumps) are found by the title ID in their header, so any dump of a
-supported game works. Azahar needs a decrypted dump (GodMode9 on your 3DS makes one). An encrypted dump always plays
-with AzaharPlus, even when Azahar is the emulator you picked.
+supported game works. A randomized dump becomes a game of its own; a revision the launcher has no clean dump for stays
+with its game (see [randomized runs](runs.md#randomized-runs)). Azahar needs a decrypted dump (GodMode9 on your 3DS
+makes one). An encrypted dump always plays with AzaharPlus, even when Azahar is the emulator you picked.
 
 **An encrypted DS ROM** needs decrypting first, and the launcher offers that when it finds one.
 
@@ -58,16 +65,25 @@ version** row to choose between them.
 
 ## ROM hacks
 
-A ROM hack is a game of its own. A hack of a game Fulldex runs (FireRed, LeafGreen and Emerald; Platinum hacks should
-work the same way, but haven't been tried) gets its own place in **Games**:
+A ROM hack is a game of its own. A hack of a game Fulldex runs (FireRed, LeafGreen, Emerald, Platinum, HeartGold,
+SoulSilver, Black, White, Black 2 and White 2) gets its own place in **Games**:
 - **Its name** comes from its file: `Pokemon_FireRed_Rocket_Edition.gba` shows as "Pokemon FireRed Rocket Edition".
   **Rename** on its page changes it, and the new name stays even if the file is renamed.
 - **What counts as a hack** is decided by the ROM's contents alone: it carries the game's code but isn't one of that
   game's clean dumps (every clean revision is known). So a clean copy stays with its game whatever its file is
   called.
 - **It runs on Fulldex only**, with saves, backups and save slots of its own. Its saves read like the base game's, so
-  **Move Pokemon**, **My Collection** and PKHeX work with them.
+  **Move Pokemon** and PKHeX work with them. It doesn't count in **My Collection**: it has a Pokédex of its own under
+  **Romhacks and fan games**.
 - **Widescreen** depends on the hack.
 
 Tested: [Pokémon Rocket Edition](https://rocket-edition.com/) FINAL v1.0.2, a FireRed hack. It opens straight into
 the game and plays with no graphical issues.
+
+## Randomized runs
+
+**Randomize** on a game's page makes a randomized run of it from a seed: on Gen1Recomp as a save of its own (Red to
+Crystal, Ruby, Sapphire, FireRed, LeafGreen, Emerald), or on Fulldex as a game of its own (Platinum, HeartGold,
+SoulSilver, Black, White, Black 2, White 2, and FireRed, LeafGreen and Emerald from a clean dump). FireRed, LeafGreen
+and Emerald ask which engine. The 3DS games make one on 3DSrecomp+Zakuro. Diamond and Pearl can't be randomized. See
+[Nuzlocke and randomized runs](runs.md#randomized-runs).

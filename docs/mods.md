@@ -2,7 +2,9 @@
 
 [Back to the README](../README.md)
 
-Installing, finding and managing mods for Gen1Recomp games. Mods only apply to games played on Gen1Recomp.
+Installing, finding and managing mods for Gen1Recomp games. Mods only apply to games played on Gen1Recomp. 3DS games
+have a mods folder of their own (see [3DS games](3ds.md#3dsrecompzakuro)). A [randomized run](runs.md#randomized-runs)
+on Gen1Recomp is a mod the launcher makes, put in only while the run plays.
 
 ## Installing a mod
 

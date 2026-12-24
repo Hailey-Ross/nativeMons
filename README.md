@@ -19,7 +19,9 @@ for [Linux and the Steam Deck](docs/linux.md).
   cartridge dump. A 3DS emulator is there as an optional fallback.
 - **Your saves, kept safe.** Each game's save is backed up before every session, checked after it, and shared by
   every engine that game can run on.
-- **Your collection.** A Pokédex across all your games, and Pokémon moved between generations.
+- **Your collection.** A Pokédex across all your games, one over the game while you play, and Pokémon moved
+  between generations.
+- **Challenge runs.** Track a Nuzlocke run, or randomize a game from a seed, each beside your normal saves.
 - **Fan games and more.** It installs Pokémon Infinite Fusion for you, and runs any other PC game you add.
 
 You need your own game files (ROMs): no games come with nativeMons. Not affiliated with or endorsed by Nintendo,
@@ -100,9 +102,10 @@ offers it when it finds one. The fix is built into the launcher, so nothing else
 | [3DS games](docs/3ds.md) | 3DSrecomp+Zakuro and the optional emulators |
 | [PC games](docs/pc-games.md) | Pokémon Infinite Fusion and Infinite Fusion 2, and any other PC game |
 | [Saves](docs/saves.md) | Save slots, import and export, one save across engines, backups |
+| [Nuzlocke and randomized runs](docs/runs.md) | Nuzlocke rules, and randomized copies of your games |
 | [My Collection and Move Pokemon](docs/pokemon.md) | Your Pokédex across games, and moving Pokémon between them |
 | [Mods](docs/mods.md) | Gen1Recomp mods: installing, finding, and mods that need or clash with others |
-| [Settings](docs/settings.md) | Game options, quick start, Discord, updates, controls |
+| [Settings](docs/settings.md) | Game options, quick start, button layout, the Pokédex while you play, streamer overlay, companion, crash reports, updates |
 | [Engines](docs/engines.md) | nativeplat, the Platinum PC port, and everything nativeMons is built from |
 | [Building from source](docs/building.md) | Building it yourself, the Rust launcher, and the pre-release check |
 | [Linux and Steam Deck (early)](docs/linux.md) | Early, not ready for everyone: the native Linux build |
@@ -120,7 +123,8 @@ Every screen, game, save tool and update path was checked against the old launch
 - **Lighter on low-end PCs:** a still menu redraws only what changes, and a **Light mode** (on by itself where it
   helps, with a switch in Settings) runs animations at 30 frames a second and pauses a 3DS game's background build
   while you play.
-- **Linux and the Steam Deck:** a native Linux build, without Proton or Wine, from 0.0.9g (early).
+- **Linux and the Steam Deck:** a native Linux build, without Proton or Wine, from 0.0.9g (early), and an AppImage
+  for the Steam Deck from 0.1.0.
 
 [Building from source](docs/building.md#the-rust-launcher) covers building it, and
 [notes/rust-launcher.md](notes/rust-launcher.md) how it works.
@@ -150,6 +154,7 @@ Parts of Gen1Recomp inspired this project and helped with research along the way
 - [Noto Sans](https://notofonts.github.io) by Google (SIL Open Font License 1.1), included for where Windows' own fonts aren't installed, such as Linux.
 - Launcher design from the Skate 3 Rust Engine's [hails-additions](https://github.com/Hailey-Ross/rusty-trucks/tree/hails-additions) branch.
 - Rust launcher: its open-source libraries are listed with their licenses in `licenses\rust-crates.txt`. Noto Sans Symbols 2: Copyright 2022 The Noto Project Authors (github.com/notofonts/symbols), SIL Open Font License 1.1, see `fonts/NotoSansSymbols2-OFL.txt`.
+- [DejaVu Sans](https://dejavu-fonts.github.io) (Bitstream Vera license; DejaVu's changes are in the public domain), for symbols such as ♀ and ♂; see `fonts/DejaVuSans-LICENSE.txt`.
 
 Not affiliated with or endorsed by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company. Pokémon and all
 related names belong to their owners.

@@ -32,7 +32,8 @@ Good to know:
 - **Backups:** the launcher backs up the saves before each session (the newest 30, under `state\save-backups`), and
   the game keeps backups of its own too.
 - **Looks:** the Play tile and wallpaper come from each game's own title screen and region map.
-- **My Collection:** both count toward it, each with a Pokédex of its own under **Romhacks and fan games**.
+- **My Collection:** each has a Pokédex of its own under **Romhacks and fan games**; they don't count toward your
+  collection.
 - **Not available for them:** Move Pokemon, quick start and the save tools.
 
 ## Other PC games

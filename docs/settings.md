@@ -2,7 +2,8 @@
 
 [Back to the README](../README.md)
 
-Game options, quick start, Discord status, updates, controls, and everything else on the Settings page.
+Game options, quick start, Discord status, updates, controls and button layout, the Pokédex while you play, the
+streamer overlay, the companion, crash reports, and everything else on the Settings page.
 
 ## Game options
 
@@ -36,8 +37,8 @@ intro again.
 
 **Updates** checks for new releases when the launcher starts and every 6 hours while it's open. When a new build is
 ready, a banner shows for a few seconds and Settings gets a badge. Nothing downloads until you choose to.
-- **Stable or Dev:** the same page switches between them, and names what you have: a stable build as "version 0.0.9g,
-  build N", a dev build as "build N, after version 0.0.9g".
+- **Stable or Dev:** the same page switches between them, and names what you have: a stable build as "version 0.1.0,
+  build N", a dev build as "build N, after version 0.1.0".
 - **One checked download** replaces the launcher and every engine together, changing only the files that differ.
   Your saves, ROM copies, wallpapers, Pokédex data, settings and anything in `games\` stay as they are.
 - A copy built from source shows as a local build, and any release counts as newer until you build again.
@@ -53,10 +54,57 @@ only one shows. Turn it off in Settings.
 
 - **Controls** lists the keys each engine uses while you play (Fulldex, Gen1Recomp, nativeplat, 3DSrecomp+Zakuro,
   the Platinum PC port and Infinite Fusion): saving, fast forward, snapshots, screenshots, and where to change them.
-- **The guide button** (Xbox, or the PS button on a DualShock 4 or DualSense) opens an overlay over a running game:
-  resume, that game's controls, or close the game.
+- **The guide button** (Xbox, or the PS button on a DualShock 4 or DualSense) opens a menu over a running game:
+  **Resume**, **Pokedex** (when [Pokédex while you play](#pokédex-while-you-play) is on), **Settings** (the button
+  layout and Pokédex hints), **Controls** (that game's keys) and **Close game** (asked twice). DS games on Fulldex
+  have a menu of their own on that button instead.
 - **Screenshots** opens the folders where nativeplat (F12) and Infinite Fusion (F8) put your screenshots. Fulldex and
   Gen1Recomp have no screenshot key, but Windows + Shift + S works in any game.
+
+## Button layout
+
+**Button layout** sets which controller button does what in the games whose buttons the launcher can change: DS games
+on Fulldex, nativeplat, 3DSrecomp+Zakuro and the 3DS emulators.
+- **Each engine's own** (to start) leaves each engine's buttons as they are, **Nintendo** puts A, B, X and Y where a
+  Nintendo console has them, **Xbox** as printed on an Xbox controller, and **Nintendo, A and B swapped** swaps A and B.
+- **Controller buttons** on a game's page sets that game's own buttons, which stay as you set them whatever the layout.
+- A game picks a new layout up the next time it starts.
+
+## Pokédex while you play
+
+**Pokedex while you play** (off to start): press F3, or both stick clicks (L3 + R3) on a controller, during a game to
+look up a Pokémon for that game: its weaknesses, evolutions and where to catch it there. The game keeps running
+underneath. Press it again to go back to the game. It works on DS games on Fulldex too, but not for romhacks,
+modified dumps or PC games.
+- **Pokedex hints** (off to start, for a legit run) shows the names of Pokémon you haven't met yet, and where to catch
+  them, in this Pokédex and in [My Collection](pokemon.md).
+
+## Streamer overlay
+
+**Streamer overlay** (off to start): while you play, the launcher writes your game, party, badges, Pokédex and play
+time to files in `state\overlay` for OBS to show. Files only: nothing is sent anywhere.
+- **Streamer overlay layout** picks which parts show, where, how big, the theme, colors and the picture's size, with a
+  preview. Keep several layouts and switch between them.
+- **How to show it in OBS** has the steps: `overlay.html` as a Browser source, or `overlay.png` as an Image source; or
+  build your own design from the text files (`game.txt`, `party.txt`, `badges.txt` and others) and `party-1.png` to
+  `party-6.png`.
+- During a [Nuzlocke run](runs.md#nuzlocke-runs) the folder also gets the run's counts, graveyard and encounters.
+
+## Companion
+
+**Companion** (off to start) puts a Pokémon egg on the home screen that grows with the time you play games started
+from the launcher. It hatches after 30 minutes of play, can evolve at 3 and 8 hours, and after 12 hours graduates to the
+**Companion** page, and a new egg comes. It's for fun only and never touches your saves.
+
+## Crash logs and usage counts
+
+Both go only to nativeMons' own submission service, submit.hails.app, and only from published releases: a copy you
+build yourself never sends anything.
+- **Send crash logs:** when nativeMons closes because of a problem, **Ask** (to start) shows the crash log at the next
+  start and asks before sending it, **Always** sends it without asking, and **Never** keeps it. Passwords, tokens and
+  keys are taken out first.
+- **Send usage counts** (off to start): once a day, numbers only: games started on each engine, minutes played, the
+  Pokédex opened, Pokémon moved. No game names, saves or anything about you.
 
 ## Also here
 
@@ -68,4 +116,6 @@ only one shows. Turn it off in Settings.
   on short screens, such as a Steam Deck's 1280x800.
 - **Light mode**, for low-end PCs and handhelds: the same look with animations at 30 frames a second, and a 3DS
   game's background build paused while you play. Left alone, it turns on by itself where it helps.
+- **Wallpapers:** drawn scenes or pictures from your own play, and a picture of your own for any game.
+- **Ask to share Zakuro findings** and **3DS build speed** (see [3DS games](3ds.md#3dsrecompzakuro)).
 - **Credits**, with links that open in your browser, and **Last session**: how the last game ended.

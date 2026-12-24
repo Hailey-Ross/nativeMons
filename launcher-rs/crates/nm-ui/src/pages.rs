@@ -218,6 +218,7 @@ pub fn credits_page() -> Page {
         "\n\nNoto Sans by Google (notofonts.github.io, SIL Open Font License 1.1), for where Windows' own fonts aren't installed.",
         // Rust only (deliberately unlike the C#): the Rust launcher's own libraries and the Symbols 2 font.
         "\n\nNoto Sans Symbols 2 by Google (notofonts.github.io, SIL Open Font License 1.1), for symbols such as ▶ ◀ ★.",
+        "\n\nDejaVu Sans (dejavu-fonts.github.io, Bitstream Vera license; DejaVu's changes are in the public domain), for symbols such as ♀ and ♂.",
         "\n\nDrawn with tiny-skia (BSD-3-Clause) and cosmic-text (MIT); window and input by SDL 3 (Zlib); JPEG by mozjpeg/libjpeg-turbo: this software is based in part on the work of the Independent JPEG Group; HTTPS by rustls with Mozilla's root certificates (webpki-roots, CDLA-Permissive-2.0); Unicode data (Unicode-3.0). The other Rust crates' licenses are in the licenses folder (rust-crates.txt).",
         "\n\nhails.nds-Patcher by Hails. Launcher design from the hails-additions branch of the Skate 3 Rust Engine (SK8-ENGINE), github.com/Hailey-Ross/rusty-trucks.",
         "\n\n",

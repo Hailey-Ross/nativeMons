@@ -163,7 +163,7 @@ impl Launcher {
             let Some(file) = file else { return };
             let games = l.ctx().lib.games.clone();
             l.busy("Reading the save", move || Ok(identify(&games, &file)), |l, r| {
-                let save = match r { Ok(Some(s)) => s, Ok(None) => { l.show_text("Can't read that save", "PKHeX doesn't recognise this file as a save."); return; } Err(e) => { l.show_text("Can't read that save", &e); return; } };
+                let save = match r { Ok(Some(s)) => s, Ok(None) => { l.show_text("Can't read that save", "PKHeX doesn't recognize this file as a save."); return; } Err(e) => { l.show_text("Can't read that save", &e); return; } };
                 if !save.game.as_ref().and_then(|id| l.game(id)).is_some_and(|g| g.playable()) { l.show_text("Can't import that save", &format!("{} Its game isn't in your ROM folders.", save.note.clone().unwrap_or_default())); return; }
                 l.import_save(save);
             });
@@ -193,7 +193,7 @@ impl Launcher {
             Ok(found)
         }, move |l, r| {
             let found = match r { Ok(f) => f, Err(e) => { l.show_text("Can't read that save", &e); return; } };
-            if found.is_empty() { l.show_text("Can't read that save", &format!("PKHeX doesn't recognise {} as a save.", if n == 1 { "this file" } else { "these files" })); return; }
+            if found.is_empty() { l.show_text("Can't read that save", &format!("PKHeX doesn't recognize {} as a save.", if n == 1 { "this file" } else { "these files" })); return; }
             if found.len() == 1 && n == 1 {
                 let one = found[0].clone();
                 if !one.game.as_ref().and_then(|id| l.game(id)).is_some_and(|g| g.playable()) {

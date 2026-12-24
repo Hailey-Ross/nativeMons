@@ -2,15 +2,16 @@
 
 [Back to the README](../README.md)
 
-Getting around the menus, adding games by dropping files on the window, shortcuts, and what happens the first time
-you start it.
+Getting around the menus, adding games by dropping files on the window, what you can do while a game runs, shortcuts,
+and what happens the first time you start it.
 
 ## Getting around
 
 The launcher looks like a phone-sized Pokédex in the colors of the game you're on, and unfolds into a tablet for
 **Move**. The home screen shows the game you played last: its intro plays in the **Play** tile, and one of its towns
 is the wallpaper, both captured from your own ROM on your PC. Below are **Games**, **Collection**, **Mods**,
-**ROMs**, **Emu** (the 3DS emulators), **Move**, **Settings** and **Exit**.
+**ROMs**, **Emu** (the 3DS emulators), **Move**, **Settings** and **Exit**. With **Companion** on in Settings, a card
+on the home screen shows your companion growing.
 
 | Control | Move | Select | Back |
 |---|---|---|---|
@@ -28,8 +29,17 @@ A few things to look out for:
 - Closing the launcher powers it down like an old device: the screen shrinks to a dot, the lights go out, and it
   drops off the bottom of the screen.
 
-A game's page in **Games** has **Play**, its engine and ROM version, its saves, game options, mods, backups and
-export, and the **PKHeX** and **OpenHome** buttons.
+A game's page in **Games** has **Play**, its engine and ROM version, **Randomize**, **Saves**, **Nuzlocke**, **Game
+options**, **Controller buttons**, mods, **Save backups** and **Export save**, and **Open in PKHeX** and **Open in
+OpenHome**. See [Nuzlocke and randomized runs](runs.md).
+
+## While you play
+
+- **The guide button** (Xbox, or the PS button) opens a menu over the game: resume, the Pokédex, settings, that game's
+  controls, or close the game (see [Settings](settings.md#controls-and-screenshots)). DS games on Fulldex open
+  Fulldex's own menu instead.
+- **F3**, or both stick clicks (L3 + R3), opens the Pokédex for that game straight away, when
+  [Pokédex while you play](settings.md#pokédex-while-you-play) is on.
 
 ## Adding games by dropping files
 

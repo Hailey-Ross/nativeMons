@@ -58,10 +58,12 @@ Don't set a compatibility tool (Proton) for it: it is a native Linux program.
 ## What's in it
 
 - **Engines:** Gen1Recomp, Fulldex, nativeplat, the Platinum PC port, the GBA player and 3DSrecomp+Zakuro are all
-  native Linux builds in the zip.
+  native Linux builds, in the zip and the AppImage.
 - **3DS emulators:** Azahar and AzaharPlus install from the launcher as Linux builds.
 - **Infinite Fusion:** it's a Windows game. It starts through Wine when `wine` is installed, and its saves are in
   Wine's folder (`WINEPREFIX`, or `~/.wine`).
+- **Game windows:** games open as X11 windows (through XWayland on a Wayland desktop, as in Game Mode), so the guide
+  button's menu and the Pokédex (F3) can open over them.
 - **Wide layout:** on short landscape screens, such as the Deck's 1280x800, the launcher opens with the menu in a
   column on the left and the chosen option shown large beside it.
 
@@ -69,7 +71,8 @@ Don't set a compatibility tool (Proton) for it: it is a native Linux program.
 
 - On GitHub's build machines and an Arch Linux install: every program finds its libraries, the launcher draws its
   screens and runs, update checks, mods, Pokédex and wallpaper downloads work, Zakuro and nativeplat start, and the
-  3DS emulators install and remove.
+  3DS emulators install and remove. On GitHub's build machines, the AppImage also copies itself out and starts the
+  launcher.
 - In a desktop window (Arch Linux under WSLg): the menu runs and powers off cleanly, and Red on Gen1Recomp, FireRed
   on the GBA player and Platinum on Fulldex start, run until closed, and have their saves checked after.
 - **Not tried yet:** playing a game through, a real Steam Deck and Game Mode, controllers, Discord status, and the Steam

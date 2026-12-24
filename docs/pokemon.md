@@ -11,11 +11,15 @@ Your Pokédex across every game, and moving Pokémon between games.
 **My Collection** is one Pokédex built from the saves of every game the launcher finds:
 - a **National** list from 001 to 1025;
 - a list for **each region**, Kanto to Paldea (by the generation that introduced each Pokémon);
-- your **counts by game**.
+- **By game**: each game's own Pokédex, with how many it has caught.
 
 The lists read like the games' own: a Poké Ball by each Pokémon you've caught, an empty circle by one you've only
 seen, and dashes in place of a name until you've seen it. Each region has its own colors and pattern, and the
 Pokédex shows how much of each one you've caught.
+
+**Show** picks which Pokémon a list shows: all, caught, seen but not caught, not caught yet, or shiny. **Counting**
+switches between the Pokédex (each Pokémon caught in any of your games) and the shiny dex (a shiny of each, held in a
+party, a box or the Day Care).
 
 **Caught** means the game's Pokédex says so, or the Pokémon is in a party, a box or the Day Care. That includes
 Pokémon you traded for or moved in with Move Pokemon, even where the game never recorded them.
@@ -31,6 +35,8 @@ description from a game you caught it in, plus every game that has it.
 - A badge for each game you have it in, in that game's colors, with a star where it's shiny.
 - A gold star marks a shiny, and A switches between its shiny and normal pictures. Shinies are counted only while
   they're in a party, a box or the Day Care, because saves keep no record of the rest.
+- Opened from one of your games under **By game**, it also shows that game's weaknesses and resistances, how it
+  evolves there, and where to catch it in that game, from PokéAPI's data built into the launcher.
 
 Entries come from [PokéAPI](https://pokeapi.co) the first time you open them, and are kept in
 `state\pokedex-cache`. No game text comes with nativeMons.
@@ -55,11 +61,17 @@ bottom shows the buttons. ◀ ▶ step through a game's boxes, and holding a dra
 Selecting a game's name switches to another game.
 
 - **Safe:** it uses [PKHeX.Core](https://github.com/kwsch/PKHeX), and both saves are backed up to
-  `state\save-backups` first.
+  `state\save-backups` first. Both are read back after the move, and if anything differs, both go back to their
+  backups.
+- **Preview:** before a move, it shows what changes for the Pokémon in the other game and what it loses there. Where
+  its original is kept, what it loses comes back if it returns.
 - **Blocked moves:** if a Pokémon knows attacks the other game doesn't have, you choose whether to delete or change
   them, then try again.
 - **Limits:** a Pokémon that doesn't exist in the other game can't go there, and only Pokémon in the PC boxes can
-  move, not your party.
+  move, not your party. An Egg moves only to a game of its own generation. Japanese and international Game Boy saves
+  store Pokémon differently, so none move between them, and a Game Boy game refuses a name too long for it or with
+  letters it can't show.
+- **Runs:** a game with a [Nuzlocke or randomized run](runs.md) in progress is left out until the run is finished.
 
 **Between generations with no real transfer**, it uses the conversion code from
 [OpenHome](https://github.com/andrewbenington/OpenHome) (GPL-3.0), and PKHeX checks the result. The Pokémon may be

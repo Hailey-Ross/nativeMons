@@ -1,6 +1,6 @@
 ## Setup
 
-**What you need:** a Windows 10 or 11 PC, and your own Pokémon game files (ROMs). No games come with nativeMons. On Linux or a Steam Deck (early), download the Linux ZIP instead and follow [the Linux guide](https://github.com/Hailey-Ross/nativeMons/blob/main/docs/linux.md).
+**What you need:** a Windows 10 or 11 PC, and your own Pokémon game files (ROMs). No games come with nativeMons. On Linux or a Steam Deck (early), download the Linux ZIP instead and follow [the Linux guide](https://github.com/Hailey-Ross/nativeMons/blob/main/docs/linux.md). On a Steam Deck you can also use **nativeMons-linux-x64.AppImage** from the Assets below; see [the Steam Deck guide](https://github.com/Hailey-Ross/nativeMons/blob/main/docs/linux.md#steam-deck).
 
 1. **Download** the zip: click **Download Windows ZIP** above.
 2. **Unzip it.** Right-click the downloaded file and choose **Extract All...**, then **Extract**. Put the folder somewhere easy to find, such as your Documents or Desktop (not inside Program Files).
@@ -33,8 +33,8 @@ Where several engines have a game, it starts in Fulldex if Fulldex has it, other
 - **D-pad or left stick:** move. **A:** select. **B:** back.
 - **Keyboard:** arrow keys or WASD, Enter, Esc.
 - **Mouse:** hover to select, click to choose, right-click to go back. The D-pad and buttons on the device can be clicked too, and dragging its shell moves the window.
-- **The guide button** (Xbox, or the PS button) opens an overlay while a game runs: resume, that game's controls, or close it.
-- **In a game:** **Settings > Controls** lists each engine's keys, such as saving, fast forward, snapshots and screenshots. **Settings > Screenshots** opens the folders they're saved in.
+- **The guide button** (Xbox, or the PS button) opens an overlay while a game runs: resume, the Pokédex (when it's on), a few settings, that game's controls, or close it. **F3** or **L3 + R3** opens the Pokédex directly.
+- **In a game:** **Settings > Controls** lists each engine's keys, such as saving, fast forward, snapshots and screenshots. **Settings > Screenshots** opens the folders they're saved in. **Settings > Button layout** sets Nintendo, Xbox or swapped A and B buttons, and a game's **Controller buttons** page changes single buttons.
 
 ## What's in it
 
@@ -42,14 +42,14 @@ Where several engines have a game, it starts in Fulldex if Fulldex has it, other
 - **Game options for every game:** volume, music, sound effects, fullscreen, widescreen, smooth scaling, text speed, battle scene, battle style and sound, set once in Settings or per game. Each is left alone until you choose. Options kept in the save cover every game from Red to Black 2 and White 2, not the 3DS games yet.
 - **Several saves per game**, each with a name you choose. Switch, copy, rename or delete them from a game's page, and import saves with their trainer, play time, badges and party shown first.
 - **My Collection:** a Pokédex from 001 to 1025, with National and regional lists (Kanto to Paldea) and full entries for what you've caught, with types, base stats and abilities as the game's generation had them, including the games you have it in and any shinies. Entries come from PokéAPI. It counts each Pokémon once across all your saves, against the entries your games cover. Pokémon in a party, a box or the Day Care count as caught. ROM hacks and fan games never count toward it; they have a section of their own, where Infinite Fusion's Pokédex is read from its saves, fusions included.
-- **Move Pokémon** as boxes, like Pokémon HOME: the Pokédex unfolds into a tablet with two games' boxes side by side, drag a Pokémon from one to an empty slot in the other, or with a controller press A to pick it up (the cursor jumps to the other game), X to switch games and LB/RB to change boxes. If a moved Pokémon isn't legal in its new game, the message says what was found. Between games, using PKHeX.Core, with both saves backed up first. If attacks or a held item stand in the way, you choose what to delete or change, then retry. A Pokémon copied by hand keeps its original data, which comes back when it returns to its own generation.
-- **One save across engines** on Ruby, Sapphire, FireRed, LeafGreen, Emerald, HeartGold, SoulSilver and Platinum, with every conversion checked before it's used.
+- **Move Pokémon** as boxes, like Pokémon HOME: the Pokédex unfolds into a tablet with two games' boxes side by side, drag a Pokémon from one to an empty slot in the other, or with a controller press A to pick it up (the cursor jumps to the other game), X to switch games and LB/RB to change boxes. If a moved Pokémon isn't legal in its new game, the message says what was found. Between games, using PKHeX.Core, with both saves backed up first. If attacks or a held item stand in the way, you choose what to delete or change, then retry. A Pokémon copied by hand keeps its original data, which comes back when it returns to its own generation. A preview shows what changes before it moves, both saves are read back afterward, and moves between Japanese and international Game Boy saves are refused.
+- **One save across engines** on Ruby, Sapphire, FireRed, LeafGreen, Emerald, HeartGold, SoulSilver and Platinum, with every conversion checked before it's used. Sharing waits while a Nuzlocke or randomized run is in progress.
 - **Portable:** saves, settings and mods stay in the launcher's folder, for every engine (an existing Infinite Fusion installation keeps its own). Gen1Recomp's saves come over from `%APPDATA%\LOVE\nativemons` on the first start, every file checked; that takes a few minutes once, and the old folder is left as a backup.
 - **Save backups:** checked copies before anything changes, a corruption check after each game, and restore from a game's page.
 - **Import and export saves:** plain `.sav` files for emulators and flash carts, and Checkpoint folders for the 3DS.
 - **Open in PKHeX or OpenHome:** a game's page opens your own copy of either, ready for that game's save.
 - **Settings** for every engine in one place, including **Download Pokedex** for offline play.
-- **Updates:** the launcher checks this project's releases, shows a short banner when a build is ready, and can update itself and every engine from one checked download, leaving your saves and settings alone. Choose **Stable** or **Dev** on the Updates page. Stable releases have a version number (this one is 0.0.9g), raised for notable changes; [CHANGELOG.md](https://github.com/Hailey-Ross/nativeMons/blob/main/CHANGELOG.md) lists them.
+- **Updates:** the launcher checks this project's releases, shows a short banner when a build is ready, and can update itself and every engine from one checked download, leaving your saves and settings alone. Choose **Stable** or **Dev** on the Updates page. Stable releases have a version number, raised for notable changes; [CHANGELOG.md](https://github.com/Hailey-Ross/nativeMons/blob/main/CHANGELOG.md) lists them.
 - **Several copies of a game:** if your folders hold more than one version, a game's page lets you choose which to use. ROM hacks are games of their own, named after their file (rename them on their page), on Fulldex with their own saves.
 - **Pokémon Infinite Fusion:** from Games, import it into the launcher (from your own copy, its zip or its GitHub), which then keeps the game and its saves in its own folders and updates it; your existing saves are copied in. Or add your existing installation, which runs where it is with its saves where the game keeps them. Saves are backed up before each session either way.
 - **Add a PC game:** any other self-contained game with its own program can be added from Games: point to its folder (run where it is), give its `.zip` (unpacked into the launcher), or choose its `.exe`. No extras: the launcher starts it and leaves its saves to the game.
@@ -62,14 +62,21 @@ Where several engines have a game, it starts in Fulldex if Fulldex has it, other
 - **Our own GBA player:** GBA games and hacks now play in `engines\gbawide`, built from our Fulldex fork: FireRed, LeafGreen and Emerald in widescreen (the window's shape, or a ratio you choose), hacks at 3:2, with a pause menu (Esc, Guide, or Start and Select) for widescreen, scaling, volume, FPS and fast forward, and RetroAchievements with the account you log in to in Fulldex. Romhacks and versions our patches don't cover (Ruby, Sapphire, other languages, Unbound, Radical Red, Rocket Edition, BugLime, Adventure Red, FireRed Evolved, Elite Redux and more) are widened by PokeDaisy's EXPAND. Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy. Ultra Violet plays too, from its `.gba` or its `.ips` (with your FireRed 1.0), saved as `ultraviolet.sav` as in Fulldex. Saves stay where Fulldex keeps them. DS games still play in Fulldex.
 - **Rebuilt in Rust:** the launcher is now a Rust program, with the same look, folders, saves and settings. Pages change more smoothly, and a **Light mode** for low-end PCs and handhelds runs animations at 30 frames a second (on by itself where it helps, with a switch in Settings).
 - **Wide layout** for landscape screens, with the chosen option shown large beside the menu. It turns on by itself on short screens such as a Steam Deck's, and has a switch in Settings.
-- **Linux and Steam Deck (early, not ready for everyone):** a native Linux build, without Proton or Wine: click **Download Linux ZIP** above. See [the Linux guide](https://github.com/Hailey-Ross/nativeMons/blob/main/docs/linux.md).
+- **Linux and Steam Deck (early, not ready for everyone):** a native Linux build, without Proton or Wine: click **Download Linux ZIP** above, or on a Steam Deck use the AppImage from the Assets. See [the Linux guide](https://github.com/Hailey-Ross/nativeMons/blob/main/docs/linux.md).
 - **Games** lists the original games, then ROM hacks and fan games, each section folding away with A, or Left and Right.
 - **New icons** on the home screen and through the menus, drawn in the games' own style. The highlighted one moves, a highlighted Play waves hello now and then, opening an app grows its icon to fill the screen, and closing powers the launcher down like an old device before it drops away.
+- **Nuzlocke runs:** from a game's page, Classic or Hardcore rules (or your own), tracked as you play, with advice or, if you choose, blocking.
+- **Randomized runs:** randomize wild Pokémon, trainers, types, abilities and evolutions from a seed, on a copy beside your normal game: 3DS games, DS games except Diamond and Pearl, GBA games and Game Boy games. Randomized 3DS dumps in your ROM folders become games of their own.
+- **Pokédex while you play:** F3, or L3 + R3 on a controller, opens the running game's Pokédex over it (on in Settings). Hints for Pokémon you haven't met are off to start.
+- **Button layouts:** Nintendo, Xbox or swapped A and B for every game whose buttons can be changed, and single buttons per game.
+- **Streamer overlay:** files for OBS with your party and run, in several layouts and themes.
+- **Companion:** an optional egg on the home screen that hatches and grows as you play.
 
 ## Testing and reports
 
 - One problem per report if you can, with the game, what you did and what you expected. A screenshot helps a lot.
 - **Back up your saves** before moving Pokémon or restoring to a device.
+- If the launcher closes on a problem, it asks at the next start whether to send the crash log (**Settings > Send crash logs**).
 - Report here: [**New issue**](https://github.com/Hailey-Ross/nativeMons/issues/new). Don't attach ROMs.
 
 **Please test:** a controller through every screen, moving Pokémon between your own saves, and restoring an exported save on a real 3DS.
