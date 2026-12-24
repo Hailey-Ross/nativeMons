@@ -384,6 +384,20 @@ impl Launcher {
     }
     fn play_gen1(&mut self, id: &str) {
         let Some(g) = self.game(id) else { return };
+        // A randomized run's mod goes into Gen1Recomp's mods folder for this session only.
+        if nm_core::gb_runs::on_run(&g) && !self.hooks.replay {
+            self.drop_ready(true);
+            let (gw, id) = (g.clone(), g.id.clone());
+            self.busy("Setting up the randomized run", move || nm_core::gb_runs::lay(&gw), move |l, r| match r {
+                Err(e) => { let _ = nm_core::gb_runs::unlay(); l.show_text("Not started", &format!("The randomized run couldn't be set up, so nothing was started.\n\n{}", e)); }
+                Ok(()) => l.start_gen1(&id),
+            });
+            return;
+        }
+        self.start_gen1(id);
+    }
+    fn start_gen1(&mut self, id: &str) {
+        let Some(g) = self.game(id) else { return };
         let id = g.id.clone();
         // The waiting game is used only if its options and save haven't changed since it loaded.
         count_launch("gen1");
@@ -627,6 +641,7 @@ impl Launcher {
         if g.pc.is_some() { done(self); return; }
         let (gw, id) = (g.clone(), g.id.clone());
         self.busy("Checking your save", move || {
+            let _ = nm_core::gb_runs::unlay();
             let mut damaged = None;
             let mut result = None;
             if let Some(file) = saves::save_of(&gw).0 {

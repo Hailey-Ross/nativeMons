@@ -31,8 +31,8 @@ pub struct SyncResult {
 
 // ---------- one save for both engines ----------
 pub fn master_of(g: &GameEntry) -> PathBuf { if g.ctr.is_some() { ctr3ds_saves::main(g) } else { config::fulldex_dir().join("saves").join(g.save.as_deref().unwrap_or("")) } }
-/// Off while a Nuzlocke run is in progress on the game, back once the player marks it finished.
-pub fn shares(g: &GameEntry) -> bool { g.has_both() && config::mon_bridge().is_file() && !crate::runs::active(&g.id) }
+/// Off while a Nuzlocke run or a randomized run is in progress on the game, back once the player marks it finished.
+pub fn shares(g: &GameEntry) -> bool { g.has_both() && config::mon_bridge().is_file() && !crate::runs::active(&g.id) && !crate::variants::run_active(g) && !crate::gb_runs::in_run(g) }
 fn sync_file(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}.txt", g.id)) }
 pub(crate) fn read_sync(g: &GameEntry) -> HashMap<String, String> {
     let mut d = HashMap::new();
@@ -361,6 +361,7 @@ pub fn duplicate_save(g: &GameEntry, source: Option<&str>) -> Option<String> {
                 if let Some(copy) = gen1_slot(g, &format!("duplicate {} {}", gen1_gen(g), slot)).filter(|c| !c.is_empty()) { io(std::fs::write(parked_slot(g, &s), copy))?; }
             }
         }
+        io(crate::gb_runs::copy_run(g, source, &s))?;
         Ok(())
     })();
     match r {

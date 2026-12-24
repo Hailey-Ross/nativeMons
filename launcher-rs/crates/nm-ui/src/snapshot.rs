@@ -112,8 +112,14 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
                 _ => {}
             }
         }
+        // gamepage:<game id>[@<row>] selects that row.
         "roms" | "gamepage" => {
-            if let Some(i) = find(&preview_id) { push.push(if s == "roms" { roms_page(&c.lib.games[i]) } else { game_page(c, &c.lib.games[i]) }); }
+            let (id, row) = match preview_id.as_deref().and_then(|v| v.split_once('@')) { Some((a, b)) => (Some(a.to_string()), b.parse::<i32>().ok()), None => (preview_id.clone(), None) };
+            if let Some(i) = find(&id) {
+                let mut p = if s == "roms" { roms_page(&c.lib.games[i]) } else { game_page(c, &c.lib.games[i]) };
+                if let Some(r) = row { p.sel = r; }
+                push.push(p);
+            }
         }
         "game" => {
             let sample = find(&preview_id).or_else(|| c.lib.games.iter().position(|g| g.playable())).or(if c.lib.games.is_empty() { None } else { Some(0) });
@@ -134,9 +140,15 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
                 }
             }
         }
-        // randomize:<game id>: that game's page, then its Randomize page.
+        // randomize:<game id>[@<row>]: that game's page, then its Randomize page, with that row selected.
         "randomize" => {
-            if let Some(i) = find(&preview_id) { push.push(game_page(c, &c.lib.games[i])); push.push(crate::randomize::randomize_page(c, &c.lib.games[i])); }
+            let (id, row) = match preview_id.as_deref().and_then(|v| v.split_once('@')) { Some((a, b)) => (Some(a.to_string()), b.parse::<i32>().ok()), None => (preview_id.clone(), None) };
+            if let Some(i) = find(&id) {
+                push.push(game_page(c, &c.lib.games[i]));
+                let mut p = crate::randomize::randomize_page(c, &c.lib.games[i]);
+                if let Some(r) = row { p.sel = r; }
+                push.push(p);
+            }
         }
         "sprites" => push.push(sprites_page(c)),
         "wallpaper" => push.push(wallpaper_page(c, true)),

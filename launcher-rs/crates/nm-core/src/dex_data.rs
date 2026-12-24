@@ -123,7 +123,8 @@ fn evo() -> &'static Evo {
     })
 }
 pub fn species_generation(species: u16) -> u8 { evo().species.get(&species).map_or(0, |s| s.0) }
-fn evolves_from(species: u16) -> u16 { evo().species.get(&species).map_or(0, |s| s.1) }
+/// What it evolves from, 0 for none.
+pub fn evolves_from(species: u16) -> u16 { evo().species.get(&species).map_or(0, |s| s.1) }
 /// What it evolves into, lowest number first.
 pub fn evolves_into(species: u16) -> Vec<u16> {
     let mut v: Vec<u16> = evo().species.iter().filter(|(_, s)| s.1 == species).map(|(k, _)| *k).collect();

@@ -22,8 +22,10 @@ pub fn ui_bridge(args: &str) -> (String, i32) {
 
 fn backups() -> String { config::state().join("save-backups").to_string_lossy().into_owned() }
 fn save_flows() -> bool { std::env::var("NATIVEMONS_TEST_SAVE_FLOWS").as_deref() == Ok("1") }
-/// A game with a Nuzlocke run in progress stays out until the run is finished.
-pub fn move_tools(g: &GameEntry) -> bool { (g.save_tools() || (g.ctr.is_some() && nm_core::ctr3ds_saves::main(g).is_file())) && !nm_core::runs::active(&g.id) }
+/// A game with a Nuzlocke run or a randomized run in progress stays out until the run is finished.
+pub fn move_tools(g: &GameEntry) -> bool {
+    (g.save_tools() || (g.ctr.is_some() && nm_core::ctr3ds_saves::main(g).is_file())) && !nm_core::runs::active(&g.id) && !nm_core::variants::run_active(g) && !nm_core::gb_runs::in_run(g)
+}
 
 /// ResolvePage's choices: move number -> new id ("0" deletes), in the order they were made, and the held item.
 #[derive(Default)]

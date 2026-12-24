@@ -1,9 +1,16 @@
-//! The 3DS randomizer: seeded, reproducible changes to a game's RomFS data (GARC archives) only, never its code.
-//! It reads the player's decrypted dump and returns the changed archives; variants.rs keeps them as a variant.
+//! The randomizer: seeded, reproducible changes to a game's data only, never its code. The 3DS games' RomFS archives
+//! (GARC) are here; the DS games' (NARC) in ds.rs, FireRed, LeafGreen and Emerald in gba.rs, and the games
+//! Gen1Recomp plays (as a mod) in gb.rs. variants.rs keeps a 3DS, DS or GBA run.
 
+pub mod clean;
 pub mod data;
+pub mod ds;
 pub mod garc;
+pub mod gb;
+pub mod gba;
 pub mod lz11;
+pub mod narc;
+pub mod nds;
 pub mod romfs;
 
 use std::io::{Read, Seek};
@@ -209,9 +216,71 @@ pub fn verify<R: Read + Seek>(dump: R, game: &'static Game, files: &[(String, Ve
     Ok(lines)
 }
 
+/// A dump's identity: "part=checksum" for each part randomizers change (data::identity). It reads the game data
+/// archives (Sun and Moon's wild data is about 350 MB), so the library keeps the result per file.
+pub fn identity<R: Read + Seek>(dump: R, game: &'static Game) -> Result<String, String> {
+    let mut fs = romfs::RomFs::open(dump)?;
+    let mut load = |p: &str| -> Result<garc::Garc, String> { garc::Garc::parse(fs.read(p)?).map_err(|e| format!("{} ({})", e, p)) };
+    let set = data::Set {
+        game,
+        personal: load(game.personal)?,
+        levelup: load(game.levelup)?,
+        evolution: load(game.evolution)?,
+        trdata: Some(load(game.trdata)?),
+        trpoke: Some(load(game.trpoke)?),
+        encdata: Some(load(game.encdata)?),
+        statics: match game.statics { Some(p) => Some(load(p)?), None => None },
+        wild: None,
+    };
+    Ok(data::identity(&set).iter().map(|(k, v)| format!("{}={:016x}", k, v)).collect::<Vec<_>>().join(";"))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DumpKind {
+    /// Its data matches a clean dump of its game.
+    Clean,
+    /// It differs from every clean dump known for its game; the parts that differ from the closest one.
+    Randomized(Vec<String>),
+    /// No clean dump of its game is known, or its data couldn't be read: it stays with its game, as before.
+    Unknown,
+}
+
+/// What a 3DS dump is, by its identity against the clean dumps known for its title and revision. A revision with
+/// no known clean identity is Unknown, so it stays with its game.
+pub fn classify(tid: &str, version: u16, identity: &str) -> DumpKind {
+    let known: Vec<&str> = clean::CLEAN.iter().filter(|c| c.0.eq_ignore_ascii_case(tid) && c.1 == version).map(|c| c.2).collect();
+    if known.is_empty() || identity.is_empty() { return DumpKind::Unknown; }
+    if known.contains(&identity) { return DumpKind::Clean; }
+    let parts = |t: &str| t.split(';').filter_map(|p| p.split_once('=')).map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+    let mine = parts(identity);
+    if mine.is_empty() { return DumpKind::Unknown; }
+    let differ = |k: &str| { let kp = parts(k); mine.iter().filter(|(n, v)| !kp.iter().any(|x| &x.0 == n && &x.1 == v)).map(|x| x.0.clone()).collect::<Vec<_>>() };
+    DumpKind::Randomized(known.iter().map(|k| differ(k)).min_by_key(|d| d.len()).unwrap_or_default())
+}
+
+/// A part's name as the player reads it.
+pub fn part_name(part: &str) -> &str {
+    match part { "wild" => "wild Pokemon", "trainers" => "trainers' Pokemon", "gifts" => "gift Pokemon", "types" => "types", "abilities" => "abilities", "evolutions" => "evolutions", x => x }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dumps_are_told_apart_by_their_parts() {
+        let (tid, ver, clean) = clean::CLEAN[0];
+        assert_eq!(classify(tid, ver, clean), DumpKind::Clean);
+        assert_eq!(classify(&tid.to_lowercase(), ver, clean), DumpKind::Clean);
+        let wild_at = clean.find("wild=").unwrap() + 5;
+        let mut changed = clean.to_string();
+        changed.replace_range(wild_at..wild_at + 16, "0123456789abcdef");
+        assert_eq!(classify(tid, ver, &changed), DumpKind::Randomized(vec!["wild".into()]));
+        assert_eq!(classify("0004000000030000", ver, clean), DumpKind::Unknown);
+        assert_eq!(classify(tid, ver, ""), DumpKind::Unknown);
+        assert_eq!(classify(tid, ver + 1, clean), DumpKind::Unknown, "an unlisted revision stays with its game");
+        assert_eq!(classify(tid, ver, "nonsense"), DumpKind::Unknown);
+        assert!(GAMES.iter().all(|g| clean::CLEAN.iter().any(|c| c.0 == g.tid)), "a clean identity for every title");
+    }
     #[test]
     fn options_round_trip() {
         let o = Options { wild: Wild::Global, trainers: false, starters: true, statics: true, types: true, abilities: false, evolutions: true, similar: false, legends: true };

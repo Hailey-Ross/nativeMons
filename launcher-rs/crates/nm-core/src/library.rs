@@ -119,8 +119,10 @@ impl Library {
             if Path::new(folder).is_dir() { files.extend(files_under(folder)); }
         }
         for file in &files {
+            // A run's own files (a 3DS run's RomFS, a DS or GBA run's ROM) are never another dump of its base game.
+            if in_folder(file, &crate::variants::root()) { continue; }
             if is_3ds(file) {
-                if !in_folder(file, &config::state().join("randomized")) { let _ = sort_3ds(&mut list, file); }
+                let _ = lib.sort_3ds(&mut list, file);
                 continue;
             }
             if !is_rom(file) {
@@ -130,7 +132,10 @@ impl Library {
             let _ = lib.sort(&mut list, file, &ext_lower(file), &accepted);
         }
         lib.save_hashes();
-        let mut list = hacks(list, lib.gen1_found);
+        // An engine's copy of a run's ROM (Fulldex's roms folder) isn't a dump of its base game either.
+        let made = crate::variants::rom_hashes();
+        if !made.is_empty() { for g in list.iter_mut() { g.roms.retain(|r| !made.contains(&r.sha1)); } }
+        let mut list = randomized_dumps(hacks(list, lib.gen1_found));
         for g in list.iter_mut() { choose_rom(g); }
         let runs = crate::variants::entries(&list);
         list.extend(runs);
@@ -308,14 +313,17 @@ pub struct Ctr3ds {
     pub title_id: String,
     pub decrypted: bool,
     pub no_crypto_flag: bool,
+    /// The card header's title version: a cartridge revision has its own.
+    pub title_version: u16,
 }
 
 /// A 3DS cartridge dump (NCSD): its title ID and whether it is decrypted, from the headers alone (never hashed).
 pub fn read_ctr(file: &str) -> std::io::Result<Option<Ctr3ds>> {
     let mut f = std::fs::File::open(file)?;
-    let mut h = vec![0u8; 0x200];
+    let mut h = vec![0u8; 0x400];
     if read_full(&mut f, &mut h)? < h.len() || ascii(&h[0x100..0x104]) != "NCSD" { return Ok(None); }
-    let mut r = Ctr3ds { title_id: format!("{:016X}", u64::from_le_bytes(h[0x108..0x110].try_into().unwrap())), decrypted: false, no_crypto_flag: false };
+    let mut r = Ctr3ds { title_id: format!("{:016X}", u64::from_le_bytes(h[0x108..0x110].try_into().unwrap())), decrypted: false, no_crypto_flag: false,
+        title_version: u16::from_le_bytes([h[0x310], h[0x311]]) };
     let part = u32::from_le_bytes(h[0x120..0x124].try_into().unwrap()) as u64 * 0x200;
     let mut n = vec![0u8; 0x200];
     f.seek(SeekFrom::Start(part))?;
@@ -346,14 +354,62 @@ fn in_folder(file: &str, dir: &Path) -> bool {
     norm(file).starts_with(&format!("{}/", norm(&dir.to_string_lossy()).trim_end_matches('/')))
 }
 
-fn sort_3ds(list: &mut [GameEntry], file: &str) -> std::io::Result<()> {
-    let Some(c) = read_ctr(file)? else { return Ok(()) };
-    let Some(g) = list.iter_mut().find(|x| x.ctr.as_ref().is_some_and(|t| t.eq_ignore_ascii_case(&c.title_id))) else { return Ok(()) };
-    let len = std::fs::metadata(file)?.len();
-    let key = format!("ctr-{}-{:x}-{:x}", c.title_id.to_lowercase(), len, last_write_ticks(Path::new(file)));
-    if g.roms.iter().any(|x| x.sha1 == key) { return Ok(()); }
-    g.roms.push(RomFile { file: file.into(), sha1: key, added: creation_ticks(Path::new(file)), encrypted: !c.decrypted, ..Default::default() });
-    Ok(())
+impl Library {
+    fn sort_3ds(&mut self, list: &mut [GameEntry], file: &str) -> std::io::Result<()> {
+        let Some(c) = read_ctr(file)? else { return Ok(()) };
+        let Some(gi) = list.iter().position(|x| x.ctr.as_ref().is_some_and(|t| t.eq_ignore_ascii_case(&c.title_id))) else { return Ok(()) };
+        let len = std::fs::metadata(file)?.len();
+        let ticks = last_write_ticks(Path::new(file));
+        let key = format!("ctr-{}-{:x}-{:x}", c.title_id.to_lowercase(), len, ticks);
+        if list[gi].roms.iter().any(|x| x.sha1 == key) { return Ok(()); }
+        let randomized = if c.decrypted { self.ctr_identity(file, len, ticks, &c.title_id) } else { None };
+        let randomized = randomized.and_then(|id| match crate::randomizer::classify(&c.title_id, c.title_version, &id) { crate::randomizer::DumpKind::Randomized(p) => Some((p, id)), _ => None });
+        list[gi].roms.push(RomFile { file: file.into(), sha1: key, added: creation_ticks(Path::new(file)), encrypted: !c.decrypted, randomized, ..Default::default() });
+        Ok(())
+    }
+    /// A decrypted dump's identity (randomizer::identity), kept with the SHA-1s until the file changes: it reads
+    /// hundreds of MB. "" when its data can't be read.
+    fn ctr_identity(&mut self, file: &str, len: u64, ticks: i64, tid: &str) -> Option<String> {
+        let game = crate::randomizer::game_for(tid)?;
+        let key = format!("identity|{}|{}|{}", file, len, ticks);
+        if let Some(&i) = self.hash_index.get(&key) { return Some(self.hashes[i].1.clone()); }
+        let id = std::fs::File::open(file).map_err(|e| e.to_string()).and_then(|f| crate::randomizer::identity(std::io::BufReader::new(f), game)).unwrap_or_default();
+        self.put_hash(key, id.clone());
+        Some(id)
+    }
+}
+
+/// A randomized 3DS dump becomes a game of its own after its base game: its own saves and its own 3DSrecomp build.
+/// Its id comes from its data, so moving or renaming the file keeps its saves.
+fn randomized_dumps(list: Vec<GameEntry>) -> Vec<GameEntry> {
+    let mut result: Vec<GameEntry> = Vec::new();
+    for mut g in list {
+        let picked: Vec<RomFile> = g.roms.iter().filter(|r| r.randomized.is_some()).cloned().collect();
+        g.roms.retain(|r| r.randomized.is_none());
+        let base = g.clone();
+        result.push(g);
+        for r in picked {
+            let Some((parts, id)) = r.randomized.clone() else { continue };
+            let hex = format!("{:016x}", crate::randomizer::fnv(id.as_bytes()));
+            let id = format!("{}-randomized-{}", base.id, &hex[..6]);
+            if let Some(x) = result.iter_mut().find(|x| x.id == id) {
+                // The same data twice is one game: its oldest file plays.
+                if r.added < x.roms[0].added { x.roms = vec![r]; }
+                continue;
+            }
+            let mut h = base.clone();
+            h.id = id.clone();
+            h.title = format!("{} (randomized dump)", base.title);
+            h.base_id = Some(base.id.clone());
+            h.randomized_dump = Some(parts);
+            h.known_hacks.clear();
+            h.chosen = None;
+            h.roms = vec![r];
+            h.theme.game_id = Some(id);
+            result.push(h);
+        }
+    }
+    result
 }
 
 /// What a file name says besides its base game, such as "Rocket Edition". Tags, region and version words don't count.
@@ -563,6 +619,31 @@ mod tests {
         r.encrypted = true;
         let out = hacks(vec![black(vec![r])], false);
         assert_eq!(out.len(), 1);
+    }
+
+    #[test]
+    fn a_randomized_3ds_dump_is_a_game_of_its_own() {
+        let x = |roms: Vec<RomFile>| GameEntry { id: "x".into(), title: "Pokemon X".into(), console: Some("Nintendo 3DS".into()), ctr: Some("0004000000055D00".into()), roms, ..Default::default() };
+        let rando = |file: &str, id: &str, added: i64| RomFile { file: file.into(), sha1: format!("ctr-{}", file.len()), added, randomized: Some((vec!["trainers".into()], id.into())), ..Default::default() };
+        let clean = RomFile { file: "/roms/Pokemon X.3ds".into(), sha1: "ctr-a".into(), ..Default::default() };
+        let out = randomized_dumps(vec![x(vec![clean.clone(), rando("/roms/X rando.3ds", "trainers=1", 5)])]);
+        assert_eq!(out.len(), 2);
+        assert_eq!((out[0].id.as_str(), out[0].roms.len(), out[0].is_run()), ("x", 1, false));
+        let r = &out[1];
+        assert!(r.id.starts_with("x-randomized-") && r.id.len() == "x-randomized-".len() + 6);
+        assert_eq!((r.title.as_str(), r.base_id.as_deref(), r.is_run(), r.is_variant()), ("Pokemon X (randomized dump)", Some("x"), true, false));
+        assert_eq!(r.randomized_dump, Some(vec!["trainers".to_string()]));
+        // Moved or renamed, the same data keeps the same game (and so its saves); the same data twice is one game.
+        let moved = randomized_dumps(vec![x(vec![rando("/elsewhere/renamed.3ds", "trainers=1", 9), rando("/roms/copy.3ds", "trainers=1", 3)])]);
+        assert_eq!(moved.len(), 2);
+        assert_eq!(moved[1].id, r.id);
+        assert_eq!(moved[1].roms.len(), 1);
+        assert_eq!(moved[1].roms[0].file, "/roms/copy.3ds", "the oldest file");
+        assert!(moved[0].roms.is_empty(), "the base game gets none of them");
+        // Other randomized data is another game.
+        let two = randomized_dumps(vec![x(vec![rando("/a.3ds", "trainers=1", 1), rando("/b.3ds", "trainers=2", 1)])]);
+        assert_eq!(two.len(), 3);
+        assert_ne!(two[1].id, two[2].id);
     }
 
     #[test]

@@ -107,7 +107,7 @@ fn scan_all(stage: Arc<Mutex<String>>, since: std::time::Instant, direct: bool, 
         *stage.lock().unwrap() = "Looking for your games".into();
     }
     let mut lib = match Library::scan(&engines::gen1_cli) {
-        Ok(l) => { saves::recover_switches(&l.games); l }
+        Ok(l) => { saves::recover_switches(&l.games); let _ = nm_core::gb_runs::unlay(); l }
         Err(e) => { err = Some(e.clone()); let mut l = Library::scan(&|_| None).unwrap_or_else(|_| panic!("{}", e)); l.note = e; l }
     };
     mod_defaults(&lib);

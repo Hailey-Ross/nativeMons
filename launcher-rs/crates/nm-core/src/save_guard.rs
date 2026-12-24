@@ -60,7 +60,7 @@ pub fn is_blank(file: &Path) -> bool {
 pub fn problem_for(g: Option<&GameEntry>, file: &Path) -> Option<String> {
     match g {
         // A randomized run's save is the game's own format: it gets the full check.
-        Some(g) if g.is_hack() && !g.is_variant() => {
+        Some(g) if g.is_hack() && !g.is_run() => {
             if !config::mon_bridge().is_file() || is_blank(file) { return None; }
             let (_, code) = bridge(&format!("info \"{}\"", file.display()));
             let r = if code == 0 || (!g.is_ds() && gen3_intact(file)) { None } else { Some("It can't be read.".to_string()) };

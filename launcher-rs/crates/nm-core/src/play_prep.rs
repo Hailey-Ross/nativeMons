@@ -420,7 +420,8 @@ pub fn quick_options(g: &GameEntry) -> String { if g.engine() == "nativeplat" { 
 /// CanQuickStart: Gen1Recomp games, and nativeplat's.
 pub fn can_quick_start(g: &GameEntry) -> bool {
     if !g.playable() { return false; }
-    if g.engine() == "gen1" { return g.imported && g.gen1.is_some(); }
+    // A randomized run's mod goes in just before it starts, so it never waits ready.
+    if g.engine() == "gen1" { return g.imported && g.gen1.is_some() && !crate::gb_runs::on_run(g); }
     g.engine() == "nativeplat" && nativeplat_quick(g) && config::nativeplat().is_file()
 }
 /// nativeplat's quick start presses Start at the Sinnoh games' title timing; the other games' openings differ.

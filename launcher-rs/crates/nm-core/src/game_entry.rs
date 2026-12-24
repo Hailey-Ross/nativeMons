@@ -33,6 +33,8 @@ pub struct RomFile {
     pub clean_ok: bool,
     pub encrypted: bool,
     pub engine_copy: bool,
+    /// A 3DS dump whose game data differs from its game's clean dumps: the parts that differ, and its identity.
+    pub randomized: Option<(Vec<String>, String)>,
 }
 
 impl RomFile {
@@ -77,6 +79,8 @@ pub struct GameEntry {
     pub known_hacks: HashMap<String, [String; 2]>,
     /// A randomized run of its base game (variants.rs): its seed.
     pub variant_seed: Option<String>,
+    /// A randomized 3DS dump found in a ROM folder, listed as a game of its own: the parts it changed.
+    pub randomized_dump: Option<Vec<String>>,
     /// SHA-1s of clean dumps (lower case), for games no engine here verifies.
     pub clean: Vec<String>,
 }
@@ -85,6 +89,8 @@ impl GameEntry {
     pub fn can_verify(&self) -> bool { self.gen1.is_some() || self.nativeplat.is_some() || !self.clean.is_empty() }
     pub fn is_hack(&self) -> bool { self.base_id.is_some() }
     pub fn is_variant(&self) -> bool { self.variant_seed.is_some() }
+    /// Any randomized run: a variant the launcher made, or a randomized dump of the player's own.
+    pub fn is_run(&self) -> bool { self.is_variant() || self.randomized_dump.is_some() }
     pub fn is_ds(&self) -> bool { self.console.as_deref() == Some("Nintendo DS") }
     pub fn chosen_rom(&self) -> Option<&RomFile> { self.chosen.map(|i| &self.roms[i]) }
     pub fn known_hack(&self, sha1: &str) -> Option<&[String; 2]> { self.known_hacks.get(&sha1.to_lowercase()) }
@@ -114,6 +120,8 @@ impl GameEntry {
         if self.on_3ds() { l.push("3ds"); }
         // A romhack only runs on Fulldex: the other engines only take clean copies.
         if let Some(c) = self.chosen_rom() { if self.is_modified(c) && l.contains(&"fulldex") { return vec!["fulldex"]; } }
+        // A randomized run's save plays randomized only on Gen1Recomp.
+        if l.len() > 1 && l.contains(&"gen1") && crate::gb_runs::on_run(self) { return vec!["gen1"]; }
         l
     }
     pub fn engine(&self) -> String {

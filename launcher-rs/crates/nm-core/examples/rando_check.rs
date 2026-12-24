@@ -17,6 +17,40 @@ fn main() {
         match nm_core::variants::create(g, &Options::default(), seed) { Ok(v) => println!("made {}\n{}", v.id, v.summary.join("\n")), Err(e) => { eprintln!("{}", e); std::process::exit(1) } }
         return;
     }
+    if a.first().map(String::as_str) == Some("--identity") {
+        // --identity <dump>...: each dump's identity, how long it took, and what it is against the clean list.
+        for d in &a[1..] {
+            let ctr = nm_core::library::read_ctr(d).expect("read").expect("not a 3DS dump");
+            let Some(game) = randomizer::game_for(&ctr.title_id) else { println!("{} not supported", ctr.title_id); continue };
+            let t = std::time::Instant::now();
+            let id = randomizer::identity(open(d), game).expect("identity");
+            println!("{} {:.1}s {:?}\n    (\"{}\", {}, \"{}\"),", ctr.title_id, t.elapsed().as_secs_f32(), randomizer::classify(&ctr.title_id, ctr.title_version, &id), ctr.title_id, ctr.title_version, id);
+        }
+        return;
+    }
+    if a.first().map(String::as_str) == Some("--make-dump") {
+        // --make-dump <clean dump> <out.3ds> [seed]: a copy of the dump with trainers, types and abilities randomized,
+        // written over the archives in place (those keep their length), as a tool that patches a dump would.
+        use std::io::{Seek, SeekFrom, Write};
+        let (dump, out) = (&a[1], &a[2]);
+        let seed = a.get(3).and_then(|s| randomizer::parse_seed(s)).unwrap_or(0x4E4D_2026);
+        let ctr = nm_core::library::read_ctr(dump).expect("read").expect("not a 3DS dump");
+        let game = randomizer::game_for(&ctr.title_id).expect("not a supported title");
+        let opts = Options { wild: Wild::Off, trainers: true, starters: false, statics: false, types: true, abilities: true, evolutions: false, similar: true, legends: false };
+        let made = randomizer::randomize(open(dump), game, &opts, seed).expect("randomize");
+        let fs = RomFs::open(open(dump)).expect("romfs");
+        std::fs::copy(dump, out).expect("copy");
+        let mut f = std::fs::OpenOptions::new().write(true).open(out).expect("open copy");
+        for m in &made.files {
+            let (at, len) = fs.place(&m.path).expect("place");
+            assert_eq!(len as usize, m.data.len(), "{} changed length", m.path);
+            f.seek(SeekFrom::Start(at)).unwrap();
+            f.write_all(&m.data).unwrap();
+            println!("wrote {} ({} bytes) at {:#x}", m.path, len, at);
+        }
+        for l in &made.summary { println!("  {}", l); }
+        return;
+    }
     if a.first().map(String::as_str) == Some("--probe") {
         // --probe <dump> <romfs path> [entries]: an archive's size, then each listed entry's file lengths and first bytes.
         let mut fs = RomFs::open(open(&a[1])).expect("romfs");

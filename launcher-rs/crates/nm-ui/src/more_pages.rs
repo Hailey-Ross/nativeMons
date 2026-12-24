@@ -12,7 +12,7 @@ fn themed(title: &str, g: &GameEntry) -> Page { let mut p = Page::new(title); p.
 fn file_name(f: &str) -> String { std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() }
 
 /// Recomp.HintsFile / HintCount: Zakuro's findings beside the game's build.
-fn hints_file(g: &GameEntry) -> std::path::PathBuf { nm_core::recomp::dir().join(format!("{}.hints", g.ctr.as_deref().unwrap_or("").to_uppercase())) }
+fn hints_file(g: &GameEntry) -> std::path::PathBuf { nm_core::recomp::hints_file(g) }
 /// What the page offers: the findings worth sharing once they were checked, else all of them.
 pub fn hint_count(g: &GameEntry) -> usize {
     nm_core::recomp::useful_count(g).unwrap_or_else(|| std::fs::read_to_string(hints_file(g)).map(|t| t.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).count()).unwrap_or(0))

@@ -35,8 +35,10 @@ fn ctr(g: &GameEntry) -> String { g.ctr.as_deref().unwrap_or("").to_uppercase() 
 fn plain(g: &GameEntry) -> String { g.ctr_plain_rom.clone().unwrap_or_default() }
 fn s(p: &Path) -> String { p.display().to_string() }
 fn plus(p: &Path, suffix: &str) -> PathBuf { PathBuf::from(format!("{}{}", p.display(), suffix)) }
-pub fn library_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.{}", ctr(g), std::env::consts::DLL_EXTENSION)) }
-fn stamp_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.txt", ctr(g))) }
+/// A randomized dump gets a build of its own, so its findings (beside its build) never mix with its game's.
+fn key(g: &GameEntry) -> String { if g.randomized_dump.is_some() { format!("{}-{}", ctr(g), g.id) } else { ctr(g) } }
+pub fn library_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.{}", key(g), std::env::consts::DLL_EXTENSION)) }
+fn stamp_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.txt", key(g))) }
 pub fn built(g: &GameEntry) -> bool { g.ctr.is_some() && library_of(g).is_file() && stamp_of(g).is_file() }
 fn work() -> PathBuf { dir().join("work") }
 fn cache() -> PathBuf { dir().join("cache") }
@@ -101,11 +103,14 @@ pub fn check_findings(g: &GameEntry) {
 }
 fn useful_mark(g: &GameEntry) -> String { useful_count(g).map(|n| n.to_string()).unwrap_or_default() }
 /// After a session: ask to share once the findings grew by IMPROVE_AFTER since the last answer.
+/// A randomized run's findings are never shared: its data, and maybe its code, aren't the game's.
+pub fn may_share(g: &GameEntry) -> bool { !g.is_run() }
+pub const RUN_NOT_SHARED: &str = "A randomized run's findings aren't shared: its game data isn't the original's.";
 pub fn ask_to_share() -> bool { config::read("zakuro-share-ask.txt", "on") != "never" }
 pub fn set_ask_to_share(on: bool) { config::write("zakuro-share-ask.txt", if on { "on" } else { "never" }); }
 /// Runs the prune (slow): only off the UI thread.
 pub fn should_ask_share(g: &GameEntry) -> bool {
-    if g.is_variant() { return false; }
+    if !may_share(g) { return false; }
     let last = config::read(&format!("zakuro-share-answered-{}.txt", g.id), "0").parse::<i32>().unwrap_or(0);
     if !ask_to_share() || hint_count(g) - last < IMPROVE_AFTER { return false; }
     let shared = config::read(&format!("zakuro-share-useful-{}.txt", g.id), "0").parse::<usize>().unwrap_or(0);
@@ -117,8 +122,8 @@ pub fn answered(g: &GameEntry) {
 }
 /// Zakuro also writes down jumps into the middle of code the build has, which no build can use: 3dsrecomp skips hints
 /// inside functions it already found. The findings worth sharing are what the same prune the shared lists get keeps.
-fn useful_file(g: &GameEntry) -> PathBuf { dir().join(format!("{}.useful.hints", ctr(g))) }
-fn useful_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.useful.of", ctr(g))) }
+fn useful_file(g: &GameEntry) -> PathBuf { dir().join(format!("{}.useful.hints", key(g))) }
+fn useful_of(g: &GameEntry) -> PathBuf { dir().join(format!("{}.useful.of", key(g))) }
 fn read_useful(g: &GameEntry) -> Option<Vec<String>> {
     if std::fs::read_to_string(useful_of(g)).ok()?.trim() != hint_count(g).to_string() { return None; }
     let re = regex::Regex::new("^[0-9A-Fa-f]{8}$").unwrap();
@@ -156,6 +161,7 @@ pub fn share_versions() -> String {
 }
 /// The addresses alone, for sharing: one per line. .txt, since GitHub refuses a .hints attachment.
 pub fn share_file(g: &GameEntry, code_id: &str) -> Result<PathBuf, String> {
+    if !may_share(g) { return Err(RUN_NOT_SHARED.into()); }
     let keep = useful_hints(g)?;
     if keep.is_empty() { return Err(NOTHING_TO_SHARE.into()); }
     let to = dir().join("share").join(format!("{}.hints.txt", code_id));
@@ -169,7 +175,7 @@ pub const NOTHING_TO_SHARE: &str = "There's nothing to share: every place Zakuro
 const HINTS_BRANCH: &str = "https://raw.githubusercontent.com/Hailey-Ross/zakuro/nativemons-hints/";
 pub fn shared_dir() -> PathBuf { dir().join("shared-hints") }
 fn packaged_hints() -> PathBuf { zakuro_dir().join("hints") }
-fn code_id_file(g: &GameEntry) -> PathBuf { dir().join(format!("{}.codeid", ctr(g))) }
+fn code_id_file(g: &GameEntry) -> PathBuf { dir().join(format!("{}.codeid", key(g))) }
 pub fn known_code_id(g: &GameEntry) -> Option<String> { std::fs::read_to_string(code_id_file(g)).ok().map(|t| t.trim().to_string()) }
 /// Worked out once per built game, off the window's thread: it reads the dump.
 pub fn learn_code_id(g: &GameEntry) {
@@ -516,6 +522,23 @@ mod tests {
         let mut psi = StartInfo::new("tool.exe", "build \"a\"");
         psi.idle = Some(mask_of(14));
         assert_eq!(proc::dry_line("Building Pokemon X", &psi, false), "Building Pokemon X | tool.exe | build \"a\" |  |  | idle 3FFF");
+    }
+    /// A randomized dump has its own build, stamp and findings, so playing it never adds to its game's list; no run shares.
+    #[test]
+    fn a_randomized_dump_keeps_its_findings_apart() {
+        let _turn = crate::config::state_test_lock();
+        let x = GameEntry { id: "x".into(), ctr: Some("0004000000055D00".into()), ..Default::default() };
+        let r = GameEntry { id: "x-randomized-abc123".into(), base_id: Some("x".into()), randomized_dump: Some(vec!["wild".into()]), ..x.clone() };
+        for (a, b) in [(library_of(&x), library_of(&r)), (hints_file(&x), hints_file(&r)), (stamp_of(&x), stamp_of(&r)), (useful_file(&x), useful_file(&r)), (code_id_file(&x), code_id_file(&r))] {
+            assert_ne!(a, b);
+            assert_eq!(a.parent(), b.parent());
+        }
+        assert_eq!(hints_file(&r).file_name().unwrap().to_string_lossy(), "0004000000055D00-x-randomized-abc123.hints");
+        let v = GameEntry { id: "x-random-abc123".into(), variant_seed: Some("00ABC123".into()), ..x.clone() };
+        assert_eq!(library_of(&v), library_of(&x), "a variant plays its game's build");
+        assert!(may_share(&x) && !may_share(&r) && !may_share(&v));
+        assert!(!should_ask_share(&r) && !should_ask_share(&v));
+        assert_eq!(share_file(&r, "0004000000055D00-1"), Err(RUN_NOT_SHARED.to_string()));
     }
     /// A first build (code id not known yet) that took in a shared list stamps that list's key, so it isn't "old".
     #[test]

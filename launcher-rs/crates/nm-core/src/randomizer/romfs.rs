@@ -82,6 +82,8 @@ impl<R: Read + Seek> RomFs<R> {
         for d in dirs { dir = self.child_dir(dir, d)?; }
         self.file_in(dir, last)
     }
+    /// Where a file's bytes sit in the dump itself: (offset, size).
+    pub fn place(&self, path: &str) -> Option<(u64, u64)> { self.find(path).map(|(at, len)| (self.data_at + at, len)) }
     pub fn read(&mut self, path: &str) -> Result<Vec<u8>, String> {
         let (at, len) = self.find(path).ok_or_else(|| format!("The dump has no {}.", path))?;
         if len > 768 << 20 { return Err(format!("{} is too big to be game data.", path)); }

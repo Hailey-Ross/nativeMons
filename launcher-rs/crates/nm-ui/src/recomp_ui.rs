@@ -180,6 +180,7 @@ impl Launcher {
     /// The game page's Share: the findings checked first, off the UI thread; the page only when some are worth sharing.
     pub fn share_checked(&mut self, id: &str) {
         let Some(g) = self.game(id) else { return };
+        if !recomp::may_share(&g) { self.show_text("Not shared", recomp::RUN_NOT_SHARED); return; }
         let id = id.to_string();
         if self.hooks.replay { self.push_game(&id, |_, g| crate::more_pages::share_hints_page(g, false)); return; }
         let gw = g.clone();
@@ -193,6 +194,7 @@ impl Launcher {
     /// and gets the C# replay's receipt.
     pub fn share_send(&mut self, id: &str) {
         let Some(g) = self.game(id) else { return };
+        if !recomp::may_share(&g) { self.show_text("Not shared", recomp::RUN_NOT_SHARED); return; }
         let replay = self.hooks.replay;
         let (title, gw) = (g.title.clone(), g.clone());
         self.busy("Sending your list", move || {
@@ -214,6 +216,7 @@ impl Launcher {
     /// ShareHintsPage's GitHub way: the list as a file, Explorer on it, and the issue form in the browser.
     pub fn share_github(&mut self, id: &str) {
         let Some(g) = self.game(id) else { return };
+        if !recomp::may_share(&g) { self.show_text("Not shared", recomp::RUN_NOT_SHARED); return; }
         let replay = self.hooks.replay;
         let gw = g.clone();
         self.busy("Preparing the list", move || {

@@ -16,6 +16,7 @@ pub mod bindings;
 pub mod engines;
 pub mod game_entry;
 pub mod game_options;
+pub mod gb_runs;
 pub mod if_dex;
 pub mod library;
 pub mod mod_index;

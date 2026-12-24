@@ -176,6 +176,7 @@ impl Launcher {
     /// OpenInOpenHome: OpenHome takes no file on its command line, so the save's path goes on the clipboard.
     pub fn open_in_openhome(&mut self, id: &str) {
         if self.note_flow("OpenInOpenHome") { return; }
+        if self.game(id).is_some_and(|g| nm_core::runs::active(&g.id) || nm_core::variants::run_active(&g) || nm_core::gb_runs::in_run(&g)) { return; }
         self.with_program(id, "openhome-path.txt", "Where is OpenHome? (github.com/andrewbenington/OpenHome/releases)", "OpenHome|OpenHome*.exe|Programs (*.exe)|*.exe", true);
     }
     fn with_program(&mut self, id: &str, setting: &'static str, ask: &str, filter: &str, home: bool) {

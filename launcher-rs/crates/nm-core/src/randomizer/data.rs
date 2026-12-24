@@ -70,7 +70,7 @@ pub fn wild_changes(print: &WildPrint, now: &Garc) -> usize {
 }
 
 /// Legendary, Mythical and Ultra Beast Pokemon (national numbers).
-const LEGENDS: &[u16] = &[144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
+pub(super) const LEGENDS: &[u16] = &[144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
     480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649,
     716, 717, 718, 719, 720, 721, 772, 773, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807];
 /// Sun and Moon's story Pokemon, kept as they are so the story's scenes still match.
@@ -79,7 +79,7 @@ const STORY: &[u16] = &[789, 790, 791, 792, 800];
 /// Disguise, Battle Bond, Power Construct, Comatose, RKS System): those Pokemon keep theirs, and nobody else gets them.
 pub const FORM_ABILITIES: &[u8] = &[59, 121, 161, 176, 197, 208, 209, 210, 211, 213, 225];
 /// Never handed out: Shadow Tag, Wonder Guard, Arena Trap, and the form abilities.
-const NOT_GIVEN: &[u8] = &[23, 25, 71];
+pub(super) const NOT_GIVEN: &[u8] = &[23, 25, 71];
 const TYPES: u8 = 18;
 
 fn put16(d: &mut [u8], at: usize, v: u16) { d[at..at + 2].copy_from_slice(&v.to_le_bytes()); }
@@ -141,17 +141,17 @@ fn read_info(set: &Set) -> Result<Info, String> {
 }
 
 /// Picks replacements from a pool, by similar strength when asked.
-struct Picker<'a> {
-    pool: Vec<u16>,
-    bst: &'a [u16],
-    similar: bool,
+pub(super) struct Picker<'a> {
+    pub(super) pool: Vec<u16>,
+    pub(super) bst: &'a [u16],
+    pub(super) similar: bool,
 }
 fn picker<'a>(info: &'a Info, opts: &Options) -> Picker<'a> {
     let pool = (1..=info.max).filter(|s| opts.legends || !LEGENDS.contains(s)).collect();
     Picker { pool, bst: &info.bst, similar: opts.similar }
 }
 impl Picker<'_> {
-    fn pick(&self, rng: &mut Rng, old: u16, avoid: &HashSet<u16>) -> u16 {
+    pub(super) fn pick(&self, rng: &mut Rng, old: u16, avoid: &HashSet<u16>) -> u16 {
         let b = self.bst.get(old as usize).copied().unwrap_or(0) as i32;
         let mut cands: Vec<u16> = self.pool.clone();
         if self.similar && b > 0 {
@@ -507,6 +507,28 @@ pub fn check(game: &'static Game, path: &str, before: &Set, new: &[u8]) -> Resul
     Ok(())
 }
 
+/// One checksum per part a randomizer changes, from the values alone (species, types, abilities), so a dump whose
+/// parts differ from a clean dump's was changed there. Every archive of the set must be read.
+pub fn identity(set: &Set) -> Vec<(&'static str, u64)> {
+    let g = set.game;
+    let sum = |v: Vec<u16>| super::fnv(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>());
+    let personal: Vec<&[u8]> = (0..set.personal.len().saturating_sub(1)).filter_map(|i| set.personal.file(i)).filter(|e| e.len() > 0x1A).collect();
+    let mut out = vec![
+        ("types", sum(personal.iter().flat_map(|e| [e[6] as u16, e[7] as u16]).collect())),
+        ("abilities", sum(personal.iter().flat_map(|e| e[0x18..0x1B].iter().map(|&a| a as u16)).collect())),
+        ("evolutions", sum(evo_targets(g, &set.evolution).iter().map(|&(_, b)| get16(&set.evolution.data, b + 4)).collect())),
+    ];
+    if let (Some(td), Some(tp)) = (&set.trdata, &set.trpoke) {
+        out.push(("trainers", sum(trainer_mons(g, td, tp).0.iter().flatten().map(|m| get16(&tp.data, m.species) & 0x7FF).collect())));
+    }
+    if let Some(e) = &set.encdata {
+        let z = zones(g, e);
+        out.push(("wild", sum(z.areas.iter().flatten().map(|s| get16(&z.files[s[0].0].1, s[0].1) & 0x7FF).collect())));
+    }
+    if let Some(st) = &set.statics { out.push(("gifts", sum(static_spots(st).iter().map(|x| get16(&st.data, x.0)).collect()))); }
+    out
+}
+
 /// Wild data: the same entries; every file outside the zone or area files byte for byte the same; those files the
 /// same once unpacked, but for their slots' species, which stay empty where they were empty and real elsewhere.
 fn check_wild(game: &Game, print: &WildPrint, now: &Garc) -> Result<(), String> {
@@ -792,6 +814,25 @@ mod tests {
             let first = &z.areas[0];
             assert_eq!(get16(&z.files[first[0][0].0].1, first[0][0].1), get16(&z.files[first[1][0].0].1, first[1][0].1));
             assert_eq!(get16(&z.files[first[3][0].0].1, first[3][0].1), 0);
+        }
+    }
+    #[test]
+    fn identity_names_each_randomized_part() {
+        let clean = super::identity(&set());
+        assert_eq!(clean.iter().map(|x| x.0).collect::<Vec<_>>(), ["types", "abilities", "evolutions", "trainers", "wild", "gifts"]);
+        assert_eq!(super::identity(&set()), clean);
+        let off = Options { wild: Wild::Off, trainers: false, starters: false, statics: false, types: false, abilities: false, evolutions: false, similar: false, legends: false };
+        for (opts, want) in [
+            (Options { wild: Wild::PerArea, ..off.clone() }, vec!["wild"]),
+            (Options { trainers: true, ..off.clone() }, vec!["trainers"]),
+            (Options { types: true, abilities: true, ..off.clone() }, vec!["types", "abilities"]),
+            (Options { evolutions: true, starters: true, ..off.clone() }, vec!["evolutions", "gifts"]),
+        ] {
+            let mut s = set();
+            run(&mut s, &opts, 8).unwrap();
+            let now = super::identity(&s);
+            let changed: Vec<&str> = now.iter().zip(&clean).filter(|(a, b)| a.1 != b.1).map(|x| x.0 .0).collect();
+            assert_eq!(changed, want, "{:?}", opts);
         }
     }
     #[test]

@@ -358,27 +358,33 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
             .run({ let id = id(); move |l| { config::write(&format!("zakuro-60fps-{}.txt", id), if fps { "off" } else { "on" }); l.rebuild_game(&id, true, game_page); } }));
         let mods = nm_core::ctr3ds_saves::emu_data(&emu3ds::ZAKURO).join("mods").join(g.ctr.as_deref().unwrap_or("").to_uppercase());
         // A randomized run lays its own files there while it plays, so the folder belongs to the original game.
-        if !g.is_variant() {
+        if !g.is_run() {
             p.items.push(Item::new("Zakuro mods folder", "", true).icon('\u{E8B7}').info("Mods for this game, laid out as for Luma3DS and Azahar (romfs, exefs, code.ips). Cheats are in the game's menu: Esc, then Cheats.")
                 .run(move |l| { let _ = std::fs::create_dir_all(&mods); l.effects.push(crate::input::Effect::OpenFolder(mods.display().to_string())); }));
         }
         // Checked findings once the prune ran; a list of none worth sharing offers nothing.
         let found = recomp::useful_count(g).map_or(recomp::hint_count(g), |n| n as i32);
-        if found > 0 && !g.is_variant() {
+        if found > 0 && recomp::may_share(g) {
             p.items.push(Item::new("Share Zakuro findings", "", true).icon('\u{E72D}').info(&format!("Zakuro found {} places in its code that its build didn't cover. Sharing them helps everyone's builds of this game run faster.", found))
                 .run({ let id = id(); move |l| l.share_checked(&id) }));
         }
     }
-    if crate::randomize::can_randomize(g) {
-        p.items.push(Item::new("Randomize", "", true).icon('\u{E8AB}').info(&format!("Start a randomized run of {}: new wild Pokemon, trainers and more from a seed, as a game of its own with its own saves.", g.title))
+    if crate::randomize::can_randomize_any(g) {
+        let how = match (crate::randomize::can_randomize(g), crate::randomize::can_randomize_gb(g)) {
+            (true, true) => "on Fulldex as a game of its own, or on Gen1Recomp as a save of its own",
+            (false, true) => "as a save of its own that plays on Gen1Recomp",
+            _ => "as a game of its own with its own saves",
+        };
+        p.items.push(Item::new("Randomize", "", true).icon('\u{E8AB}').info(&format!("Start a randomized run of {}: new wild Pokemon, trainers and more from a seed, {}.", g.title, how))
             .run({ let id = id(); move |l| l.push_game(&id, crate::randomize::randomize_page) }));
     }
-    if g.is_variant() { p.items.extend(crate::randomize::variant_items(g)); }
+    if g.is_run() { p.items.extend(crate::randomize::run_items(g)); }
+    p.items.extend(crate::randomize::gb_run_items(g));
     if g.roms.len() > 1 && !g.is_variant() {
         let chosen = g.chosen_rom().map(|r| file_name(&r.file)).unwrap_or_default();
         p.items.push(Item::new(&format!("ROM version: {}", label_of(g, g.chosen)), "", true).icon('\u{E8B7}').info(&format!("{} different dumps of this game were found. {} is in use.", g.roms.len(), chosen)).run({ let id = id(); move |l| l.push_game(&id, |_, g| roms_page(g)) }));
     }
-    if g.is_hack() && !g.is_variant() {
+    if g.is_hack() && !g.is_run() {
         let base = c.lib.games.iter().find(|x| Some(&x.id) == g.base_id.as_ref());
         let of = base.map(|b| b.title.clone()).unwrap_or_else(|| g.base_id.clone().unwrap_or_default());
         let file = g.chosen_rom().map(|r| format!(" ({})", file_name(&r.file))).unwrap_or_default();
@@ -403,7 +409,10 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
     p.items.push(Item::new("Save backups", "Checked copies you can go back to.", true).icon('\u{E81C}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::save_pages::backups_page(g)) }));
     p.items.push(Item::new("Export save", "Send it to a 3DS, flash cart or emulator.", true).icon('\u{E898}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::save_pages::export_page(g)) }));
     p.items.push(Item::new("Open in PKHeX", "View or edit this game's save in PKHeX.", true).icon('\u{E70F}').run({ let id = id(); move |l| l.open_in_pkhex(&id) }));
-    p.items.push(Item::new("Open in OpenHome", "Move Pokemon across games and generations in OpenHome.", true).icon('\u{E8AB}').run({ let id = id(); move |l| l.open_in_openhome(&id) }));
+    let rando = nm_core::variants::run_active(g) || nm_core::gb_runs::in_run(g);
+    let nuz = nm_core::runs::active(&g.id);
+    let home_note = if rando { "Off until you mark this randomized run finished." } else if nuz { "Off until your Nuzlocke run ends." } else { "Move Pokemon across games and generations in OpenHome." };
+    p.items.push(Item::new("Open in OpenHome", home_note, !rando && !nuz).icon('\u{E8AB}').run({ let id = id(); move |l| l.open_in_openhome(&id) }));
     if engine == "gen1" { p.items.push(Item::new("Bring back the edited save", "Takes the save you edited in PKHeX. Your older save slots stay.", true).icon('\u{E896}').run({ let id = id(); move |l| l.bring_back(&id) })); }
     if g.imported && g.gen1_rom.is_some() { p.items.push(Item::new("Prepare again", "Rebuilds the game data from your ROM. Saves are kept.", true).icon('\u{E72C}').run({ let id = g.id.clone(); move |l| if let Some(g) = l.game(&id) { l.import(&g, None) } })); }
     if engine == "fulldex" && nm_core::library::needs_patch(g.fulldex_rom.as_deref()) { p.items.push(Item::new("Patch this ROM", "It won't load until its secure area is decrypted.", true).icon('\u{E90F}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::more_pages::patch_page(g, false)) })); }
@@ -834,11 +843,13 @@ pub fn engine_page(g: &GameEntry) -> Page {
     let engine = g.engine();
     let engines = g.engines();
     let in_run = shares(g) && nm_core::runs::active(&g.id);
-    let share = (shares(g) && !in_run) || g.port.is_some() || g.nativeplat.is_some();
+    let in_rando = shares(g) && nm_core::variants::run_active(g);
+    let share = (shares(g) && !in_run && !in_rando) || g.port.is_some() || g.nativeplat.is_some();
     let mut p = Page::new("Engine");
     p.theme = Some(theme_of(g));
     p.fit_body = true;
-    p.body = Some(format!("Choose what plays {}.{}", g.title, if in_run { " Sharing one save between them is off during your Nuzlocke run, so keep to one engine until it's finished." } else if share { " They all share one save." } else { "" }));
+    p.body = Some(format!("Choose what plays {}.{}", g.title, if in_run { " Sharing one save between them is off during your Nuzlocke run, so keep to one engine until it's finished." }
+        else if in_rando { " Sharing one save between them is off during this randomized run, so keep to one engine until you mark it finished." } else if share { " They all share one save." } else { "" }));
     for e in &engines {
         let inuse = *e == engine;
         p.items.push(Item::new(&format!("{}{}", engine_short(e, Some(g)), if inuse { ": In use" } else { "" }), "", true).icon('\u{E72C}')
