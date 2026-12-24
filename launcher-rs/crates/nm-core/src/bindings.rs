@@ -1,5 +1,5 @@
 //! Per-game controller buttons: which pad input presses each console button. Stored as state/controls/<game>.txt
-//! (action=input, SDL gamepad names); no file means the engine's own map. Each engine's settings writer asks `wanted`.
+//! (action=input, SDL gamepad names); no file means Settings' button layout (state/button-layout.txt), or the engine's own map. Each engine's settings writer asks `wanted`.
 use crate::config;
 use crate::game_entry::GameEntry;
 use std::path::PathBuf;
@@ -41,15 +41,48 @@ pub fn default_input(a: &str) -> &'static str {
     }
 }
 
+/// Settings' button layout for every game: where A, B, X and Y sit on the pad, and the names shown for its buttons.
+/// A game's own map still wins. Engine: no map unless a game has its own (as before layouts).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Layout { #[default] Engine, Nintendo, Xbox, NintendoSwapped }
+pub const LAYOUTS: [Layout; 4] = [Layout::Engine, Layout::Nintendo, Layout::Xbox, Layout::NintendoSwapped];
+impl Layout {
+    fn key(self) -> &'static str { match self { Layout::Engine => "engine", Layout::Nintendo => "nintendo", Layout::Xbox => "xbox", Layout::NintendoSwapped => "nintendo-ab" } }
+    pub fn from_key(k: &str) -> Layout { LAYOUTS.into_iter().find(|l| l.key() == k.trim()).unwrap_or_default() }
+    pub fn name(self) -> &'static str { match self { Layout::Engine => "Each engine's own", Layout::Nintendo => "Nintendo", Layout::Xbox => "Xbox", Layout::NintendoSwapped => "Nintendo, A and B swapped" } }
+    pub fn next(self) -> Layout { LAYOUTS[(LAYOUTS.iter().position(|l| *l == self).unwrap_or(0) + 1) % LAYOUTS.len()] }
+    /// The pad input a console button starts on. Nintendo: by position, as on the console (A on the right).
+    pub fn input(self, action: &str) -> &'static str {
+        match (self, action) {
+            (Layout::Nintendo, "a") => "b", (Layout::Nintendo, "b") => "a",
+            (Layout::Nintendo | Layout::NintendoSwapped, "x") => "y", (Layout::Nintendo | Layout::NintendoSwapped, "y") => "x",
+            _ => default_input(action),
+        }
+    }
+    /// The button names shown: the layout's, or the connected controller's for the engine's own.
+    pub fn family(self, detected: Family) -> Family {
+        match self { Layout::Engine => detected, Layout::Xbox => Family::Xbox, Layout::Nintendo | Layout::NintendoSwapped => Family::Nintendo }
+    }
+}
+pub fn layout() -> Layout { Layout::from_key(&config::read("button-layout.txt", "engine")) }
+pub fn set_layout(l: Layout) { config::write("button-layout.txt", l.key()); crate::report::count("controls.changed"); }
+/// Every action on the layout's input.
+pub fn layout_map(actions: &[&str], l: Layout) -> Vec<(String, String)> { actions.iter().map(|a| (a.to_string(), l.input(a).to_string())).collect() }
+
 fn file(g: &GameEntry) -> PathBuf { config::state().join("controls").join(format!("{}.txt", g.id)) }
-/// The game's own map, every action filled in, or None for the engine's.
+/// The game's own map, every action filled in (missing ones from the layout), or None for the layout's.
 pub fn load(g: &GameEntry) -> Option<Vec<(String, String)>> {
     let t = std::fs::read_to_string(file(g)).ok()?;
     let set: Vec<(String, String)> = config::lines(&t).iter().filter_map(|l| l.split_once('=')).filter(|(_, v)| INPUTS.contains(v) || *v == "none").map(|(k, v)| (k.trim().to_string(), v.trim().to_string())).collect();
     if set.is_empty() { return None; }
-    Some(actions(g).iter().map(|a| (a.to_string(), set.iter().find(|(k, _)| k == a).map_or(default_input(a).to_string(), |(_, v)| v.clone()))).collect())
+    let l = layout();
+    Some(actions(g).iter().map(|a| (a.to_string(), set.iter().find(|(k, _)| k == a).map_or(l.input(a).to_string(), |(_, v)| v.clone()))).collect())
 }
-pub fn starting_map(g: &GameEntry) -> Vec<(String, String)> { load(g).unwrap_or_else(|| actions(g).iter().map(|a| (a.to_string(), default_input(a).to_string())).collect()) }
+/// The map the engine gets: the game's own, else the layout's (None: the engine's own).
+pub fn in_use(g: &GameEntry) -> Option<Vec<(String, String)>> {
+    load(g).or_else(|| match layout() { Layout::Engine => None, l => Some(layout_map(actions(g), l)) })
+}
+pub fn starting_map(g: &GameEntry) -> Vec<(String, String)> { in_use(g).unwrap_or_else(|| layout_map(actions(g), Layout::Engine)) }
 pub fn save(g: &GameEntry, map: &[(String, String)]) -> std::io::Result<()> {
     std::fs::create_dir_all(file(g).parent().unwrap())?;
     config::write_all_lines(&file(g), &map.iter().map(|(a, i)| format!("{}={}", a, i)).collect::<Vec<_>>())
@@ -117,7 +150,7 @@ pub fn engine_value(kind: &str, input: &str) -> String {
 /// The engine's settings for this game's map (key, value), or None to keep the engine's own.
 pub fn wanted(g: &GameEntry) -> Option<Vec<(String, String)>> {
     let k = kind(g)?;
-    Some(load(g)?.into_iter().filter(|(_, i)| i != "none" || k == "fulldex").map(|(a, i)| (engine_key(k, &a), engine_value(k, &i))).collect())
+    Some(in_use(g)?.into_iter().filter(|(_, i)| i != "none" || k == "fulldex").map(|(a, i)| (engine_key(k, &a), engine_value(k, &i))).collect())
 }
 
 /// The engine's settings as they were before a game's map went in (one file per engine), so they come back after.
@@ -179,5 +212,46 @@ mod tests {
         assert_eq!(engine_value("nativeplat", "dpup"), "dpup");
         assert_eq!(engine_value("azahar", "start"), "\"api:controller,button:6,engine:sdl,guid:0,maptype:all,port:0\"");
         assert_eq!(engine_key("azahar", "zl"), "profiles\\1\\button_zl");
+    }
+    #[test]
+    fn layouts_place_the_face_buttons() {
+        let face = ["a", "b", "x", "y", "start"];
+        assert_eq!(layout_map(&face, Layout::Xbox), m(&[("a", "a"), ("b", "b"), ("x", "x"), ("y", "y"), ("start", "start")]));
+        assert_eq!(layout_map(&face, Layout::Nintendo), m(&[("a", "b"), ("b", "a"), ("x", "y"), ("y", "x"), ("start", "start")]));
+        assert_eq!(layout_map(&face, Layout::NintendoSwapped), m(&[("a", "a"), ("b", "b"), ("x", "y"), ("y", "x"), ("start", "start")]));
+        assert_eq!(layout_map(&face, Layout::Engine), layout_map(&face, Layout::Xbox));
+        // Nintendo names on the Nintendo layout: A on the console is A on the pad.
+        assert_eq!(input_label(Layout::Nintendo.input("a"), Layout::Nintendo.family(Family::Xbox)), "A");
+        assert_eq!(Layout::Engine.family(Family::PlayStation), Family::PlayStation);
+        assert_eq!(Layout::Xbox.family(Family::Nintendo), Family::Xbox);
+        for l in LAYOUTS { assert_eq!(Layout::from_key(l.key()), l); }
+        assert_eq!(Layout::from_key("nonsense"), Layout::Engine);
+        assert_eq!(Layout::NintendoSwapped.next(), Layout::Engine);
+    }
+    #[test]
+    fn layout_read_write_and_a_rebind_wins() {
+        let _turn = crate::config::state_test_lock();
+        std::env::set_var("NATIVEMONS_STATE", std::env::temp_dir().join(format!("nm-submit-{}", std::process::id())));
+        let g = GameEntry { id: "layout-test".into(), ..Default::default() };
+        let _ = std::fs::create_dir_all(config::state());
+        reset(&g);
+        set_layout(Layout::Engine);
+        assert_eq!(layout(), Layout::Engine);
+        assert_eq!(in_use(&g), None);
+        set_layout(Layout::Nintendo);
+        assert_eq!(layout(), Layout::Nintendo);
+        assert_eq!(in_use(&g), Some(layout_map(actions(&g), Layout::Nintendo)));
+        // A rebind starts from the layout and stays after the layout changes.
+        let mut map = starting_map(&g);
+        assign(&mut map, "start", "back");
+        save(&g, &map).unwrap();
+        set_layout(Layout::Xbox);
+        let kept = in_use(&g).unwrap();
+        assert_eq!(kept.iter().find(|(a, _)| a == "a").unwrap().1, "b");
+        assert_eq!(kept.iter().find(|(a, _)| a == "start").unwrap().1, "back");
+        reset(&g);
+        assert_eq!(in_use(&g), Some(layout_map(actions(&g), Layout::Xbox)));
+        set_layout(Layout::Engine);
+        let _ = std::fs::remove_file(config::state().join("button-layout.txt"));
     }
 }

@@ -78,7 +78,7 @@ pub fn engine_short(engine: &str, g: Option<&GameEntry>) -> String {
     }
 }
 fn mon_bridge() -> bool { config::mon_bridge().is_file() }
-fn move_tools(g: &GameEntry) -> bool { g.save_tools() || (g.ctr.is_some() && nm_core::ctr3ds_saves::main(g).is_file()) }
+fn move_tools(g: &GameEntry) -> bool { crate::moves::move_tools(g) }
 fn label_of(g: &GameEntry, i: Option<usize>) -> String {
     let Some(i) = i else { return String::new() };
     let r = &g.roms[i];
@@ -146,6 +146,14 @@ pub fn settings_page(c: &Ctx) -> Page {
     p.items.push(Item::new("Game options", "", true).icon('\u{E8D2}').info("Volume, fullscreen, text speed, battle style and more, for every game.").run(|l| l.push(game_options_page(None))));
     p.items.push(Item::new(&format!("Wallpapers: {}", if drawn_wallpaper { "Drawn scenes" } else { "From your games" }), "", true).icon('\u{E790}').info("Drawn scenes or pictures from your own play, and a picture of your own for any game.").run(|l| l.push_with(|c| wallpaper_page(c, false))));
     p.items.push(Item::new("Controls", "", true).icon('\u{E765}').info("The keys each engine uses while you play: saving, fast forward, snapshots, screenshots.").run(|l| l.push(controls_page())));
+    // Rust only: parity runs leave it out.
+    if std::env::var("NATIVEMONS_TEST_CSHARP_ROWS").as_deref() != Ok("1") {
+        let layout = nm_core::bindings::layout();
+        p.items.push(Item::new(&crate::controls::layout_row(layout), "", true).icon('\u{E7FC}').info(&crate::controls::layout_info(layout)).run(move |l| {
+            nm_core::bindings::set_layout(layout.next());
+            l.rebuild_top(true, settings_page);
+        }));
+    }
     p.items.push(Item::new("Screenshots", "", true).icon('\u{E8B9}').info("Open the folders where nativeplat and Infinite Fusion put the screenshots you take while you play.").run(|l| l.push_with(screenshots_page)));
     if wide_fits(c.work_area) {
         p.items.push(Item::new(&format!("Wide layout: {}", onoff(c.wide_window)), "", true).icon('\u{E7F4}').info(&format!("Fills more of the screen, with the menu as a column on the left and the chosen option shown large beside it. Off is the phone. Select to turn it {}.", offon(c.wide_window))).run(move |l| {
@@ -180,9 +188,8 @@ pub fn settings_page(c: &Ctx) -> Page {
         l.rebuild_top(false, settings_page);
     }));
     let dex_hints = crate::dex::hints_enabled();
-    p.items.push(Item::new(&format!("Pokedex hints: {}", onoff(dex_hints)), "", true).icon('\u{E82F}').info(&format!("Shows the names of Pokemon you haven't met yet, and where to catch them, in the Pokedex and the Pokedex while you play. Off to start, for a legit run. Select to turn it {}.", offon(dex_hints))).run(move |l| {
-        nm_core::config::write("pokedex-hints.txt", if dex_hints { "off" } else { "on" });
-        if !dex_hints { nm_core::report::count("dex.hints.on"); }
+    p.items.push(Item::new(&crate::dex::hints_row(dex_hints), "", true).icon('\u{E82F}').info(&crate::dex::hints_info(dex_hints)).run(move |l| {
+        crate::dex::set_hints(!dex_hints);
         l.rebuild_top(false, settings_page);
     }));
     crate::more_pages::report_rows(&mut p, settings_page);
@@ -325,9 +332,11 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
     if engines.len() > 1 {
         p.items.push(Item::new(&format!("Engine: {}", engine_short(&engine, Some(g))), "", true).icon('\u{E72C}').info(&format!("{} plays with {}. Select to choose from its {} engines.", g.title, engine_name(&engine, Some(g)), engines.len())).run({ let id = id(); move |l| l.push_game(&id, |_, g| engine_page(g)) }));
     }
-    if g.ctr.is_some() && g.ctr_plain_rom.as_deref().is_some_and(nm_core::ctr_header_fix::needs) {
+    // A randomized run shares its base game's dump: its header is fixed from the base game's page.
+    let own_dump = g.ctr.is_some() && !g.is_variant();
+    if own_dump && g.ctr_plain_rom.as_deref().is_some_and(nm_core::ctr_header_fix::needs) {
         p.items.push(Item::new("Fix 3DS header", "", true).icon('\u{E90F}').info("Your dump is decrypted, but its header still says encrypted, which 3DSrecomp+Zakuro refuses. The fix changes a few bytes, with a backup.").run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::more_pages::header_fix_page(&[g], None)) }));
-    } else if g.ctr.is_some() && nm_core::ctr_header_fix::can_undo(g.ctr_plain_rom.as_deref()) {
+    } else if own_dump && nm_core::ctr_header_fix::can_undo(g.ctr_plain_rom.as_deref()) {
         let (gid, rom) = (id(), g.ctr_plain_rom.clone().unwrap_or_default());
         p.items.push(Item::new("Undo 3DS header fix", "", true).icon('\u{E7A7}').info("Puts back the bytes the header fix changed.").run(move |l| {
             match nm_core::ctr_header_fix::undo(&rom) {
@@ -348,20 +357,28 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
             .info(&format!("A community code that doubles the frames, and with them the whole game's speed: everything runs twice as fast. It only takes on the game version it was tested on. Select to turn it {}.", if fps { "off" } else { "on" }))
             .run({ let id = id(); move |l| { config::write(&format!("zakuro-60fps-{}.txt", id), if fps { "off" } else { "on" }); l.rebuild_game(&id, true, game_page); } }));
         let mods = nm_core::ctr3ds_saves::emu_data(&emu3ds::ZAKURO).join("mods").join(g.ctr.as_deref().unwrap_or("").to_uppercase());
-        p.items.push(Item::new("Zakuro mods folder", "", true).icon('\u{E8B7}').info("Mods for this game, laid out as for Luma3DS and Azahar (romfs, exefs, code.ips). Cheats are in the game's menu: Esc, then Cheats.")
-            .run(move |l| { let _ = std::fs::create_dir_all(&mods); l.effects.push(crate::input::Effect::OpenFolder(mods.display().to_string())); }));
+        // A randomized run lays its own files there while it plays, so the folder belongs to the original game.
+        if !g.is_variant() {
+            p.items.push(Item::new("Zakuro mods folder", "", true).icon('\u{E8B7}').info("Mods for this game, laid out as for Luma3DS and Azahar (romfs, exefs, code.ips). Cheats are in the game's menu: Esc, then Cheats.")
+                .run(move |l| { let _ = std::fs::create_dir_all(&mods); l.effects.push(crate::input::Effect::OpenFolder(mods.display().to_string())); }));
+        }
         // Checked findings once the prune ran; a list of none worth sharing offers nothing.
         let found = recomp::useful_count(g).map_or(recomp::hint_count(g), |n| n as i32);
-        if found > 0 {
+        if found > 0 && !g.is_variant() {
             p.items.push(Item::new("Share Zakuro findings", "", true).icon('\u{E72D}').info(&format!("Zakuro found {} places in its code that its build didn't cover. Sharing them helps everyone's builds of this game run faster.", found))
                 .run({ let id = id(); move |l| l.share_checked(&id) }));
         }
     }
-    if g.roms.len() > 1 {
+    if crate::randomize::can_randomize(g) {
+        p.items.push(Item::new("Randomize", "", true).icon('\u{E8AB}').info(&format!("Start a randomized run of {}: new wild Pokemon, trainers and more from a seed, as a game of its own with its own saves.", g.title))
+            .run({ let id = id(); move |l| l.push_game(&id, crate::randomize::randomize_page) }));
+    }
+    if g.is_variant() { p.items.extend(crate::randomize::variant_items(g)); }
+    if g.roms.len() > 1 && !g.is_variant() {
         let chosen = g.chosen_rom().map(|r| file_name(&r.file)).unwrap_or_default();
         p.items.push(Item::new(&format!("ROM version: {}", label_of(g, g.chosen)), "", true).icon('\u{E8B7}').info(&format!("{} different dumps of this game were found. {} is in use.", g.roms.len(), chosen)).run({ let id = id(); move |l| l.push_game(&id, |_, g| roms_page(g)) }));
     }
-    if g.is_hack() {
+    if g.is_hack() && !g.is_variant() {
         let base = c.lib.games.iter().find(|x| Some(&x.id) == g.base_id.as_ref());
         let of = base.map(|b| b.title.clone()).unwrap_or_else(|| g.base_id.clone().unwrap_or_default());
         let file = g.chosen_rom().map(|r| format!(" ({})", file_name(&r.file))).unwrap_or_default();
@@ -379,6 +396,7 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
         } }));
     }
     p.items.push(Item::new("Saves", &format!("In use: {}.", save_sets::name(g, &save_sets::active(g))), true).icon('\u{E896}').run({ let id = id(); move |l| l.open_saves(&id) }));
+    p.items.push(crate::nuzlocke::game_row(g));
     p.items.push(Item::new("Game options", if nm_core::game_options::available(g) { "Volume, text speed, battle style and more." } else { "Volume, fullscreen and more." }, true).icon('\u{E8D2}').run({ let id = id(); move |l| l.push_game(&id, |_, g| game_options_page(Some(g))) }));
     p.items.push(Item::new("Controller buttons", if nm_core::bindings::kind(g).is_some() { "Which button does what, for this game." } else { "How this game's buttons are set." }, true).icon('\u{E7FC}').run({ let id = id(); move |l| { let fam = crate::controls::family(l.pad_family); l.push_game(&id, |_, g| crate::controls::controls_page(g, fam)) } }));
     if g.on_gen1() { p.items.push(Item::new("Mods", &format!("Mods for {}.", g.title), true).icon('\u{EA86}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::mods_pages::mods_page(g)) })); }
@@ -815,11 +833,12 @@ fn shares(g: &GameEntry) -> bool { g.has_both() && mon_bridge() }
 pub fn engine_page(g: &GameEntry) -> Page {
     let engine = g.engine();
     let engines = g.engines();
-    let share = shares(g) || g.port.is_some() || g.nativeplat.is_some();
+    let in_run = shares(g) && nm_core::runs::active(&g.id);
+    let share = (shares(g) && !in_run) || g.port.is_some() || g.nativeplat.is_some();
     let mut p = Page::new("Engine");
     p.theme = Some(theme_of(g));
     p.fit_body = true;
-    p.body = Some(format!("Choose what plays {}.{}", g.title, if share { " They all share one save." } else { "" }));
+    p.body = Some(format!("Choose what plays {}.{}", g.title, if in_run { " Sharing one save between them is off during your Nuzlocke run, so keep to one engine until it's finished." } else if share { " They all share one save." } else { "" }));
     for e in &engines {
         let inuse = *e == engine;
         p.items.push(Item::new(&format!("{}{}", engine_short(e, Some(g)), if inuse { ": In use" } else { "" }), "", true).icon('\u{E72C}')

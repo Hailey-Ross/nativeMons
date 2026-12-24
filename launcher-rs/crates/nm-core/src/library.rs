@@ -77,6 +77,7 @@ impl Library {
                     }
                 }
             }
+            if let Some(cl) = d.get("clean").and_then(|v| v.as_array()) { e.clean = cl.iter().filter_map(|v| v.as_str()).map(|x| x.to_lowercase()).collect(); }
             if let Some(c) = d.get("colors").and_then(|v| v.as_array()) {
                 let hex: Vec<&str> = c.iter().filter_map(|v| v.as_str()).collect();
                 if hex.len() == 3 {
@@ -119,7 +120,7 @@ impl Library {
         }
         for file in &files {
             if is_3ds(file) {
-                let _ = sort_3ds(&mut list, file);
+                if !in_folder(file, &config::state().join("randomized")) { let _ = sort_3ds(&mut list, file); }
                 continue;
             }
             if !is_rom(file) {
@@ -131,6 +132,8 @@ impl Library {
         lib.save_hashes();
         let mut list = hacks(list, lib.gen1_found);
         for g in list.iter_mut() { choose_rom(g); }
+        let runs = crate::variants::entries(&list);
+        list.extend(runs);
         lib.games = list;
         Ok(lib)
     }
@@ -195,6 +198,7 @@ impl Library {
         };
         rom.gen1_ok = g.gen1.is_some() && accepted.get(&sha) == g.gen1.as_ref();
         rom.nativeplat_ok = g.nativeplat.as_deref().and_then(nativeplat_dumps).is_some_and(|w| w.contains(&sha.as_str()));
+        rom.clean_ok = g.clean.iter().any(|c| c.eq_ignore_ascii_case(&sha));
         // The same contents twice is one dump: the player's own file, not a copy kept in an engine's folder.
         match g.roms.iter().position(|x| x.sha1 == sha) {
             None => g.roms.push(rom),
@@ -334,6 +338,12 @@ fn read_full(f: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
         n += k;
     }
     Ok(n)
+}
+
+/// A randomized game's files are never another dump of its base game, which would hand them its save.
+fn in_folder(file: &str, dir: &Path) -> bool {
+    let norm = |s: &str| s.replace('\\', "/").to_lowercase();
+    norm(file).starts_with(&format!("{}/", norm(&dir.to_string_lossy()).trim_end_matches('/')))
 }
 
 fn sort_3ds(list: &mut [GameEntry], file: &str) -> std::io::Result<()> {
@@ -513,5 +523,53 @@ fn choose_rom(g: &mut GameEntry) {
     if refused {
         g.found_unsupported = Some(c.file.clone());
         g.found_sha1 = Some(c.sha1.clone());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn black(roms: Vec<RomFile>) -> GameEntry {
+        GameEntry { id: "black".into(), title: "Pokemon Black".into(), console: Some("Nintendo DS".into()), fulldex_code: Some("IRBO".into()), save: Some("black.sav".into()),
+            clean: vec!["26ad0b9967aa279c4a266ee69f52b9b2332399a5".into()], roms, ..Default::default() }
+    }
+    fn rom(file: &str, sha1: &str, clean: bool) -> RomFile { RomFile { file: file.into(), sha1: sha1.into(), clean_ok: clean, ..Default::default() } }
+
+    #[test]
+    fn unknown_black_dump_gets_its_own_game_and_save() {
+        let list = vec![black(vec![rom("C:\\roms\\Pokemon Black.nds", "26ad0b9967aa279c4a266ee69f52b9b2332399a5", true), rom("C:\\roms\\Pokemon Black randomized.nds", "0123456789abcdef0123456789abcdef01234567", false)])];
+        let out = hacks(list, false);
+        assert_eq!(out.len(), 2);
+        assert_eq!((out[0].id.as_str(), out[0].roms.len(), out[0].save.as_deref()), ("black", 1, Some("black.sav")));
+        assert!(out[0].roms[0].verified());
+        assert_eq!(out[1].base_id.as_deref(), Some("black"));
+        assert_eq!(out[1].id, "black-randomized");
+        assert_eq!(out[1].save.as_deref(), Some("black-randomized.sav"), "never the base game's save");
+    }
+
+    #[test]
+    fn without_a_clean_list_only_known_hacks_split() {
+        let mut g = black(vec![rom("C:\\roms\\a.nds", "0123456789abcdef0123456789abcdef01234567", false), rom("C:\\roms\\b.nds", "d527a7f98e3b1dad42f5f2ea991f48ae074398d4", false)]);
+        g.clean.clear();
+        g.known_hacks.insert("d527a7f98e3b1dad42f5f2ea991f48ae074398d4".into(), ["black-true-black".into(), "Pokemon True Black".into()]);
+        let out = hacks(vec![g], false);
+        assert_eq!(out.iter().map(|g| g.id.as_str()).collect::<Vec<_>>(), vec!["black", "black-true-black"]);
+    }
+
+    #[test]
+    fn encrypted_dumps_stay_with_their_game() {
+        let mut r = rom("C:\\roms\\enc.nds", "1111111111111111111111111111111111111111", false);
+        r.encrypted = true;
+        let out = hacks(vec![black(vec![r])], false);
+        assert_eq!(out.len(), 1);
+    }
+
+    #[test]
+    fn randomized_folder_is_recognized() {
+        let dir = Path::new("C:\\state\\randomized");
+        assert!(in_folder("C:\\State\\Randomized\\x-rando-1\\game.3ds", dir));
+        assert!(!in_folder("C:\\state\\randomized-old\\game.3ds", dir));
+        assert!(!in_folder("D:\\roms\\Pokemon X.3ds", dir));
     }
 }

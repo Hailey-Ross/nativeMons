@@ -184,10 +184,16 @@ jobs:
           cd dist && zip -qr ../nativeMons-linux-x64.zip nativeMons
           cd .. && ls -l nativeMons-linux-x64.zip && sha256sum nativeMons-linux-x64.zip
 
+      # The same package as one file for the Steam Deck; it runs from a copy in the player's data folder.
+      - name: AppImage
+        run: sh launcher-rs/tools/appimage/build.sh "$PKG" nativeMons-linux-x64.AppImage appimage-work
+
       - uses: actions/upload-artifact@v7
         with:
           name: nativeMons-linux-x64
-          path: nativeMons-linux-x64.zip
+          path: |
+            nativeMons-linux-x64.zip
+            nativeMons-linux-x64.AppImage
           retention-days: 7
           if-no-files-found: error
 
@@ -252,6 +258,18 @@ jobs:
           love/AppRun --version
           tools/openhome/node --version
           rm -rf "$NATIVEMONS_STATE" "$HOME"
+
+      # The AppImage copies the package out of its read-only mount and runs the launcher from there.
+      - name: AppImage
+        run: |
+          export HOME="$RUNNER_TEMP/nm-home" TMPDIR="$RUNNER_TEMP"
+          mkdir -p "$HOME"
+          chmod +x nativeMons-linux-x64.AppImage
+          timeout 300 ./nativeMons-linux-x64.AppImage --appimage-extract-and-run --live-headless 5
+          copy="$HOME/.local/share/nativeMons"
+          [ -x "$copy/NativeMonsLauncher" ] && [ -d "$copy/state" ] && cmp "$copy/.appimage-version" nativeMons/version.txt
+          ls "$copy" "$copy/state"
+          rm -rf "$HOME" nativeMons-linux-x64.AppImage
 
       # The launcher installs Azahar's pinned AppImage as a player's would (download, checksum, unpack), then removes it.
       - name: 3DS emulator install

@@ -94,7 +94,12 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
             }
         }
         "credits" => push.push(credits_page()),
-        "settings" => push.push(settings_page(c)),
+        "settings" => {
+            // settings[:<row>]: that row chosen (Rust only).
+            let mut p = settings_page(c);
+            if let Some(i) = preview_id.as_deref().and_then(|v| v.parse::<i32>().ok()) { p.sel = i; }
+            push.push(p);
+        }
         "controls" => push.push(controls_page()),
         // The streamer overlay's pages; overlaypanel:<panel> (party, game, ...) is one panel's page.
         "overlay" | "overlaypanels" | "overlaypanel" | "overlaycolors" => {
@@ -113,6 +118,25 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
         "game" => {
             let sample = find(&preview_id).or_else(|| c.lib.games.iter().position(|g| g.playable())).or(if c.lib.games.is_empty() { None } else { Some(0) });
             if let Some(i) = sample { push.push(game_page(c, &c.lib.games[i])); }
+        }
+        // nuzlocke|nuzlockerules|nuzlockelist|nuzlockecatch|nuzlockeblocked:<game id>: a game's run pages, from its run record.
+        "nuzlocke" | "nuzlockerules" | "nuzlockelist" | "nuzlockecatch" | "nuzlockeblocked" => {
+            if let Some(i) = find(&preview_id) {
+                let g = &c.lib.games[i];
+                push.push(game_page(c, g));
+                push.push(crate::nuzlocke::nuzlocke_page(c, g));
+                match s {
+                    "nuzlockerules" => push.push(crate::nuzlocke::rules_page(g)),
+                    "nuzlockelist" => push.push(crate::nuzlocke::list_page(g, false)),
+                    "nuzlockecatch" => push.push(crate::nuzlocke::catch_page(g, 0)),
+                    "nuzlockeblocked" => { push.pop(); push.push(crate::nuzlocke::blocked_page(g, &nm_core::runs::blocked(&g.id).unwrap_or_default())); }
+                    _ => {}
+                }
+            }
+        }
+        // randomize:<game id>: that game's page, then its Randomize page.
+        "randomize" => {
+            if let Some(i) = find(&preview_id) { push.push(game_page(c, &c.lib.games[i])); push.push(crate::randomize::randomize_page(c, &c.lib.games[i])); }
         }
         "sprites" => push.push(sprites_page(c)),
         "wallpaper" => push.push(wallpaper_page(c, true)),
@@ -321,7 +345,14 @@ pub fn snapshot(file: &Path, screen: &str, w: i32, h: i32, host: Host) -> Result
         let th = l.current_theme.clone().unwrap_or_else(crate::model::Theme::default_theme);
         let title = cur.map(|g| g.title.clone()).unwrap_or_else(|| "Pokemon Platinum".into());
         let controls = controls_for(&cur.map(|g| g.engine()).unwrap_or_else(|| "port".into()));
-        let sel = if base == "guide-close" { 2 } else if base == "guide-controls" || base == "guide-dex" { 1 } else { 0 };
+        if base == "guide-settings" {
+            // guide-settings[:<row>]: the Settings card with that row chosen.
+            let sel = screen.split_once(':').and_then(|x| x.1.parse().ok()).unwrap_or(0);
+            crate::guide::settings_draw(&mut l.hooks, &mut g, (1280, 720), crate::launcher::accent(&th), sel);
+            return save(&mut g, &mut l, file);
+        }
+        let n = if base == "guide-dex" { 5 } else { 4 };
+        let sel = if base == "guide-close" { n - 1 } else if base == "guide-controls" { n - 2 } else if base == "guide-dex" { 1 } else { 0 };
         crate::launcher::guide_draw(&mut l.hooks, &mut g, (1280, 720), &title, &controls, crate::launcher::accent(&th), sel, base == "guide-controls", base == "guide-close", base == "guide-dex");
         return save(&mut g, &mut l, file);
     }

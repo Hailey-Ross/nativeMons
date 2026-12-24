@@ -306,7 +306,8 @@ pub fn fulldex_funcs(g: &GameEntry) -> Option<PathBuf> {
 }
 /// ZakuroSnap: 3DSrecomp+Zakuro's title-screen snapshot, for a built game while no quiet build runs.
 pub fn zakuro_snap(g: &GameEntry) -> bool {
-    g.playable() && g.engine() == "recomp" && g.ctr_plain_rom.is_some() && crate::recomp::built(g) && !crate::recomp::busy() && config::zakuro().is_file()
+    // A randomized run's title screen would come from the original's data: it starts the long way.
+    !g.is_variant() && g.playable() && g.engine() == "recomp" && g.ctr_plain_rom.is_some() && crate::recomp::built(g) && !crate::recomp::busy() && config::zakuro().is_file()
 }
 /// Frames from boot to the title screen, which waits there.
 pub const ZAKURO_TITLE_FRAMES: i32 = 1800;

@@ -1,10 +1,41 @@
 # Builds the game-aware Pokedex tables the launcher embeds (launcher-rs/crates/nm-core/data/pokedex) from PokeAPI's
 # published CSV data, pinned to one PokeAPI commit. Only a developer runs this; players never call PokeAPI for it.
 #   build.ps1 [-Commit <PokeAPI commit>]
+#   build.ps1 -VerifyAgainstPret [-PretCache <folder>]   (compares the tables with pret's Red and Crystal; see pret-verify.ps1)
 # Downloads about 5 MB into a temp folder, writes small TSVs, prints their sizes and deletes the temp folder.
-param([string]$Commit = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc')
+# corrections.txt fixes known PokeAPI mistakes; each one applied is printed.
+param([string]$Commit = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc', [switch]$VerifyAgainstPret, [string]$PretCache)
 $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot '..\..\launcher-rs\crates\nm-core\data\pokedex'
+if ($VerifyAgainstPret) { & (Join-Path $PSScriptRoot 'pret-verify.ps1') -Data $out -Commit $Commit -Cache $PretCache; exit $LASTEXITCODE }
+$fixes = @(Get-Content (Join-Path $PSScriptRoot 'corrections.txt') | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ } | ForEach-Object {
+    if ($_ -notmatch '^(\S+)\s+(\S+)\s+(\S+)\s+(\S*)\s+->\s+(\S*)$') { throw "corrections.txt: can't read '$_'" }
+    $keys = [ordered]@{}; foreach ($kv in $Matches[2] -split ',') { $k, $v = $kv -split '=', 2; $keys[$k] = $v }
+    [pscustomobject]@{ Line = $_; Table = $Matches[1]; Keys = $keys; Column = $Matches[3]; Was = $Matches[4]; Now = $Matches[5]; Done = $false }
+})
+# A table's rows with its corrections applied; a correction that matches no row, or a row whose value isn't the
+# expected PokeAPI value, stops the build.
+function Repair-Rows([string]$name, [string]$head, $rows) {
+    $mine = @($fixes | Where-Object Table -eq $name)
+    if (-not $mine) { return $rows }
+    $cols = @($head -split ' ' | Where-Object { $_ -and $_ -notmatch '^\(' })
+    $rows = @($rows | ForEach-Object { $_ })
+    foreach ($f in $mine) {
+        $at = [array]::IndexOf($cols, $f.Column)
+        if ($at -lt 0) { throw "corrections.txt: $name has no column '$($f.Column)': $($f.Line)" }
+        $hits = @(for ($i = 0; $i -lt $rows.Count; $i++) {
+            $c = $rows[$i] -split "`t"
+            $ok = $true; foreach ($k in $f.Keys.Keys) { $j = [array]::IndexOf($cols, $k); if ($j -lt 0) { throw "corrections.txt: $name has no column '$k': $($f.Line)" }; if ($c[$j] -ne $f.Keys[$k]) { $ok = $false; break } }
+            if ($ok) { $i }
+        })
+        if ($hits.Count -ne 1) { throw "corrections.txt no longer matches ($($hits.Count) rows have those keys): $($f.Line)" }
+        $c = $rows[$hits[0]] -split "`t"
+        if ($c[$at] -ne $f.Was) { throw "corrections.txt no longer matches (PokeAPI now says '$($c[$at])'): $($f.Line)" }
+        $c[$at] = $f.Now; $rows[$hits[0]] = $c -join "`t"; $f.Done = $true
+        Write-Host "Corrected: $($f.Line)"
+    }
+    , $rows
+}
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "nativemons-pokedex-$PID"
 New-Item -ItemType Directory -Force $out, $tmp | Out-Null
 $base = "https://raw.githubusercontent.com/PokeAPI/pokeapi/$Commit"
@@ -18,6 +49,7 @@ try {
     $csv = @{}; foreach ($f in $files) { $csv[$f] = Import-Csv "$tmp\$f.csv" }
     $lf = "`n"
     function Write-Tsv([string]$name, [string]$head, $rows) {
+        $rows = Repair-Rows $name $head $rows
         $p = Join-Path $out "$name.tsv"
         [IO.File]::WriteAllText($p, "# $head$lf" + (($rows | ForEach-Object { $_ }) -join $lf) + $lf, [Text.UTF8Encoding]::new($false))
     }
@@ -97,6 +129,7 @@ try {
     Write-Tsv encounters 'species version place method conditions min-level max-level chance' ($agg.GetEnumerator() |
         ForEach-Object { "$($_.Key)`t$($_.Value[0])`t$($_.Value[1])`t$([Math]::Min(100, $_.Value[2]))" })
 
+    $left = @($fixes | Where-Object { -not $_.Done }); if ($left) { throw "corrections.txt names a table that wasn't written: $($left[0].Line)" }
     "PokeAPI commit $Commit"
     Get-ChildItem $out | ForEach-Object { '{0,-24} {1,10:N0} bytes' -f $_.Name, $_.Length }
 } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }

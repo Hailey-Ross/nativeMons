@@ -28,7 +28,7 @@ Settings are remembered in the report folder, so later runs only need `-Report`.
 | package | the zip: contents, licenses, credit, nothing private |
 | scan | finding ROMs, several dumps of a game |
 | snapshots | every screen draws |
-| saves | checks, several saves, export, moving a Pokemon, all on copies |
+| saves | checks, several saves, export, moving a Pokemon, all on copies; Game Boy region, name, Egg and read-back checks on saves `mon-bridge fixture` makes (runs without `-SaveFolder`) |
 | play | every game on every engine shows a picture, and the launcher comes back (long) |
 | sync | shared saves between engines, including damaged ones |
 | window | real key presses through the real window, checked by screen name |

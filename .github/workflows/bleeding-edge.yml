@@ -46,6 +46,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: bleeding-edge
       ZIP: nativeMons-linux-x64.zip
+      IMG: nativeMons-linux-x64.AppImage
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -61,6 +62,9 @@ jobs:
           jq --arg p "$ZIP" --arg s "$sha" '.linux = {package: $p, sha256: $s}' release.json > release.new.json
           mv release.new.json release.json
           gh release upload "$TAG" "$ZIP" "$ZIP.sha256" -R "$GITHUB_REPOSITORY" --clobber
+          # The AppImage, for the Steam Deck: a download only, the launcher's own updates use the zip.
+          printf '%s  %s' "$(sha256sum "$IMG" | cut -d' ' -f1)" "$IMG" > "$IMG.sha256"
+          gh release upload "$TAG" "$IMG" "$IMG.sha256" -R "$GITHUB_REPOSITORY" --clobber
           gh release upload "$TAG" release.json -R "$GITHUB_REPOSITORY" --clobber
           # A download link beside the Windows one.
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md

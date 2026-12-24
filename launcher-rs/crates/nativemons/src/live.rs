@@ -383,6 +383,7 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
         match o {
             GuideOut::Stay => {}
             GuideOut::Redraw => gs.dirty = true,
+            GuideOut::DexChanged => { l.guide_refresh(&mut gs.guide); gs.dirty = true; }
             GuideOut::Resume | GuideOut::CloseGame => {
                 let close = o == GuideOut::CloseGame;
                 tlog.line(if close { "guide close game" } else { "guide resume" });

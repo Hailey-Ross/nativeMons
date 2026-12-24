@@ -591,6 +591,8 @@ fn write_run(r: &mut Run) {
     r.arrived = arrived;
     let dir = ov::folder();
     let _ = ov::write_files(&dir, &r.data, &layout, &|m| crate::sprites::cached(&m.sprite_key()));
+    // A Nuzlocke run's counts, graveyard and encounters, for OBS text sources (empty without a run).
+    for (name, text) in nm_core::runs::overlay_files(&r.game_id) { let _ = ov::write_if_changed(&dir.join(name), text.as_bytes()); }
     let (bmp, waiting) = render(&layout, &r.data, &r.theme, (layout.width, layout.height), None, false);
     r.waiting = waiting;
     let tmp = dir.join("overlay.png.part");

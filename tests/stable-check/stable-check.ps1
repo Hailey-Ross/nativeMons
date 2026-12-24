@@ -76,6 +76,7 @@ function T([string]$stage, [string]$name, $ok, [string]$detail = '') {
   $script:lastGroup = $stage
 }
 function On([string]$s) { ($Stages -contains $s) -and ($Skip -notcontains $s) }
+. (Join-Path $PSScriptRoot 'events.ps1')
 # A game makes its save file on first start, all FF until the player saves. That's empty, not damaged.
 function IsBlank([string]$f) { foreach ($b in [IO.File]::ReadAllBytes($f)) { if ($b -ne 255 -and $b -ne 0) { return $false } }; return $true }
 function Sha([string]$f) { (Get-FileHash -LiteralPath $f -Algorithm SHA1).Hash }
@@ -487,6 +488,51 @@ if (On 'saves') {
       }
     } else { T saves 'move a Pokemon' 'skip' 'needs a save with a boxed Pokemon and another save' }
   }
+  # Game Boy region, name, Egg and read-back checks, on saves mon-bridge makes itself (never the player's). Each made
+  # save holds a nicknamed Pikachu (ピカ or SPARKY) in box 1 slot 0, Gen 2 a Togepi Egg in slot 1, then a Rattata.
+  $gb = "$Work\gb-saves"; Remove-Item -Recurse -Force $gb -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $gb | Out-Null
+  # mon-bridge writes UTF-8: the Japanese names must come through as written.
+  $outEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  $kinds = @('YW-jp','YW-intl','C-jp','C-intl','B-jp','B-intl'); $bad = @()
+  foreach ($k in $kinds) { $v, $r = $k -split '-'; if ((Bridge fixture "$gb\$k.sav" $v $r).Code -ne 0) { $bad += $k } }
+  T saves 'Game Boy checks: test saves made and pass checks' ($bad.Count -eq 0) ($bad -join ', ')
+  if ($bad.Count -eq 0) {
+    $script:gbN = 0
+    function GbMove([string]$from, [int]$slot, [string]$to, [switch]$Spoil) {
+      $script:gbN++; $f = "$gb\$script:gbN-from-$from.sav"; $t = "$gb\$script:gbN-to-$to.sav"
+      Copy-Item "$gb\$from.sav" $f; Copy-Item "$gb\$to.sav" $t; $h1 = Sha $f; $h2 = Sha $t
+      if ($Spoil) { $env:NATIVEMONS_TEST_SPOIL_MOVE = '1' }
+      try { $r = Bridge move $f 0 $slot $t "$gb\backups" } finally { Remove-Item Env:NATIVEMONS_TEST_SPOIL_MOVE -ErrorAction SilentlyContinue }
+      $line = (@($r.Out | Where-Object { $_ -match '^(ok|nope)\t' }) -join ' ') -replace '\t', ' '
+      $rows = @((Bridge list $t).Out | Where-Object { $_ -match '^\d+\t\d+\t' })
+      [pscustomobject]@{ Code = $r.Code; Line = $line; Same = ((Sha $f) -eq $h1 -and (Sha $t) -eq $h2); To = $t; From = $f; Rows = $rows }
+    }
+    $m = GbMove 'YW-jp' 0 'YW-intl'
+    T saves 'Game Boy checks: Japanese to international is refused, both saves untouched' ($m.Code -eq 2 -and $m.Line -match 'Japanese' -and $m.Same) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'C-intl' 0 'C-jp'
+    T saves 'Game Boy checks: international to Japanese is refused, both saves untouched' ($m.Code -eq 2 -and $m.Line -match 'Japanese' -and $m.Same) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'YW-jp' 0 'C-jp'; $fromRows = @((Bridge list $m.From).Out | Where-Object { $_ -match '^\d+\t\d+\t' })
+    $ok = $m.Code -eq 0 -and @($m.Rows | Where-Object { $_ -match "`tPikachu`tピカ`t" }).Count -eq 2 -and $fromRows.Count -eq 1 -and (Bridge check $m.To).Code -eq 0 -and (Bridge check $m.From).Code -eq 0
+    T saves 'Game Boy checks: Japanese Yellow to Japanese Crystal moves, names intact' $ok "exit $($m.Code): $($m.Line)"
+    $egg = @((Bridge list "$gb\C-intl.sav").Out | Where-Object { $_ -match '^0\t1\t' })
+    T saves 'Game Boy checks: a Gen 2 Egg lists as Egg, dex 0' ($egg.Count -eq 1 -and $egg[0] -match '^0\t1\tEgg\t\t\d+\t[^\t]*\t0\t') ($egg -join ' ')
+    $m = GbMove 'C-intl' 1 'C-intl'
+    T saves 'Game Boy checks: an Egg moves between Gen 2 saves and stays an Egg' ($m.Code -eq 0 -and @($m.Rows | Where-Object { $_ -match '^\d+\t\d+\tEgg\t' }).Count -eq 2) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'C-intl' 1 'YW-intl'
+    T saves 'Game Boy checks: an Egg to Gen 1 is refused, both saves untouched' ($m.Code -eq 2 -and $m.Line -match 'Egg' -and $m.Same) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'B-jp' 0 'C-intl'
+    T saves "Game Boy checks: a name the game can't show is refused" ($m.Code -eq 2 -and $m.Line -match "can't show" -and $m.Same) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'B-intl' 0 'C-jp'
+    T saves 'Game Boy checks: a name too long for the game is refused' ($m.Code -eq 2 -and $m.Line -match 'has 6 letters' -and $m.Same) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'B-jp' 0 'C-jp'
+    T saves 'Game Boy checks: Japanese Black to Japanese Crystal moves, names intact' ($m.Code -eq 0 -and @($m.Rows | Where-Object { $_ -match "`tPikachu`tピカ`t" }).Count -eq 2) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'C-intl' 0 'B-intl'
+    T saves 'Game Boy checks: Crystal to Black moves and reads back' ($m.Code -eq 0 -and @($m.Rows | Where-Object { $_ -match "`tPikachu`tSPARKY`t" }).Count -eq 2) "exit $($m.Code): $($m.Line)"
+    $m = GbMove 'YW-intl' 0 'C-intl' -Spoil
+    T saves 'Game Boy checks: a record that reads back wrong undoes the move' ($m.Code -eq 2 -and $m.Line -match 'read back' -and $m.Same) "exit $($m.Code): $($m.Line)"
+  }
+  [Console]::OutputEncoding = $outEnc
+  Remove-Item -Recurse -Force $gb -ErrorAction SilentlyContinue
 }
 # ---------- play: every game, on every engine it has ----------
 if (On 'play') {
@@ -726,7 +772,14 @@ if (On 'sync') {
       Start-Sleep 5; if ($shown) { [void]$shown.CloseMainWindow() }; if (-not $q.WaitForExit(40000)) { try { $q.Kill() } catch { } }; ClearGames
     }
     # A fresh result each time: a run that is killed or writes nothing must not read as the last run's answer.
-    function Sync1 { Remove-Item $o -ErrorAction SilentlyContinue; $code = Launcher @('--sync',$g,$o) 180; if ($code -eq -999) { return 'timeout' }; if (-not (Test-Path $o)) { return "no result (exit $code)" }; ((Get-Content $o -Raw) -split "`n" | Select-Object -First 1).Trim() }
+    # Each run's test events too, so the checks below can see what it did in which order.
+    $ev = "$Work\sync-events.jsonl"; $env:NATIVEMONS_TEST_EVENTS = $ev; $script:syncRuns = @()
+    function Sync1 {
+      Remove-Item $o, $ev -ErrorAction SilentlyContinue; $code = Launcher @('--sync',$g,$o) 180
+      $word = if ($code -eq -999) { 'timeout' } elseif (-not (Test-Path $o)) { "no result (exit $code)" } else { ((Get-Content $o -Raw) -split "`n" | Select-Object -First 1).Trim() }
+      $script:syncRuns += ,[pscustomobject]@{ Result = $word; Events = @(Read-Events $ev) }
+      $word
+    }
     $one = Sync1
     T sync "${g}: first sync completes" ($one -in 'level','changed') "$one"
     # Without this, a game that isn't sharing at all would pass every check below.
@@ -745,6 +798,14 @@ if (On 'sync') {
     $three = Sync1
     $recordAfter = Get-Content $record -Raw -ErrorAction SilentlyContinue
     T sync "${g}: a ruined save isn't spread to the other engine" ($three -in 'kept','conflict' -and $recordBefore -eq $recordAfter) "$three; record $(if ($recordBefore -eq $recordAfter) { 'unchanged' } else { 'CHANGED' })"
+    $threeEvents = $script:syncRuns[-1].Events
+    if ($three -ne 'kept') { T sync "${g}: events: the ruined save failed its check, then the sync kept both" 'skip' "sync said $three" }
+    elseif (-not $threeEvents.Count) { T sync "${g}: events: the ruined save failed its check, then the sync kept both" 'skip' 'this launcher writes no test events' }
+    else {
+      $miss = Find-EventOrder $threeEvents @('job_start job=sync', 'save_check ok=false', 'job_end job=sync result=kept')
+      $sharedBad = @($threeEvents | Where-Object { $_.event -eq 'job_end' -and $_.result -eq 'changed' }).Count
+      T sync "${g}: events: the ruined save failed its check, then the sync kept both" (-not $miss -and -not $sharedBad) $(if ($miss) { "missing: $miss" })
+    }
     Copy-Item $goodCopy $m -Force
     $four = Sync1
     T sync "${g}: with the save restored, sync is level" ($four -eq 'level') "$four"
@@ -763,7 +824,16 @@ if (On 'sync') {
     T sync "${g}: restored after that too, it settles" ($nine -eq 'level') "$nine"
     $bk = @(Get-ChildItem "$st\save-backups" -Recurse -File -ErrorAction SilentlyContinue).Count
     T sync 'backups were kept along the way' ($bk -gt 0) "$bk files"
+    # In the event log, every sync that changed a save checked it and backed it up before it ended.
+    $changedRuns = @($script:syncRuns | Where-Object { $_.Result -eq 'changed' })
+    if (-not @($script:syncRuns | Where-Object { $_.Events.Count }).Count) { T sync 'events: check, then backup, before every change' 'skip' 'this launcher writes no test events' }
+    elseif (-not $changedRuns.Count) { T sync 'events: check, then backup, before every change' 'skip' 'no sync changed a save' }
+    else {
+      $bad = @($changedRuns | ForEach-Object { Find-EventOrder $_.Events @('job_start job=sync', 'save_check ok=true', 'backup', 'job_end job=sync result=changed') } | Where-Object { $_ })
+      T sync 'events: check, then backup, before every change' (-not $bad.Count) "$($changedRuns.Count) changing syncs$(if ($bad) { "; missing: $($bad -join ', ')" })"
+    }
   }
+  Remove-Item env:NATIVEMONS_TEST_EVENTS -ErrorAction SilentlyContinue
 }
 # ---------- window: real key presses through the real window ----------
 if (On 'window') {

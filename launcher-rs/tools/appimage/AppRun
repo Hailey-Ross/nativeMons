@@ -1,0 +1,28 @@
+#!/bin/sh
+# The AppImage's mount is read only, and the launcher keeps state/, emulators/ and games/ beside itself while the
+# engines save in their own folders. So it runs from a copy in the user's data folder, refreshed when the AppImage is new.
+set -eu
+src="$(dirname "$(readlink -f "$0")")/nativeMons"
+dest="${NATIVEMONS_APPIMAGE_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/nativeMons}"
+mark="$dest/.appimage-version"
+
+refresh() {
+    [ -x "$dest/NativeMonsLauncher" ] && [ "$(cat "$src/version.txt")" = "$(cat "$mark" 2>/dev/null || true)" ] && return 0
+    echo "nativeMons: copying the launcher to $dest" >&2
+    cp -Rf --preserve=mode,timestamps "$src/." "$dest/" && cp "$src/version.txt" "$mark"
+}
+
+mkdir -p "$dest"
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$dest/.appimage-lock"
+    flock 9
+fi
+if ! refresh; then
+    echo "nativeMons: couldn't copy the launcher to $dest" >&2
+    [ -x "$dest/NativeMonsLauncher" ] || exit 1
+fi
+exec 9>&-
+
+# LOVE's own AppRun (love/AppRun) would take the AppImage's APPDIR as its folder.
+unset APPDIR APPIMAGE ARGV0
+exec "$dest/NativeMonsLauncher" "$@"

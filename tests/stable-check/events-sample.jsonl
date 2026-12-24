@@ -1,0 +1,6 @@
+{"event":"job_start","game":"firered","job":"sync","seq":0}
+{"event":"save_check","file":"firered.sav","ok":true,"problem":null,"seq":1}
+{"event":"save_check","file":"firered.sav","ok":true,"problem":null,"seq":2}
+{"damaged":false,"event":"backup","game":"firered","new":true,"reason":"fulldex","seq":3,"source":"firered.sav"}
+{"event":"backup","game":"firered","new":false,"reason":"before-sync","seq":4,"source":"export.sav"}
+{"event":"job_end","game":"firered","job":"sync","result":"changed","seq":5}

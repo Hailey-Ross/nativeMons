@@ -31,7 +31,8 @@ pub struct SyncResult {
 
 // ---------- one save for both engines ----------
 pub fn master_of(g: &GameEntry) -> PathBuf { if g.ctr.is_some() { ctr3ds_saves::main(g) } else { config::fulldex_dir().join("saves").join(g.save.as_deref().unwrap_or("")) } }
-pub fn shares(g: &GameEntry) -> bool { g.has_both() && config::mon_bridge().is_file() }
+/// Off while a Nuzlocke run is in progress on the game, back once the player marks it finished.
+pub fn shares(g: &GameEntry) -> bool { g.has_both() && config::mon_bridge().is_file() && !crate::runs::active(&g.id) }
 fn sync_file(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}.txt", g.id)) }
 pub(crate) fn read_sync(g: &GameEntry) -> HashMap<String, String> {
     let mut d = HashMap::new();
@@ -70,10 +71,15 @@ pub fn gen1_slot(_g: &GameEntry, command: &str) -> Option<String> {
 pub fn sync_save(g: &GameEntry, prefer: Option<&str>) -> SyncResult {
     let mut r = SyncResult::default();
     if !shares(g) || !g.imported { return r; }
-    match sync_inner(g, prefer, &mut r) {
+    use crate::test_events::emit;
+    emit("job_start", &[("game", g.id.as_str().into()), ("job", "sync".into())]);
+    let r = match sync_inner(g, prefer, &mut r) {
         Ok(()) => r,
         Err(x) => kept(r, &x),
-    }
+    };
+    let result = if r.conflict { "conflict" } else if r.failed { "kept" } else if r.changed { "changed" } else { "level" };
+    emit("job_end", &[("game", g.id.as_str().into()), ("job", "sync".into()), ("result", result.into())]);
+    r
 }
 fn sync_inner(g: &GameEntry, prefer: Option<&str>, r: &mut SyncResult) -> R<()> {
     let (gen1, why) = gen1_export(g);

@@ -17,6 +17,44 @@ launcher.
 
 The Linux build updates itself from the channel chosen on the Updates page (Stable or Dev), like the Windows one.
 
+## Steam Deck
+
+The same releases also have **nativeMons-linux-x64.AppImage**, the Linux package as one file, which suits the Deck.
+
+### Installing the AppImage
+
+1. In Desktop Mode, download `nativeMons-linux-x64.AppImage` from the release's assets
+   ([Stable](https://github.com/Hailey-Ross/nativeMons/releases/tag/stable) or
+   [Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge)).
+2. Move it to a folder of your own, such as `~/Applications`.
+3. Make it runnable: right-click it in Dolphin, **Properties**, **Permissions**, tick **Is executable**. Or in Konsole:
+   `chmod +x ~/Applications/nativeMons-linux-x64.AppImage`.
+4. Double-click it to start the launcher.
+
+### Where things are kept
+
+An AppImage can't be written to, so on its first start it copies the launcher to
+`~/.local/share/nativeMons` (or `$XDG_DATA_HOME/nativeMons`) and runs it from there. That copy holds everything the
+launcher writes: its settings and backups in `state`, the engines' saves in their folders, and installed 3DS
+emulators and PC games. A newer AppImage refreshes the copy's program files on its first start and leaves those
+alone. Back up that folder to keep your saves.
+
+The launcher's own updates (the Updates page) update the copy; the AppImage file stays as it was, and starting the
+same AppImage again doesn't undo the update.
+
+### Adding it to Steam
+
+To start it from Game Mode, add it to Steam as a non-Steam game:
+
+1. In Desktop Mode, open Steam and choose **Games**, **Add a Non-Steam Game to My Library**.
+2. Click **Browse**, set the file type to **All Files**, pick `nativeMons-linux-x64.AppImage`, and click
+   **Add Selected Programs**.
+3. Optional: in the game's **Properties**, rename it to `nativeMons`. For library art, the launcher's logo is
+   [`assets/logo.png`](../assets/logo.png) in this repository.
+4. Back in Game Mode, it is under **Non-Steam** in the library.
+
+Don't set a compatibility tool (Proton) for it: it is a native Linux program.
+
 ## What's in it
 
 - **Engines:** Gen1Recomp, Fulldex, nativeplat, the Platinum PC port, the GBA player and 3DSrecomp+Zakuro are all

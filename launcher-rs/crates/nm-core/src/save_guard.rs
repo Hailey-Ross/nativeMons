@@ -59,13 +59,21 @@ pub fn is_blank(file: &Path) -> bool {
 /// None when the save is healthy, otherwise what's wrong with it. A romhack's save only has to read.
 pub fn problem_for(g: Option<&GameEntry>, file: &Path) -> Option<String> {
     match g {
-        Some(g) if g.is_hack() => {
+        // A randomized run's save is the game's own format: it gets the full check.
+        Some(g) if g.is_hack() && !g.is_variant() => {
             if !config::mon_bridge().is_file() || is_blank(file) { return None; }
             let (_, code) = bridge(&format!("info \"{}\"", file.display()));
-            if code == 0 { return None; }
-            if !g.is_ds() && gen3_intact(file) { None } else { Some("It can't be read.".into()) }
+            let r = if code == 0 || (!g.is_ds() && gen3_intact(file)) { None } else { Some("It can't be read.".to_string()) };
+            check_event(file, &r);
+            r
         }
         _ => problem(file),
+    }
+}
+fn check_event(file: &Path, r: &Option<String>) {
+    use serde_json::Value;
+    if crate::test_events::on() {
+        crate::test_events::emit("save_check", &[("file", crate::test_events::name(file)), ("ok", r.is_none().into()), ("problem", r.clone().map_or(Value::Null, Value::from))]);
     }
 }
 /// A GBA Pokemon save the game can load: at least one whole save (14 sectors) carrying the game's sector signature.
@@ -78,10 +86,13 @@ fn gen3_intact(file: &Path) -> bool {
 pub fn problem(file: &Path) -> Option<String> {
     if !config::mon_bridge().is_file() || is_blank(file) { return None; }
     let (o, code) = bridge(&format!("check \"{}\"", file.display()));
-    if code == 0 { return None; }
-    let t = o.trim();
-    let f: Vec<&str> = t.split('\t').collect();
-    Some(if f.len() > 1 { f[1].to_string() } else { t.to_string() })
+    let r = if code == 0 { None } else {
+        let t = o.trim();
+        let f: Vec<&str> = t.split('\t').collect();
+        Some(if f.len() > 1 { f[1].to_string() } else { t.to_string() })
+    };
+    check_event(file, &r);
+    r
 }
 
 fn sav_files(folder: &Path) -> Vec<String> {
@@ -100,7 +111,10 @@ pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Resu
     std::fs::create_dir_all(&folder)?;
     let h = hash_of(file);
     if let Some(newest) = sav_files(&folder).into_iter().next() {
-        if hash_of(Path::new(&newest)) == h { return Ok(Some(PathBuf::from(newest))); }
+        if hash_of(Path::new(&newest)) == h {
+            crate::test_events::emit("backup", &[("game", g.id.as_str().into()), ("new", false.into()), ("reason", reason.into()), ("source", crate::test_events::name(file))]);
+            return Ok(Some(PathBuf::from(newest)));
+        }
     }
     let mark = if problem_for(Some(g), file).is_some() { "-damaged" } else { "" };
     let target = folder.join(format!("{}-{}{}.sav", now("yyyyMMdd-HHmmss-fff"), reason, mark));
@@ -111,6 +125,7 @@ pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Resu
         return Err(Error::other("A backup didn't match its save, so nothing was changed. Check the drive."));
     }
     std::fs::rename(&temp, &target)?;
+    crate::test_events::emit("backup", &[("damaged", (!mark.is_empty()).into()), ("game", g.id.as_str().into()), ("new", true.into()), ("reason", reason.into()), ("source", crate::test_events::name(file))]);
     // The newest 30 stay. The oldest healthy one is never the last to go, as only extras are removed.
     for old in sav_files(&folder).into_iter().skip(30) { let _ = std::fs::remove_file(old); }
     Ok(Some(target))

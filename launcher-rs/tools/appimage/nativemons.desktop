@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=nativeMons
+Comment=One launcher for native Pokémon ports
+Exec=NativeMonsLauncher
+Icon=nativemons
+Categories=Game;
+Terminal=false

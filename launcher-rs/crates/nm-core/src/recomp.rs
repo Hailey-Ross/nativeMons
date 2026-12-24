@@ -105,6 +105,7 @@ pub fn ask_to_share() -> bool { config::read("zakuro-share-ask.txt", "on") != "n
 pub fn set_ask_to_share(on: bool) { config::write("zakuro-share-ask.txt", if on { "on" } else { "never" }); }
 /// Runs the prune (slow): only off the UI thread.
 pub fn should_ask_share(g: &GameEntry) -> bool {
+    if g.is_variant() { return false; }
     let last = config::read(&format!("zakuro-share-answered-{}.txt", g.id), "0").parse::<i32>().unwrap_or(0);
     if !ask_to_share() || hint_count(g) - last < IMPROVE_AFTER { return false; }
     let shared = config::read(&format!("zakuro-share-useful-{}.txt", g.id), "0").parse::<usize>().unwrap_or(0);

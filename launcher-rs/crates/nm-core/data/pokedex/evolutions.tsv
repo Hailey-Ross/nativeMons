@@ -21,10 +21,10 @@
 30	31	use-item	3		moon-stone														0	0	
 32	33	level-up	3	16															0	0	
 33	34	use-item	3		moon-stone														0	0	
-173	35	level-up	5									160							0	0	
+173	35	level-up	5									220							0	0	
 35	36	use-item	3		moon-stone														0	0	
 37	38	use-item	3		fire-stone														0	0	
-174	39	level-up	5									160							0	0	
+174	39	level-up	5									220							0	0	
 39	40	use-item	3		moon-stone														0	0	
 41	42	level-up	3	22															0	0	
 43	44	level-up	3	21															0	0	
@@ -79,7 +79,7 @@
 133	136	use-item	3		fire-stone														0	0	
 138	139	level-up	3	40															0	0	
 140	141	level-up	3	40															0	0	
-446	143	level-up	12									160							0	0	
+446	143	level-up	12									220							0	0	
 147	148	level-up	3	30															0	0	
 148	149	level-up	3	55															0	0	
 152	153	level-up	5	16															0	0	
@@ -92,14 +92,14 @@
 163	164	level-up	5	20															0	0	
 165	166	level-up	5	18															0	0	
 167	168	level-up	5	22															0	0	
-42	169	level-up	5									160							0	0	
+42	169	level-up	5									220							0	0	
 170	171	level-up	5	27															0	0	
-175	176	level-up	5									160							0	0	
+175	176	level-up	5									220							0	0	
 177	178	level-up	5	25															0	0	
 179	180	level-up	5	15															0	0	
 180	181	level-up	5	30															0	0	
 44	182	use-item	5		sun-stone														0	0	
-298	183	level-up	7									160							0	0	
+298	183	level-up	7									220							0	0	
 183	184	level-up	5	18															0	0	
 438	185	level-up	12							mimic									0	0	
 61	186	trade	5			kings-rock													0	0	
@@ -107,8 +107,8 @@
 188	189	level-up	5	27															0	0	
 191	192	use-item	5		sun-stone														0	0	
 194	195	level-up	5	20															0	0	
-133	196	level-up	5						day			160							0	0	
-133	197	level-up	5						night			160							0	0	
+133	196	level-up	5						day			220							0	0	
+133	197	level-up	5						night			220							0	0	
 79	199	trade	5			kings-rock													0	0	
 360	202	level-up	7	15															0	0	
 204	205	level-up	5	31															0	0	
@@ -125,7 +125,7 @@
 231	232	level-up	5	25															0	0	
 137	233	trade	5			up-grade													0	0	
 236	237	level-up	5	20											0				0	0	
-113	242	level-up	5									160							0	0	
+113	242	level-up	5									220							0	0	
 246	247	level-up	5	30															0	0	
 247	248	level-up	5	55															0	0	
 252	253	level-up	7	16															0	0	
@@ -162,7 +162,7 @@
 305	306	level-up	7	42															0	0	
 307	308	level-up	7	37															0	0	
 309	310	level-up	7	26															0	0	
-406	315	level-up	12						day			160							0	0	
+406	315	level-up	12						day			220							0	0	
 316	317	level-up	7	26															0	0	
 318	319	level-up	7	30															0	0	
 320	321	level-up	7	40															0	0	
@@ -213,7 +213,7 @@
 422	423	level-up	12	30															0	0	
 190	424	level-up	12							double-hit									0	0	
 425	426	level-up	12	28															0	0	
-427	428	level-up	12									160							0	0	
+427	428	level-up	12									220							0	0	
 200	429	use-item	12		dusk-stone														0	0	
 198	430	use-item	12		dusk-stone														0	0	
 431	432	level-up	12	38															0	0	
@@ -221,7 +221,7 @@
 436	437	level-up	12	33															0	0	
 443	444	level-up	12	24															0	0	
 444	445	level-up	12	48															0	0	
-447	448	level-up	12						day			160							0	0	
+447	448	level-up	12						day			220							0	0	
 449	450	level-up	12	34															0	0	
 451	452	level-up	12	40															0	0	
 453	454	level-up	12	37															0	0	

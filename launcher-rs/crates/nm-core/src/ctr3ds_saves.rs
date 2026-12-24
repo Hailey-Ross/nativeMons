@@ -58,7 +58,7 @@ pub fn unlink(e: &Emu3ds) -> std::io::Result<()> {
     Ok(())
 }
 
-fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     let mut dirs = Vec::new();
     for e in std::fs::read_dir(from)?.flatten() {
@@ -115,6 +115,10 @@ pub fn import_from(g: &GameEntry, from: &Path) -> Result<(), String> {
 }
 
 fn session_file(e: &Emu3ds) -> PathBuf { emu_data(e).join("nativemons-session.txt") }
+/// Whether an emulator's session (running, or never collected) is this game's.
+pub fn in_session(g: &GameEntry) -> bool {
+    std::iter::once(&crate::emu3ds::ZAKURO).chain(crate::emu3ds::ALL.iter()).any(|e| crate::save_sets::read_trim(&session_file(e)).is_some_and(|id| id == g.id))
+}
 /// The save a running session writes: the emulator's copy while its session is this game's, else the launcher's.
 pub fn live_main(g: &GameEntry) -> PathBuf {
     let emus = std::iter::once(&crate::emu3ds::ZAKURO).chain(crate::emu3ds::ALL.iter());
@@ -148,7 +152,11 @@ pub fn prepare(games: &[GameEntry], e: &Emu3ds, g: &GameEntry) -> std::io::Resul
     if let Some(left) = collect_leftover(games, e) { return Err(io_err(format!("The last session's save couldn't be collected first: {}", left))); }
     if e.native {
         std::fs::create_dir_all(emu_data(e))?;
+        // A randomized run's files are in the mods folder for its own session only; the original never plays with them.
+        crate::variants::unlay(&emu_data(e), &ctr(g))?;
+        if g.is_variant() { crate::variants::lay(&emu_data(e), g)?; }
     } else {
+        if g.is_variant() { return Err(io_err("A randomized run plays only on 3DSrecomp+Zakuro.".into())); }
         let l = link(e);
         if is_link(&l) {
             std::fs::remove_dir(&l)?;
@@ -207,6 +215,7 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
         std::fs::create_dir_all(&kept)?;
         for f in states_of(&kept, g, e.native) { std::fs::remove_file(f)?; }
         for f in states_of(&states, g, e.native) { save_guard::write_in_place(&f, &kept.join(f.file_name().unwrap()))?; }
+        if e.native { crate::variants::unlay(&emu_data(e), &ctr(g))?; }
         let _ = std::fs::remove_file(session_file(e));
         Ok(note)
     })();

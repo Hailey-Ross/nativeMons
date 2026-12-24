@@ -311,6 +311,15 @@ pub fn encounter_text(w: &nm_core::dex_data::Encounter) -> String {
 
 /// Pokedex hints (Settings, off to start, for a legit run): Pokemon not met yet show their names and where to catch them.
 pub fn hints_enabled() -> bool { nm_core::config::read("pokedex-hints.txt", "off").trim() == "on" }
+pub fn set_hints(on: bool) {
+    nm_core::config::write("pokedex-hints.txt", if on { "on" } else { "off" });
+    if on { nm_core::report::count("dex.hints.on"); }
+}
+/// Settings' "Pokedex hints" row text, the same in the launcher and over a game.
+pub fn hints_row(on: bool) -> String { format!("Pokedex hints: {}", if on { "On" } else { "Off" }) }
+pub fn hints_info(on: bool) -> String {
+    format!("Shows the names of Pokemon you haven't met yet, and where to catch them, in the Pokedex and the Pokedex while you play. Off to start, for a legit run. Select to turn it {}.", if on { "off" } else { "on" })
+}
 /// The Pokédex overlay over a running game (Settings, off to start).
 pub fn overlay_enabled() -> bool { nm_core::config::read("pokedex-overlay.txt", "off").trim() == "on" }
 

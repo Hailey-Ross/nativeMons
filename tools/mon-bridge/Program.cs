@@ -33,6 +33,7 @@ static class Program
             if (args.Length == 1 && args[0] == "names") return Names();
             if (args.Length == 1 && args[0] == "stats") return Stats();
             if (args.Length >= 3 && args[0] == "options") return GameOptions(args[1], args.Skip(2).ToArray());
+            if (args.Length == 4 && args[0] == "fixture") return Fixture(args[1], args[2], args[3]);
         }
         catch (Exception e)
         {
@@ -84,6 +85,8 @@ static class Program
             {
                 var pk = sav.GetBoxSlotAtIndex(box, slot);
                 if (pk.Species == 0) continue;
+                // An egg shows as Egg, dex 0, as the games show it (Gen 2 marks it 0xFD in the box's species list).
+                if (pk.IsEgg) { Console.WriteLine(string.Join('\t', box, slot, "Egg", "", pk.CurrentLevel, Clean(pk.OriginalTrainerName), 0, "normal")); continue; }
                 Console.WriteLine(string.Join('\t', box, slot, names[pk.Species], Clean(pk.Nickname), pk.CurrentLevel, Clean(pk.OriginalTrainerName), pk.Species, pk.IsShiny ? "shiny" : "normal"));
             }
         }
@@ -163,7 +166,8 @@ static class Program
         var to = Open(toPath);
         var pk = from.GetBoxSlotAtIndex(box, slot);
         if (pk.Species == 0) return Refuse("That box slot is empty.");
-        string name = GameInfo.Strings.Species[pk.Species];
+        string name = pk.IsEgg ? "Egg" : GameInfo.Strings.Species[pk.Species];
+        if (EggProblem(pk, from, to) is { } egg) return Refuse(egg);
         if (!SpeciesFits(pk.Species, to)) return Refuse(name + " doesn't exist in " + to.Version + ", so it can't go there.");
         if (GbJapanese(from) is bool fj && GbJapanese(to) is bool tj && fj != tj)
             return Refuse("Japanese and international Game Boy saves store Pokemon differently, so " + name + " can't move between them.");
@@ -186,6 +190,7 @@ static class Program
         var known = moves.Where(m => m != 0 && m <= to.MaxMoveID).Distinct().ToArray();
         var made = Timed(() => Converted(pk, from, to, known), name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX could not finish converting it.");
         if (made is null) return Refuse(name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX has no conversion between those games.");
+        if (NameProblem(pk, made, to) is { } badName) return Refuse(name + " can't go to " + to.Version + ": " + badName);
         var changes = Changes(pk, made);
         PrintChanges(changes);
         if (KeepsOriginal(force, pk, to, changes)) Console.WriteLine("kept");
@@ -675,7 +680,8 @@ static class Program
         var to = Open(toPath);
         var pk = from.GetBoxSlotAtIndex(box, slot);
         if (pk.Species == 0) return Refuse("That box slot is empty.");
-        string name = GameInfo.Strings.Species[pk.Species];
+        string name = pk.IsEgg ? "Egg" : GameInfo.Strings.Species[pk.Species];
+        if (EggProblem(pk, from, to) is { } egg) return Refuse(egg);
         if (!SpeciesFits(pk.Species, to)) return Refuse(name + " doesn't exist in " + to.Version + ", so it can't go there.");
         if (GbJapanese(from) is bool fj && GbJapanese(to) is bool tj && fj != tj)
             return Refuse("Japanese and international Game Boy saves store Pokemon differently, so " + name + " can't move between them.");
@@ -707,27 +713,127 @@ static class Program
         }, name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX could not finish converting it.");
         if (moved is null)
             return Refuse(name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX has no conversion between those games.");
+        if (NameProblem(pk, moved, to) is { } badName) return Refuse(name + " can't go to " + to.Version + ": " + badName);
 
         int open = Target(to, options);
         if (open < 0) return Unplaced(open, to);
 
-        Directory.CreateDirectory(backups);
-        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        File.Copy(fromPath, Path.Combine(backups, stamp + "-from-" + Path.GetFileName(fromPath)), true);
-        File.Copy(toPath, Path.Combine(backups, stamp + "-to-" + Path.GetFileName(toPath)), true);
-
+        var (fromBackup, toBackup) = Backups(fromPath, toPath, backups);
         // Whatever the new game can't hold comes back from the kept original on the trip home.
-        if (KeepsOriginal(force, pk, to, Changes(pk, moved))) KeepOriginal(pk, moved, originals);
-
+        bool keep = KeepsOriginal(force, pk, to, Changes(pk, moved));
+        var left = Left(from, pk);
         to.SetBoxSlotAtIndex(moved, open);
         from.SetBoxSlotAtIndex(from.BlankPKM, box, slot);
 
-        // The destination first: if anything fails after this, the Pokemon is duplicated, never lost.
-        WriteSafely(toPath, to);
-        WriteSafely(fromPath, from);
+        // The destination first: if anything fails after this, the Pokemon is duplicated, never lost. Each written
+        // save is read back; on any difference both go back to their backups.
+        string? bad = WriteChecked(toPath, to, Holds(open, moved), open), keptFile = null;
+        if (bad is null && keep) keptFile = KeepOriginal(pk, moved, originals);
+        bad ??= WriteChecked(fromPath, from, left);
+        if (bad is not null)
+        {
+            PutBack(fromPath, fromBackup, toPath, toBackup);
+            if (keptFile is not null) File.Delete(keptFile);
+            return Refuse(name + " wasn't moved: " + bad + " Both saves were put back as they were.");
+        }
         // ok, name, legal or not, (restored), and what PKHeX's legality check found
         Console.WriteLine("ok\t" + name + "\t" + (legal ? "legal" : "not-legal") + "\t\t" + why);
         return 0;
+    }
+
+    static (string From, string To) Backups(string fromPath, string toPath, string backups)
+    {
+        Directory.CreateDirectory(backups);
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        string from = Path.Combine(backups, stamp + "-from-" + Path.GetFileName(fromPath)), to = Path.Combine(backups, stamp + "-to-" + Path.GetFileName(toPath));
+        File.Copy(fromPath, from, true);
+        File.Copy(toPath, to, true);
+        return (from, to);
+    }
+
+    static void PutBack(string fromPath, string fromBackup, string toPath, string toBackup)
+    {
+        File.Copy(fromBackup, fromPath, true);
+        File.Copy(toBackup, toPath, true);
+    }
+
+    // Writes the save, then reads it back from the file for check. Returns what went wrong, or null.
+    static string? WriteChecked(string path, SaveFile sav, Func<SaveFile, string?> check, int spoil = -1)
+    {
+        try
+        {
+            WriteSafely(path, sav);
+            if (spoil >= 0 && Environment.GetEnvironmentVariable("NATIVEMONS_TEST_SPOIL_MOVE") == "1") Spoil(path, spoil);
+            var back = Read(path);
+            if (back is null || !back.ChecksumsValid) return "the written save didn't read back with its checksums right.";
+            return check(back);
+        }
+        catch (Exception e) { return "writing failed: " + Clean(e.Message); }
+    }
+
+    // The destination: the slot holds the moved record field for field.
+    static Func<SaveFile, string?> Holds(int index, PKM want) => back =>
+    {
+        foreach (var ((what, a), (_, b)) in RecordFields(want).Zip(RecordFields(back.GetBoxSlotAtIndex(index))))
+            if (a != b) return "its " + what + " read back as " + Clean(b) + ", not " + Clean(a) + ".";
+        return null;
+    };
+
+    // The source: every other boxed Pokemon as it was, and the moved one gone. Gen 1 and 2 boxes close up the gap.
+    static Func<SaveFile, string?> Left(SaveFile from, PKM moved)
+    {
+        var want = BoxRecords(from);
+        want.Remove(Record(moved));
+        return back =>
+        {
+            var got = BoxRecords(back);
+            if (got.SequenceEqual(want)) return null;
+            return got.Count == want.Count + 1 && got.Contains(Record(moved)) ? "it was still in " + from.Version + " after writing." : "the other Pokemon in " + from.Version + " didn't read back as they were.";
+        };
+    }
+
+    static string Record(PKM p) => string.Join('|', RecordFields(p).Select(f => f.Value));
+
+    static List<string> BoxRecords(SaveFile s) => s.BoxData.Where(p => p.Species != 0).Select(Record).Order().ToList();
+
+    // For the stable check: changes the written record behind the read-back's back.
+    static void Spoil(string path, int index)
+    {
+        var s = Open(path);
+        var p = s.GetBoxSlotAtIndex(index);
+        p.EXP += 1;
+        s.SetBoxSlotAtIndex(p, index);
+        File.WriteAllBytes(path, s.Write().ToArray());
+    }
+
+    // What a moved record must still hold once it's in the written save.
+    static List<(string What, string Value)> RecordFields(PKM p) =>
+    [
+        ("species", p.Species.ToString()), ("egg flag", p.IsEgg.ToString()), ("nickname", p.Nickname), ("trainer name", p.OriginalTrainerName),
+        ("trainer ID", p.TID16 + "/" + p.SID16), ("personality", p.PID.ToString("x8")), ("experience", p.EXP.ToString()), ("level", p.CurrentLevel.ToString()),
+        ("held item", p.HeldItem.ToString()), ("moves", string.Join('/', p.Move1, p.Move2, p.Move3, p.Move4)),
+        ("PP Ups", string.Join('/', p.Move1_PPUps, p.Move2_PPUps, p.Move3_PPUps, p.Move4_PPUps)),
+        ("IVs", Stats6(p.IV_HP, p.IV_ATK, p.IV_DEF, p.IV_SPA, p.IV_SPD, p.IV_SPE)), ("EVs", Stats6(p.EV_HP, p.EV_ATK, p.EV_DEF, p.EV_SPA, p.EV_SPD, p.EV_SPE)),
+        ("form", p.Form.ToString()),
+    ];
+
+    // The games never move an Egg between generations (Gen 1 has none), and a hand copy would hatch it.
+    static string? EggProblem(PKM pk, SaveFile from, SaveFile to) =>
+        !pk.IsEgg || from.Generation == to.Generation ? null
+        : to.Generation == 1 ? to.Version + " has no Eggs. Hatch it first."
+        : "An Egg can only move to a game of its own generation. Hatch it first.";
+
+    // Into a Game Boy game, names must fit and use only letters it can show: refused, never cut or garbled.
+    static string? NameProblem(PKM pk, PKM made, SaveFile to)
+    {
+        if (to.Generation > 2 || pk.IsEgg) return null;
+        var names = new List<(string What, string Want, string Got, int Max)> { ("trainer name", pk.OriginalTrainerName, made.OriginalTrainerName, made.MaxStringLengthTrainer) };
+        if (pk.IsNicknamed) names.Add(("nickname", pk.Nickname, made.Nickname, made.MaxStringLengthNickname));
+        foreach (var (what, want, _, max) in names)
+            if (want.Length > max) return "its " + what + " " + Clean(want) + " has " + want.Length + " letters, and " + to.Version + " holds " + max + ".";
+        foreach (var (what, want, got, _) in names)
+            if (got != want.Replace('\'', '’')) return "its " + what + " " + Clean(want) + " has letters " + to.Version + " can't show.";
+        return null;
     }
 
     // The copy for the destination with these moves, or null when PKHeX has no route. Plan's dry run and Move share it.
@@ -784,14 +890,17 @@ static class Program
 
     static string PlanOriginals(string savePath) => Environment.GetEnvironmentVariable("NATIVEMONS_ORIGINALS") ?? "";
 
-    static void KeepOriginal(PKM original, PKM copy, string folder)
+    // Returns the file when it's new, so an undone move can take it away again.
+    static string? KeepOriginal(PKM original, PKM copy, string folder)
     {
         Directory.CreateDirectory(folder);
         string file = Path.Combine(folder, Identity(copy) + "." + original.Extension);
+        bool existed = File.Exists(file);
         // Game Boy records hold no names, so theirs follow the record: trainer, then nickname.
         byte[] data = original is GBPKM gb ? [.. gb.Data, .. gb.OriginalTrainerTrash, .. gb.NicknameTrash] : original.Data.ToArray();
         File.WriteAllBytes(file + ".part", data);
         File.Move(file + ".part", file, true);
+        return existed ? null : file;
     }
 
     // The kept file for this Pokemon, when it's in the format this save uses.
@@ -827,14 +936,16 @@ static class Program
         bool legal = restoredLa.Valid;
         int open = Target(to, options);
         if (open < 0) return Unplaced(open, to);
-        Directory.CreateDirectory(backups);
-        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        File.Copy(fromPath, Path.Combine(backups, stamp + "-from-" + Path.GetFileName(fromPath)), true);
-        File.Copy(toPath, Path.Combine(backups, stamp + "-to-" + Path.GetFileName(toPath)), true);
+        var (fromBackup, toBackup) = Backups(fromPath, toPath, backups);
+        var left = Left(from, pk);
         to.SetBoxSlotAtIndex(original, open);
         from.SetBoxSlotAtIndex(from.BlankPKM, box, slot);
-        WriteSafely(toPath, to);
-        WriteSafely(fromPath, from);
+        var bad = WriteChecked(toPath, to, Holds(open, original), open) ?? WriteChecked(fromPath, from, left);
+        if (bad is not null)
+        {
+            PutBack(fromPath, fromBackup, toPath, toBackup);
+            return Refuse(name + " wasn't moved: " + bad + " Both saves were put back as they were.");
+        }
         File.Delete(file);
         Console.WriteLine("ok\t" + name + "\t" + (legal ? "legal" : "not-legal") + "\trestored\t" + (legal ? "" : Why(restoredLa)));
         return 0;
@@ -1005,8 +1116,62 @@ static class Program
         return 2;
     }
 
+    // A made-up save for tests, never the player's: a nicknamed Pikachu in the party and box 1 slot 0, in Gen 2 a
+    // Togepi Egg in slot 1. Japanese names in a Japanese save. PKHeX writes blank saves it reads back for Gen 1, 2 and 5.
+    static int Fixture(string path, string version, string region)
+    {
+        bool jp = region switch { "jp" => true, "intl" => false, _ => throw new ArgumentException("region: jp or intl") };
+        var game = Enum.Parse<GameVersion>(version);
+        var sav = BlankSaveFile.Get(game, jp ? "サトシ" : "ASH", jp ? LanguageID.Japanese : LanguageID.English);
+        sav.TID16 = 12345;
+        PKM Mon(ushort species, byte level, string? nick)
+        {
+            var pk = sav.BlankPKM;
+            pk.Species = species;
+            pk.Language = jp ? (int)LanguageID.Japanese : (int)LanguageID.English;
+            pk.CurrentLevel = level;
+            pk.OriginalTrainerName = sav.OT;
+            pk.TID16 = sav.TID16;
+            pk.IV_ATK = 10; pk.IV_DEF = 9; pk.IV_SPE = 8; pk.IV_SPA = 7;
+            if (sav.Generation >= 3)
+            {
+                pk.SID16 = sav.SID16;
+                pk.PID = 0x12345678;
+                pk.Nature = (Nature)(pk.PID % 25);
+                pk.RefreshAbility(0);
+                pk.Ball = 4;
+                pk.MetLevel = level;
+                pk.Version = sav.Version;
+            }
+            if (nick is null) pk.ClearNickname();
+            else { pk.Nickname = nick; pk.IsNicknamed = true; }
+            pk.Move1 = 33; pk.Move2 = 45;
+            pk.HealPP();
+            sav.AdaptToSaveFile(pk);
+            pk.RefreshChecksum();
+            return pk;
+        }
+        string nick = jp ? "ピカ" : "SPARKY";
+        // Gen 1 and 2 saves are only recognized with a party.
+        sav.SetPartySlotAtIndex(Mon(25, 10, nick), 0);
+        sav.SetBoxSlotAtIndex(Mon(25, 10, nick), 0, 0);
+        if (sav.Generation == 2)
+        {
+            var egg = Mon(175, 5, jp ? "タマゴ" : "EGG");
+            egg.IsEgg = true;
+            sav.SetBoxSlotAtIndex(egg, 0, 1);
+        }
+        // A Rattata after them, with no nickname.
+        sav.SetBoxSlotAtIndex(Mon(19, 5, null), sav.NextOpenBoxSlot());
+        File.WriteAllBytes(path, sav.Write().ToArray());
+        return Check(path);
+    }
+
     static void WriteSafely(string path, SaveFile sav)
     {
+        // A Gen 1 save whose boxes were never switched: PKHeX skips writing an emptied box 1 then, so mark the boxes
+        // set up (as the game does on the first switch) and every box is written.
+        if (sav is SAV1 { BoxesInitialized: false } s1) s1.BoxesInitialized = true;
         string temp = path + ".moving";
         File.WriteAllBytes(temp, sav.Write().ToArray());
         File.Move(temp, path, true);

@@ -93,7 +93,8 @@ impl Launcher {
     /// ImproveFromShared: built games whose shared list grew since their build, rebuilt quietly when the launcher is idle.
     pub fn improve_from_shared(&mut self) {
         if !recomp::installed() || self.job || !saves::running_games(&self.ctx().lib.games).is_empty() { return; }
-        let old: Vec<GameEntry> = self.ctx().lib.games.iter().filter(|g| g.on_recomp() && g.engine() == "recomp" && recomp::built(g) && recomp::state(g) == "old").cloned().collect();
+        // A randomized run shares its base game's build, so only the base is rebuilt.
+        let old: Vec<GameEntry> = self.ctx().lib.games.iter().filter(|g| !g.is_variant() && g.on_recomp() && g.engine() == "recomp" && recomp::built(g) && recomp::state(g) == "old").cloned().collect();
         if !old.is_empty() { self.build_quietly(&old); }
     }
 

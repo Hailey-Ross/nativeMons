@@ -29,12 +29,14 @@ pub struct RomFile {
     pub added: i64,
     pub gen1_ok: bool,
     pub nativeplat_ok: bool,
+    /// On the game's own list of clean dumps (games.json "clean").
+    pub clean_ok: bool,
     pub encrypted: bool,
     pub engine_copy: bool,
 }
 
 impl RomFile {
-    pub fn verified(&self) -> bool { self.gen1_ok || self.nativeplat_ok }
+    pub fn verified(&self) -> bool { self.gen1_ok || self.nativeplat_ok || self.clean_ok }
     pub fn label(&self) -> String { format!("Rev {}", self.revision) }
 }
 
@@ -73,11 +75,16 @@ pub struct GameEntry {
     pub base_id: Option<String>,
     /// Known patched builds by SHA-1 (lower-cased key, compared ignoring case): [id, title].
     pub known_hacks: HashMap<String, [String; 2]>,
+    /// A randomized run of its base game (variants.rs): its seed.
+    pub variant_seed: Option<String>,
+    /// SHA-1s of clean dumps (lower case), for games no engine here verifies.
+    pub clean: Vec<String>,
 }
 
 impl GameEntry {
-    pub fn can_verify(&self) -> bool { self.gen1.is_some() || self.nativeplat.is_some() }
+    pub fn can_verify(&self) -> bool { self.gen1.is_some() || self.nativeplat.is_some() || !self.clean.is_empty() }
     pub fn is_hack(&self) -> bool { self.base_id.is_some() }
+    pub fn is_variant(&self) -> bool { self.variant_seed.is_some() }
     pub fn is_ds(&self) -> bool { self.console.as_deref() == Some("Nintendo DS") }
     pub fn chosen_rom(&self) -> Option<&RomFile> { self.chosen.map(|i| &self.roms[i]) }
     pub fn known_hack(&self, sha1: &str) -> Option<&[String; 2]> { self.known_hacks.get(&sha1.to_lowercase()) }
@@ -89,7 +96,8 @@ impl GameEntry {
     pub fn on_nativeplat(&self) -> bool { self.nativeplat.is_some() && self.nativeplat_rom.is_some() && config::nativeplat().exists() }
     pub fn on_pc(&self) -> bool { self.pc.is_some() && crate::pc_games::installed(self) }
     pub fn on_recomp(&self) -> bool { self.ctr_plain_rom.is_some() && crate::recomp::installed() && crate::recomp::supports(self) }
-    pub fn on_3ds(&self) -> bool { self.ctr.is_some() && self.ctr_rom.is_some() && crate::emu3ds::enabled() && crate::emu3ds::for_game(Some(self)).is_some() }
+    /// A randomized run plays only on 3DSrecomp+Zakuro, the one engine its files are laid into.
+    pub fn on_3ds(&self) -> bool { !self.is_variant() && self.ctr.is_some() && self.ctr_rom.is_some() && crate::emu3ds::enabled() && crate::emu3ds::for_game(Some(self)).is_some() }
     pub fn playable(&self) -> bool { self.on_gen1() || self.on_fulldex() || self.on_port() || self.on_nativeplat() || self.on_pc() || self.on_recomp() || self.on_3ds() }
     /// 3DS games stay out of the other save tools (export, import), which don't know their saves yet.
     pub fn save_tools(&self) -> bool { self.playable() && self.pc.is_none() && self.ctr.is_none() }

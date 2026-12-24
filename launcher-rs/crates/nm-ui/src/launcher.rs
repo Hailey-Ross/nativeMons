@@ -762,6 +762,10 @@ impl Launcher {
         let key = if self.job { "job".to_string() } else { format!("{}|{}", self.pages.len(), self.pages.last().map_or(String::new(), |p| p.title.clone())) };
         if key != self.screen_key {
             test_log_screen(&key);
+            if nm_core::test_events::on() {
+                let title = if self.job { self.job_title.clone() } else { self.pages.last().map_or(String::new(), |p| p.title.clone()) };
+                nm_core::test_events::emit("screen", &[("depth", self.pages.len().into()), ("job", self.job.into()), ("title", title.into())]);
+            }
             let depth = self.pages.len() as i32 + if self.job { 1 } else { 0 };
             self.screen_dir = if depth >= self.screen_depth { 1 } else { -1 };
             self.screen_key = key;
@@ -1505,32 +1509,66 @@ impl Launcher {
     }
 }
 
-/// GuideOverlay.Draw: Resume, Controls and Close game over the game's screen.
+/// GuideOverlay.Draw: Resume, the Pokedex, Settings, Controls and Close game over the game's screen.
 #[allow(clippy::too_many_arguments)]
 pub fn guide_draw(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), title: &str, controls: &str, accent_c: Color, sel: i32, show_controls: bool, confirm_close: bool, dex_row: bool) -> Vec<RectangleF> {
+    let mut names = vec!["Resume", "Settings", if show_controls { "Hide controls" } else { "Controls" }, if confirm_close { "Press again to close" } else { "Close game" }];
+    if dex_row { names.insert(1, "Pokedex"); }
+    let (controls_at, close_at) = (names.len() - 2, names.len() - 1);
+    let card = GuideCard {
+        title, rows: &names, sel, accent: accent_c,
+        danger: confirm_close.then_some(close_at),
+        detail: show_controls.then_some((controls_at, controls)),
+        note: confirm_close.then_some("Anything since your last save in the game is lost."),
+        hint: "A  choose      B  back      Guide  resume",
+    };
+    guide_card(hooks, g, size, &card)
+}
+
+/// One card of the guide overlay: rows to choose from, an optional text box under one of them, a red note and a hint.
+pub struct GuideCard<'a> {
+    pub title: &'a str,
+    pub rows: &'a [&'a str],
+    pub sel: i32,
+    pub accent: Color,
+    /// The row drawn red while chosen (a second press closes the game).
+    pub danger: Option<usize>,
+    pub detail: Option<(usize, &'a str)>,
+    pub note: Option<&'a str>,
+    pub hint: &'a str,
+}
+
+struct CardMetrics { cw: f32, pad: f32, row_h: f32, gap: f32, inner: f32, f0: Font, f1: Font, f2: Font, f3: Font, title_h: f32, label_h: f32, text_h: f32, hint_h: f32, ch: f32 }
+impl CardMetrics {
+    fn new(g: &mut Graphics, c: &GuideCard, cw: f32) -> CardMetrics {
+        let (pad, row_h, gap) = (cw * 0.06, cw * 0.12, cw * 0.02);
+        let inner = cw - 2.0 * pad;
+        let f1 = UiFont::get("Segoe UI Semibold", cw * 0.058);
+        let f0 = UiFont::get("Segoe UI", cw * 0.034);
+        let f2 = UiFont::get("Segoe UI Semibold", cw * 0.046);
+        let f3 = UiFont::get("Segoe UI", cw * 0.034);
+        let title_h = f1.height() as f32 * 1.3;
+        let label_h = f0.height() as f32 * 1.4;
+        let text_h = c.detail.map_or(0.0, |(_, t)| g.measure_string_w(t, &f3, (inner - pad) as i32).height + pad);
+        let hint_h = f3.height() as f32 * 2.2;
+        let ch = pad + label_h + title_h + gap * 2.0 + c.rows.len() as f32 * (row_h + gap) + gap + if c.detail.is_some() { text_h + gap } else { 0.0 } + if c.note.is_some() { f3.height() as f32 * 1.4 } else { 0.0 } + hint_h + pad * 0.5;
+        CardMetrics { cw, pad, row_h, gap, inner, f0, f1, f2, f3, title_h, label_h, text_h, hint_h, ch }
+    }
+}
+
+pub fn guide_card(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), c: &GuideCard) -> Vec<RectangleF> {
     let mut hits = Vec::new();
     let (sw, sh) = (size.0 as f32, size.1 as f32);
     g.fill_rectangle(&solid(Color::rgb(10, 12, 18)), RectangleF::new(0.0, 0.0, sw, sh));
-    let cw = 640f32.min(sw * 0.46);
-    let pad = cw * 0.06;
-    let row_h = cw * 0.12;
-    let gap = cw * 0.02;
-    let inner = cw - 2.0 * pad;
-    let f1 = UiFont::get("Segoe UI Semibold", cw * 0.058);
-    let f0 = UiFont::get("Segoe UI", cw * 0.034);
-    let f2 = UiFont::get("Segoe UI Semibold", cw * 0.046);
-    let f3 = UiFont::get("Segoe UI", cw * 0.034);
-    let title_h = f1.height() as f32 * 1.3;
-    let n = if dex_row { 4 } else { 3 };
-    let (controls_at, close_at) = (n - 2, n - 1);
-    let label_h = f0.height() as f32 * 1.4;
-    let text_h = if show_controls { g.measure_string_w(controls, &f3, (inner - pad) as i32).height + pad } else { 0.0 };
-    let hint_h = f3.height() as f32 * 2.2;
-    let ch = pad + label_h + title_h + gap * 2.0 + n as f32 * row_h + 2.0 * gap + if show_controls { text_h + gap * 2.0 } else { 0.0 } + if confirm_close { f3.height() as f32 * 1.4 } else { 0.0 } + hint_h + pad * 0.5;
+    // A card taller than the screen is drawn smaller.
+    let mut m = CardMetrics::new(g, c, 640f32.min(sw * 0.46));
+    if m.ch > sh - 2.0 * m.pad { m = CardMetrics::new(g, c, m.cw * (sh - 2.0 * m.pad) / m.ch); }
+    let CardMetrics { cw, pad, row_h, gap, inner, f0, f1, f2, f3, title_h, label_h, text_h, hint_h, ch } = m;
+    let n = c.rows.len();
     let card_r = RectangleF::new((sw - cw) / 2.0, pad.max((sh - ch) / 2.0), cw, ch);
     let path = round(card_r, cw * 0.05);
     g.fill_path(&solid(Color::rgb(30, 32, 40)), &path);
-    g.draw_path(&Pen::new(Color::with_alpha(120, accent_c), 2.0), &path);
+    g.draw_path(&Pen::new(Color::with_alpha(120, c.accent), 2.0), &path);
     let mut y = card_r.y + pad;
     let x = card_r.x + pad;
     let plain = StringFormat { alignment: Near, line_alignment: Near, no_wrap: false, line_limit: false, ellipsis: false };
@@ -1539,43 +1577,41 @@ pub fn guide_draw(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), tit
     g.draw_string("NATIVEMONS", &f0, Color::from_argb(150, 255, 255, 255), at, &plain);
     hooks.text(g, "NATIVEMONS", &f0, RectangleF::new(x, y, ms.width, ms.height), &plain);
     y += label_h;
-    g.draw_string(title, &f1, Color::WHITE, RectangleF::new(x, y, inner, title_h), &plain);
-    hooks.text(g, title, &f1, RectangleF::new(x, y, inner, title_h), &plain);
+    g.draw_string(c.title, &f1, Color::WHITE, RectangleF::new(x, y, inner, title_h), &plain);
+    hooks.text(g, c.title, &f1, RectangleF::new(x, y, inner, title_h), &plain);
     y += title_h + gap * 2.0;
-    let mut names = vec!["Resume", if show_controls { "Hide controls" } else { "Controls" }, if confirm_close { "Press again to close" } else { "Close game" }];
-    if dex_row { names.insert(1, "Pokedex"); }
     let mid = StringFormat { alignment: Near, line_alignment: Center, no_wrap: true, line_limit: false, ellipsis: true };
     for i in 0..n {
         let r = RectangleF::new(x, y, inner, row_h);
-        let on = i as i32 == sel;
-        let fill = if on { if i == close_at && confirm_close { Color::rgb(214, 64, 52) } else { accent_c } } else { Color::rgb(44, 47, 58) };
+        let on = i as i32 == c.sel;
+        let fill = if on { if c.danger == Some(i) { Color::rgb(214, 64, 52) } else { c.accent } } else { Color::rgb(44, 47, 58) };
         g.fill_path(&solid(fill), &round(r, row_h / 2.0));
         let nr = RectangleF::new(r.x + row_h * 0.45, r.y, r.width - row_h * 0.9, r.height);
-        hooks.text(g, names[i], &f2, nr, &mid);
-        g.draw_string(names[i], &f2, Color::WHITE, nr, &mid);
+        hooks.text(g, c.rows[i], &f2, nr, &mid);
+        g.draw_string(c.rows[i], &f2, Color::WHITE, nr, &mid);
         hits.push(r);
         y += row_h + gap;
-        if i == controls_at && show_controls {
+        if let Some((_, text)) = c.detail.filter(|(at, _)| *at == i) {
             let bx = RectangleF::new(x, y, inner, text_h);
             g.fill_path(&solid(Color::rgb(20, 22, 28)), &round(bx, pad * 0.4));
             let tr = RectangleF::new(bx.x + pad / 2.0, bx.y + pad / 2.0, bx.width - pad, bx.height - pad);
-            g.draw_string(controls, &f3, Color::rgb(214, 218, 228), tr, &plain);
-            hooks.text(g, controls, &f3, tr, &plain);
+            g.draw_string(text, &f3, Color::rgb(214, 218, 228), tr, &plain);
+            hooks.text(g, text, &f3, tr, &plain);
             y += text_h + gap;
         }
     }
     y += gap;
-    if confirm_close {
+    if let Some(note) = c.note {
         let lost = RectangleF::new(x, y, inner, f3.height() as f32 * 1.4);
         let lf = StringFormat { alignment: Center, line_alignment: Near, no_wrap: false, line_limit: false, ellipsis: false };
-        hooks.text(g, "Anything since your last save in the game is lost.", &f3, lost, &lf);
-        g.draw_string("Anything since your last save in the game is lost.", &f3, Color::rgb(255, 176, 166), lost, &lf);
+        hooks.text(g, note, &f3, lost, &lf);
+        g.draw_string(note, &f3, Color::rgb(255, 176, 166), lost, &lf);
         y += f3.height() as f32 * 1.4;
     }
     let hint_r = RectangleF::new(x, y, inner, hint_h);
     let hf = StringFormat { alignment: Center, line_alignment: Center, no_wrap: false, line_limit: false, ellipsis: false };
-    hooks.text(g, "A  choose      B  back      Guide  resume", &f3, hint_r, &hf);
-    g.draw_string("A  choose      B  back      Guide  resume", &f3, Color::from_argb(140, 255, 255, 255), hint_r, &hf);
+    hooks.text(g, c.hint, &f3, hint_r, &hf);
+    g.draw_string(c.hint, &f3, Color::from_argb(140, 255, 255, 255), hint_r, &hf);
     hits
 }
 

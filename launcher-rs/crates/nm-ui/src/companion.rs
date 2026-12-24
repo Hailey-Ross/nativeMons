@@ -151,7 +151,7 @@ pub fn companion_page_of(c: &Ctx, s: &State) -> Page {
 }
 
 /// An egg drawn in code: cream with green spots, standing on its base and tilted by `tilt` degrees.
-fn egg(g: &mut Graphics, r: RectangleF, tilt: f32) {
+pub(crate) fn egg(g: &mut Graphics, r: RectangleF, tilt: f32) {
     let (cx, h, rw) = (r.x + r.width / 2.0, r.height * 0.8, r.width * 0.3);
     let y0 = r.bottom() - h;
     let pt = PointF::new;

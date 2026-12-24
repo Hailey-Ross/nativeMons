@@ -332,6 +332,8 @@ fn test_no_capture() -> bool { std::env::var("NATIVEMONS_TEST_NO_CAPTURE").as_de
 /// CanCapture: added PC games go without a captured title screen or wallpaper.
 pub fn can_capture(g: &GameEntry) -> bool {
     if g.pc.is_some() { return g.on_pc() && !nm_core::pc_games::is_custom(g); }
+    // 3DS games (a randomized run included, which shows its base game's art) aren't captured here.
+    if g.ctr.is_some() { return false; }
     if g.is_ds() && g.fulldex_code.is_none() { return g.on_nativeplat(); }
     if g.is_ds() { return g.art_frame > 0 && g.fulldex_rom.is_some() && config::fulldex().is_file(); }
     if g.is_hack() { return !g.roms.is_empty() && config::mgba_core().is_file(); }

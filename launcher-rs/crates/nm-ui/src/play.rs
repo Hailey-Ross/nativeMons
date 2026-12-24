@@ -116,6 +116,7 @@ impl Launcher {
                 if is_game { saves::GAME_PID.store(p.id(), std::sync::atomic::Ordering::SeqCst); }
                 self.jobs.proc = Some(p);
                 self.job = true;
+                nm_core::test_events::emit("job_start", &[("game", is_game.into()), ("job", title.into()), ("kind", "run".into())]);
                 // Light mode: background 3DS builds pause while a game plays (user, 2026-11-25; Rust only).
                 if is_game && self.light { nm_core::recomp::set_paused(true); }
                 if is_game { let cur = self.ctx.as_ref().and_then(|c| c.current.map(|i| c.lib.games[i].clone())); self.discord_playing(cur.as_ref()); }
@@ -143,6 +144,7 @@ impl Launcher {
         saves::GAME_PID.store(0, std::sync::atomic::Ordering::SeqCst);
         self.jobs.proc = None;
         self.job = false;
+        nm_core::test_events::emit("job_end", &[("code", code.into()), ("job", self.job_title.as_str().into()), ("kind", "run".into())]);
         self.jobs.cancel = None;
         // The game is over: paused background builds go on (and the queue), before the after-play steps; a PC game
         // still running from its folder resumes them after that wait.
@@ -168,6 +170,7 @@ impl Launcher {
         self.jobs.reports = None;
         self.job = true;
         self.job_title = title.to_string();
+        nm_core::test_events::emit("job_start", &[("game", false.into()), ("job", title.into()), ("kind", "busy".into())]);
         self.job_is_game = false;
         self.job_start_wall = self.hooks.wall_seconds();
         self.progress = -1.0;
@@ -179,6 +182,7 @@ impl Launcher {
         self.stop_snapshot();
         std::thread::spawn(move || { let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| Err("Something went wrong.".into())); let _ = tx.send(r); });
         let mut then = Some(then);
+        let job = title.to_string();
         self.jobs.busy = Some(Box::new(move |l: &mut Launcher| {
             let r = match rx.try_recv() {
                 Ok(r) => r,
@@ -186,6 +190,7 @@ impl Launcher {
                 Err(_) => Err("Something went wrong.".into()),
             };
             l.job = false;
+            nm_core::test_events::emit("job_end", &[("job", job.as_str().into()), ("kind", "busy".into()), ("ok", r.is_ok().into())]);
             if let Some(t) = then.take() { t(l, r); }
             l.dirty = true;
             true
@@ -263,6 +268,7 @@ impl Launcher {
         if !self.jobs.dry_run && self.hooks.replay { self.todo(&format!("Play {}", id)); return; }
         let Some(g) = self.game(id) else { return };
         if !g.playable() { return; }
+        if let Some(why) = nm_core::runs::blocked(&g.id) { self.push(crate::nuzlocke::blocked_page(&g, &why)); return; }
         // The waiting game is kept through everything before it starts; a snapshot being made stops (the game gets the PC).
         self.quick_hold_for(&g);
         { let again = g.id.clone(); if self.after_capture(move |l| l.play(&again)) { return; } }
@@ -628,11 +634,20 @@ impl Launcher {
                 damaged = save_guard::problem_for(Some(&gw), Path::new(&file));
             }
             if damaged.is_none() { result = Some(saves::sync_save(&gw, None)); }
-            Ok((damaged, result))
+            // A Nuzlocke run reads a copy of the save it just checked.
+            let run = if damaged.is_none() { nm_core::runs::after_play(&gw) } else { None };
+            Ok((damaged, result, run))
         }, move |l, r| {
             let Some(g) = l.game(&id) else { return };
             let done = std::rc::Rc::new(std::cell::RefCell::new(Some(done)));
             let call = move |l: &mut Launcher| { if let Some(d) = done.borrow_mut().take() { d(l); } };
+            let r = r.map(|(damaged, result, run)| {
+                if let Some(n) = run {
+                    if l.jobs.notice_after.is_none() && l.jobs.notice_title.is_none() { l.jobs.notice_title = Some("Your Nuzlocke run".into()); }
+                    l.jobs.notice_after = Some(match l.jobs.notice_after.take() { Some(o) => format!("{}\n\n{}", o, n), None => n });
+                }
+                (damaged, result)
+            });
             match r {
                 Ok((Some(why), _)) => { l.push(crate::save_pages::damaged_page(&g, &why, Some(Act::new(call)))); }
                 Ok((None, Some(res))) if res.conflict => { l.push(crate::save_pages::conflict_page(&g, Some(Act::new(call)))); }

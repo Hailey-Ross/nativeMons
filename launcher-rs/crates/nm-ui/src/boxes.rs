@@ -132,7 +132,7 @@ pub fn box_other(v: &mut BoxView) {
 pub fn choose_box_game(c: &crate::pages::Ctx, v: &BoxView, pane: usize) -> crate::model::Page {
     let mut p = crate::model::Page::new(if pane == 0 { "Top: which game?" } else { "Bottom: which game?" });
     let showing = v.side[pane].as_ref().map(|s| s.game_id.clone()).unwrap_or_default();
-    for g in c.lib.games.iter().filter(|g| g.save_tools() || (g.ctr.is_some() && nm_core::ctr3ds_saves::main(g).is_file())) {
+    for g in c.lib.games.iter().filter(|g| crate::moves::move_tools(g)) {
         let has = has_box_save(g);
         let other = v.side[1 - pane].as_ref().is_some_and(|s| s.game_id == g.id);
         let hint = if g.id == showing { "Showing now." } else if !has { "No save yet. Play and save once first." } else if other { "On the other side too: move between its boxes." } else { "" };
@@ -231,7 +231,9 @@ impl Launcher {
                 if let Some(mon) = s.at(bn, i).filter(|_| !from_here) {
                     let key = format!("{}{}", if mon.shiny { "shiny/" } else { "" }, mon.dex);
                     // Sprites carry wide empty margins: drawn larger than the slot, the Pokemon itself fills it.
-                    match crate::sprites::get(&key) {
+                    // mon-bridge lists an egg as dex 0.
+                    match if mon.dex == 0 { None } else { crate::sprites::get(&key) } {
+                        None if mon.dex == 0 => crate::companion::egg(g, inflate(inner, -cell * 0.1, -cell * 0.1), 0.0),
                         Some(pic) => draw_sprite(g, &pic, inflate(inner, cell * 0.22, cell * 0.22)),
                         None if crate::sprites::loading(Some(&key)) => { spinning_ball(g, inner.x + inner.width / 2.0, inner.y + inner.height / 2.0, inner.width * 0.55, t, false); self.spinning = true; }
                         None => self.w(g, &format!("#{}", mon.dex), &small, PHONE_SUB, inner, Center, Center, false),
@@ -263,7 +265,8 @@ impl Launcher {
             if let Some(at) = at.filter(|a| a.x != 0.0 || a.y != 0.0) {
                 let r = RectangleF::new(at.x - size / 2.0, at.y - size / 2.0, size, size);
                 g.fill_ellipse(&solid(Color::from_argb(60, 0, 0, 0)), RectangleF::new(r.x + size * 0.15, r.bottom() - size * 0.18, size * 0.7, size * 0.16));
-                if let Some(pic) = crate::sprites::get(&format!("{}{}", if hm.shiny { "shiny/" } else { "" }, hm.dex)) { draw_sprite(g, &pic, r); }
+                if hm.dex == 0 { crate::companion::egg(g, inflate(r, -size * 0.15, -size * 0.15), 0.0); }
+                else if let Some(pic) = crate::sprites::get(&format!("{}{}", if hm.shiny { "shiny/" } else { "" }, hm.dex)) { draw_sprite(g, &pic, r); }
             }
         }
         // What's under the cursor, or what to do; a note when a drop didn't happen.

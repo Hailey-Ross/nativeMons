@@ -4,7 +4,8 @@ use crate::model::{Item, Page};
 use nm_core::bindings::{self, Family};
 use nm_core::game_entry::GameEntry;
 
-pub fn family(code: u8) -> Family { match code { 1 => Family::PlayStation, 2 => Family::Nintendo, _ => Family::Xbox } }
+/// The button names shown: Settings' button layout picks them, or the connected controller's maker.
+pub fn family(code: u8) -> Family { bindings::layout().family(match code { 1 => Family::PlayStation, 2 => Family::Nintendo, _ => Family::Xbox }) }
 
 pub fn controls_page(g: &GameEntry, fam: Family) -> Page {
     let mut p = Page::new(&format!("{} controller", g.title));
@@ -15,7 +16,10 @@ pub fn controls_page(g: &GameEntry, fam: Family) -> Page {
         return p;
     }
     let custom = bindings::load(g).is_some();
-    let note = if custom { "Select to change it." } else { "Not changed yet: the game uses its engine's own buttons. Changing one sets the rest by the letters on your controller." };
+    let layout = bindings::layout();
+    let note = if custom { "Select to change it.".to_string() }
+        else if layout == bindings::Layout::Engine { "Not changed yet: the game uses its engine's own buttons. Changing one sets the rest by the letters on your controller.".to_string() }
+        else { format!("Not changed for this game: it uses the {} button layout from Settings. Select to change it.", layout.name()) };
     for (a, i) in bindings::starting_map(g) {
         let (id, label) = (g.id.clone(), bindings::action_label(&a));
         let info = format!("{} on the console: {} on your controller. {}", label, bindings::input_label(&i, fam), note);
@@ -25,7 +29,11 @@ pub fn controls_page(g: &GameEntry, fam: Family) -> Page {
     }
     if custom {
         let id = g.id.clone();
-        p.items.push(Item::new("Use the engine's own buttons", "", true).icon('\u{E777}').info("Forgets this game's buttons; the engine's own come back at the next start.").run(move |l| {
+        let (name, info) = match layout {
+            bindings::Layout::Engine => ("Use the engine's own buttons".to_string(), "Forgets this game's buttons; the engine's own come back at the next start.".to_string()),
+            l => (format!("Use the {} layout", l.name()), format!("Forgets this game's buttons; the {} button layout from Settings comes back at the next start.", l.name())),
+        };
+        p.items.push(Item::new(&name, "", true).icon('\u{E777}').info(&info).run(move |l| {
             if let Some(g) = l.game(&id) { bindings::reset(&g); nm_core::report::count("controls.changed"); }
             let fam = family(l.pad_family);
             l.rebuild_game(&id, false, |_, g| controls_page(g, fam));
@@ -66,4 +74,16 @@ impl Launcher {
         self.rebuild_game(&id, true, |_, g| controls_page(g, fam));
         (true, true)
     }
+}
+
+/// Settings' "Button layout" row text, the same in the launcher and over a game.
+pub fn layout_row(l: bindings::Layout) -> String { format!("Button layout: {}", l.name()) }
+pub fn layout_info(l: bindings::Layout) -> String {
+    let what = match l {
+        bindings::Layout::Engine => "Each engine keeps its own buttons until you change one for a game.".to_string(),
+        bindings::Layout::Nintendo => "A, B, X and Y where they are on a Nintendo console: A on the right, B at the bottom.".to_string(),
+        bindings::Layout::Xbox => "A, B, X and Y as printed on an Xbox controller: A at the bottom, B on the right.".to_string(),
+        bindings::Layout::NintendoSwapped => "Nintendo's layout with A and B swapped: A at the bottom, B on the right, X on top.".to_string(),
+    };
+    format!("{} Buttons you changed for a game stay as you set them. A game picks a new layout up the next time it starts. Select to switch to {}.", what, l.next().name())
 }

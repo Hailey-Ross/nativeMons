@@ -1,1 +1,2 @@
 launcher/nativemons.sh text eol=lf
+launcher-rs/tools/appimage/* text eol=lf

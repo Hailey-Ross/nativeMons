@@ -1,0 +1,21 @@
+# PokeAPI mistakes that build.ps1 fixes after reading its CSVs. One per line:
+#   <table> <key>=<value>[,<key>=<value>...] <column> <PokeAPI's value> -> <ours>  # why, and the source checked
+# Keys and columns are the table's header names. The build stops when a line no longer matches PokeAPI's data
+# (PokeAPI fixed it, or the row moved), so a stale fix is noticed and removed.
+#
+# Friendship to evolve: PokeAPI gives 160 (Sword/Shield on), but our Gen 2-4 games need 220.
+# Gen 2: pret pokecrystal constants/pokemon_data_constants.asm HAPPINESS_TO_EVOLVE EQU 220 (engine/pokemon/evolve.asm).
+evolutions from=173,to=35 happiness 160 -> 220  # Cleffa to Clefairy, Gen 2 (pokecrystal)
+evolutions from=174,to=39 happiness 160 -> 220  # Igglybuff to Jigglypuff, Gen 2 (pokecrystal)
+evolutions from=42,to=169 happiness 160 -> 220  # Golbat to Crobat, Gen 2 (pokecrystal)
+evolutions from=175,to=176 happiness 160 -> 220  # Togepi to Togetic, Gen 2 (pokecrystal)
+evolutions from=133,to=196 happiness 160 -> 220  # Eevee to Espeon, Gen 2 (pokecrystal)
+evolutions from=133,to=197 happiness 160 -> 220  # Eevee to Umbreon, Gen 2 (pokecrystal)
+evolutions from=113,to=242 happiness 160 -> 220  # Chansey to Blissey, Gen 2 (pokecrystal)
+# Gen 3: pret pokeemerald src/pokemon.c FRIENDSHIP_EVO_THRESHOLD 220.
+evolutions from=298,to=183 happiness 160 -> 220  # Azurill to Marill, Gen 3 (pokeemerald)
+# Gen 4: pret pokeplatinum include/constants/pokemon.h EVOLVE_FRIENDSHIP_THRESHOLD 220.
+evolutions from=446,to=143 happiness 160 -> 220  # Munchlax to Snorlax, Gen 4 (pokeplatinum)
+evolutions from=406,to=315 happiness 160 -> 220  # Budew to Roselia, Gen 4 (pokeplatinum)
+evolutions from=427,to=428 happiness 160 -> 220  # Buneary to Lopunny, Gen 4 (pokeplatinum)
+evolutions from=447,to=448 happiness 160 -> 220  # Riolu to Lucario, Gen 4 (pokeplatinum)
