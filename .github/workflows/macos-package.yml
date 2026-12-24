@@ -240,7 +240,7 @@ jobs:
           done
           for p in NativeMonsLauncher games.json love/love.app/Contents/MacOS/love engines/gen1recomp/main.lua engines/fulldex/pokemon-ds-wide \
             tools/mon-bridge/mon-bridge tools/openhome/node tools/openhome/convert.cjs tools/openhome/pkm_rs_bg.wasm tools/mgba/mgba_libretro.dylib \
-            fonts/NotoSansSymbols2-Regular.ttf licenses/rust-crates.txt; do
+            fonts/NotoSansSymbols2-Regular.ttf fonts/DejaVuSans.ttf licenses/rust-crates.txt; do
             [ -e "$p" ] || { echo "Missing from the package: $p"; exit 1; }
           done
           # Every program runs on Apple Silicon, is signed (macOS kills unsigned arm64 code) and finds its libraries.

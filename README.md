@@ -144,7 +144,8 @@ Parts of Gen1Recomp inspired this project and helped with research along the way
 - [LÖVE](https://github.com/love2d/love), which runs Gen1Recomp.
 - The [Gen1Recomp community mod index](https://github.com/bryanthaboi/gen1recomp-mod-index), read for **Find mods**. Its listings are by the mods' authors, and the mods are theirs.
 - [hails.nds-Patcher](https://github.com/Hailey-Ross/hails.nds-Patcher) by Hails.
-- Pokédex entries from [PokéAPI](https://pokeapi.co).
+- Pokédex entries, type charts, evolutions and where to find each Pokémon from [PokéAPI](https://pokeapi.co) (BSD 3-Clause).
+- The game-aware Pokédex was inspired by [pokedex-cli](https://github.com/nahtanpng/pokedex-cli) by nahtanpng.
 - Pokémon pictures served by [hailsDotGO](https://github.com/Hailey-Ross/hailsDotGO) at pogo.hails.app, from the [PokeAPI sprites](https://github.com/PokeAPI/sprites) collection. The busy Poké Ball is based on its "Updating" page.
 - [Noto Sans](https://notofonts.github.io) by Google (SIL Open Font License 1.1), included for where Windows' own fonts aren't installed, such as Linux.
 - Launcher design from the Skate 3 Rust Engine's [hails-additions](https://github.com/Hailey-Ross/rusty-trucks/tree/hails-additions) branch.

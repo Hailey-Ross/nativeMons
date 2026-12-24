@@ -260,6 +260,17 @@ pub fn dex_games_page(c: &Ctx, d: &Dex) -> Page {
 
 fn region_of(from: i32, to: i32) -> i32 { (0..REGIONS.len()).find(|&i| REGION_START[i] == from && REGION_START[i + 1] - 1 == to).map_or(-1, |i| i as i32) }
 
+/// One wild row's text: "Walk, Lv 15-22, 95% (time-morning)".
+pub fn encounter_text(w: &nm_core::dex_data::Encounter) -> String {
+    format!("{}, Lv {}{}{}{}", w.method, w.min, if w.max > w.min { format!("-{}", w.max) } else { String::new() },
+        if w.chance > 0 { format!(", {}%", w.chance) } else { String::new() }, if w.conditions.is_empty() { String::new() } else { format!(" ({})", w.conditions.join(", ")) })
+}
+
+/// Pokedex hints (Settings, off to start, for a legit run): Pokemon not met yet show their names and where to catch them.
+pub fn hints_enabled() -> bool { nm_core::config::read("pokedex-hints.txt", "off").trim() == "on" }
+/// The Pokédex overlay over a running game (Settings, off to start).
+pub fn overlay_enabled() -> bool { nm_core::config::read("pokedex-overlay.txt", "off").trim() == "on" }
+
 /// DexListPage(title, from, to, only).
 pub fn dex_list_page(c: &Ctx, d: &Dex, title: &str, from: i32, to: i32, only: Option<&str>) -> Page {
     let region = if only.is_none() { region_of(from, to) } else { -1 };
@@ -267,21 +278,23 @@ pub fn dex_list_page(c: &Ctx, d: &Dex, title: &str, from: i32, to: i32, only: Op
     p.jump = 10;
     p.dex_only = only.map(String::from);
     if region >= 0 { p.theme = Some(region_theme(region)); }
-    let order: std::rc::Rc<Vec<i32>> = std::rc::Rc::new((from..=to).filter(|&x| d.seen(c, x, only)).collect());
+    let hints = hints_enabled();
+    let order: std::rc::Rc<Vec<i32>> = std::rc::Rc::new((from..=to).filter(|&x| hints || d.seen(c, x, only)).collect());
     for id in from..=to {
         let (caught, seen, star) = (d.caught(c, id, only), d.seen(c, id, only), d.shiny(c, id, only));
+        let open = seen || hints;
         let (order, only_s) = (order.clone(), only.map(String::from));
         let run = move |l: &mut crate::launcher::Launcher| { let e = l.dex_entry_page_now(id, (*order).clone(), only_s.clone()); l.push(e); };
-        let label = format!("No.{:03} {}: {}", id, if seen { d.name(id) } else { "----------".into() }, if star { "Caught, shiny" } else if caught { "Caught" } else if seen { "Seen" } else { "Not seen yet" });
-        let mut it = Item::new(&label, "", seen).icon('\u{E9CE}').run(run);
+        let label = format!("No.{:03} {}: {}", id, if open { d.name(id) } else { "----------".into() }, if star { "Caught, shiny" } else if caught { "Caught" } else if seen { "Seen" } else { "Not seen yet" });
+        let mut it = Item::new(&label, "", open).icon('\u{E9CE}').run(run);
 
-        it.sprite = if seen { Some(format!("{}{}", if star { "shiny/" } else { "" }, id)) } else { None };
+        it.sprite = if open { Some(format!("{}{}", if star { "shiny/" } else { "" }, id)) } else { None };
         it.dex_no = id;
         it.dex_state = if caught { 2 } else if seen { 1 } else { 0 };
         it.dex_star = star;
         it.region = region;
         if caught { it.dex_entry = Some(std::rc::Rc::new(dex_entry_data(c, d, id, only))); }
-        it.info = if caught { "In your collection: caught, traded for, or moved in.".into() } else if seen { "Seen, not caught yet.".into() } else { "Not met yet. Its name shows once you've seen it.".into() };
+        it.info = if caught { "In your collection: caught, traded for, or moved in.".into() } else if seen { "Seen, not caught yet.".into() } else if hints { "Not met yet. Select it for where to catch it.".into() } else { "Not met yet. Its name shows once you've seen it.".into() };
         p.items.push(it);
     }
     p
@@ -565,8 +578,8 @@ fn dex_stat_of(id: i32, gen: &mut i32) -> Option<DexStat> {
 }
 const GEN_LAST: [i32; 9] = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
 fn gen_of_dex(dex: i32) -> i32 { GEN_LAST.iter().position(|&l| dex > 0 && dex <= l).map_or(9, |i| i as i32 + 1) }
-fn titled(s: &str) -> String { s.split('-').map(|w| { let mut c = w.chars(); match c.next() { Some(f) => f.to_uppercase().collect::<String>() + c.as_str(), None => String::new() } }).collect::<Vec<_>>().join(" ") }
-fn type_color(t: &str) -> Option<Color> {
+pub(crate) fn titled(s: &str) -> String { s.split('-').map(|w| { let mut c = w.chars(); match c.next() { Some(f) => f.to_uppercase().collect::<String>() + c.as_str(), None => String::new() } }).collect::<Vec<_>>().join(" ") }
+pub(crate) fn type_color(t: &str) -> Option<Color> {
     Some(match t {
         "normal" => Color::rgb(156, 156, 118), "fire" => Color::rgb(232, 118, 52), "water" => Color::rgb(84, 132, 232), "electric" => Color::rgb(232, 186, 36),
         "grass" => Color::rgb(104, 178, 72), "ice" => Color::rgb(104, 192, 192), "fighting" => Color::rgb(186, 48, 42), "poison" => Color::rgb(158, 66, 158),
@@ -833,8 +846,7 @@ impl Launcher {
         let wild: Vec<(String, String)> = if ga.wild.is_empty() {
             vec![(String::new(), match &ga.evolve_from { Some(f) => format!("Not found in the wild in {}. Evolve it from {}.", ga.title, f), None => format!("Not found in the wild in {}.", ga.title) })]
         } else {
-            ga.wild.iter().map(|w| (w.place.clone(), format!("{}, Lv {}{}{}{}", w.method, w.min, if w.max > w.min { format!("-{}", w.max) } else { String::new() },
-                if w.chance > 0 { format!(", {}%", w.chance) } else { String::new() }, if w.conditions.is_empty() { String::new() } else { format!(" ({})", w.conditions.join(", ")) }))).collect()
+            ga.wild.iter().map(|w| (w.place.clone(), encounter_text(w))).collect()
         };
         card_of(self, g, &mut cy, format!("Where to catch it in {}", ga.title), wild);
         cy

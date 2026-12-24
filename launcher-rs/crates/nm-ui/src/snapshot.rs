@@ -281,7 +281,7 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
             }
             l.setup_at = now - at;
         }
-        _ if s.starts_with("guide") || s == "appicons" || s == "emuinstall" => {}
+        _ if s.starts_with("guide") || s == "dexoverlay" || s == "appicons" || s == "emuinstall" => {}
         _ if s.starts_with("open-") || s == "poweroff" => {}
         _ => match crate::more_pages::extra_screen(c, s, preview_id.as_deref()) { Some(v) => push.extend(v), None => return Err(format!("screen {} is not ported yet", screen)) },
     }
@@ -302,8 +302,31 @@ pub fn snapshot(file: &Path, screen: &str, w: i32, h: i32, host: Host) -> Result
         let th = l.current_theme.clone().unwrap_or_else(crate::model::Theme::default_theme);
         let title = cur.map(|g| g.title.clone()).unwrap_or_else(|| "Pokemon Platinum".into());
         let controls = controls_for(&cur.map(|g| g.engine()).unwrap_or_else(|| "port".into()));
-        let sel = if base == "guide-close" { 2 } else if base == "guide-controls" { 1 } else { 0 };
-        crate::launcher::guide_draw(&mut l.hooks, &mut g, (1280, 720), &title, &controls, crate::launcher::accent(&th), sel, base == "guide-controls", base == "guide-close");
+        let sel = if base == "guide-close" { 2 } else if base == "guide-controls" || base == "guide-dex" { 1 } else { 0 };
+        crate::launcher::guide_draw(&mut l.hooks, &mut g, (1280, 720), &title, &controls, crate::launcher::accent(&th), sel, base == "guide-controls", base == "guide-close", base == "guide-dex");
+        return save(&mut g, &mut l, file);
+    }
+    if base == "dexoverlay" {
+        // dexoverlay:<game id>, :<game id>=<species> (chosen in the list) or :<game id>@<species> (its entry), at WxH;
+        // NATIVEMONS_TEST_SCROLL scrolls the entry.
+        let arg = screen.split_once(':').map_or("red", |x| x.1);
+        let (gid, sp, open) = match arg.split_once('@').map(|x| (x, true)).or_else(|| arg.split_once('=').map(|x| (x, false))) {
+            Some(((a, b), o)) => (a, b.parse::<i32>().ok(), o),
+            None => (arg, None, false),
+        };
+        let game = l.ctx.as_ref().and_then(|c| c.lib.games.iter().find(|g| g.id == gid).cloned()).ok_or_else(|| format!("no game {}", gid))?;
+        let mut ov = l.dex_overlay_for(&game).ok_or_else(|| format!("no Pokedex for {}", gid))?;
+        if let Some(i) = sp.and_then(|s| ov.rows.iter().position(|r| r.id == s)) { ov.sel = i; if open { let _ = ov.key_vk(0x0D); } }
+        let mut g = Graphics::new(Bitmap::new(w, h));
+        g.smoothing_mode = SmoothingMode::AntiAlias;
+        let t = l.now();
+        ov.draw(&mut l.hooks, &mut g, (w, h), t);
+        if let Some(s) = std::env::var("NATIVEMONS_TEST_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
+            ov.set_scroll(s);
+            g = Graphics::new(Bitmap::new(w, h));
+            g.smoothing_mode = SmoothingMode::AntiAlias;
+            ov.draw(&mut l.hooks, &mut g, (w, h), t);
+        }
         return save(&mut g, &mut l, file);
     }
     if base == "emuinstall" || base == "appicons" {

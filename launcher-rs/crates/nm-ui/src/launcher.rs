@@ -1488,7 +1488,7 @@ impl Launcher {
 
 /// GuideOverlay.Draw: Resume, Controls and Close game over the game's screen.
 #[allow(clippy::too_many_arguments)]
-pub fn guide_draw(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), title: &str, controls: &str, accent_c: Color, sel: i32, show_controls: bool, confirm_close: bool) -> Vec<RectangleF> {
+pub fn guide_draw(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), title: &str, controls: &str, accent_c: Color, sel: i32, show_controls: bool, confirm_close: bool, dex_row: bool) -> Vec<RectangleF> {
     let mut hits = Vec::new();
     let (sw, sh) = (size.0 as f32, size.1 as f32);
     g.fill_rectangle(&solid(Color::rgb(10, 12, 18)), RectangleF::new(0.0, 0.0, sw, sh));
@@ -1502,10 +1502,12 @@ pub fn guide_draw(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), tit
     let f2 = UiFont::get("Segoe UI Semibold", cw * 0.046);
     let f3 = UiFont::get("Segoe UI", cw * 0.034);
     let title_h = f1.height() as f32 * 1.3;
+    let n = if dex_row { 4 } else { 3 };
+    let (controls_at, close_at) = (n - 2, n - 1);
     let label_h = f0.height() as f32 * 1.4;
     let text_h = if show_controls { g.measure_string_w(controls, &f3, (inner - pad) as i32).height + pad } else { 0.0 };
     let hint_h = f3.height() as f32 * 2.2;
-    let ch = pad + label_h + title_h + gap * 2.0 + 3.0 * row_h + 2.0 * gap + if show_controls { text_h + gap * 2.0 } else { 0.0 } + if confirm_close { f3.height() as f32 * 1.4 } else { 0.0 } + hint_h + pad * 0.5;
+    let ch = pad + label_h + title_h + gap * 2.0 + n as f32 * row_h + 2.0 * gap + if show_controls { text_h + gap * 2.0 } else { 0.0 } + if confirm_close { f3.height() as f32 * 1.4 } else { 0.0 } + hint_h + pad * 0.5;
     let card_r = RectangleF::new((sw - cw) / 2.0, pad.max((sh - ch) / 2.0), cw, ch);
     let path = round(card_r, cw * 0.05);
     g.fill_path(&solid(Color::rgb(30, 32, 40)), &path);
@@ -1521,19 +1523,20 @@ pub fn guide_draw(hooks: &mut TestHooks, g: &mut Graphics, size: (i32, i32), tit
     g.draw_string(title, &f1, Color::WHITE, RectangleF::new(x, y, inner, title_h), &plain);
     hooks.text(g, title, &f1, RectangleF::new(x, y, inner, title_h), &plain);
     y += title_h + gap * 2.0;
-    let names = ["Resume", if show_controls { "Hide controls" } else { "Controls" }, if confirm_close { "Press again to close" } else { "Close game" }];
+    let mut names = vec!["Resume", if show_controls { "Hide controls" } else { "Controls" }, if confirm_close { "Press again to close" } else { "Close game" }];
+    if dex_row { names.insert(1, "Pokedex"); }
     let mid = StringFormat { alignment: Near, line_alignment: Center, no_wrap: true, line_limit: false, ellipsis: true };
-    for i in 0..3 {
+    for i in 0..n {
         let r = RectangleF::new(x, y, inner, row_h);
         let on = i as i32 == sel;
-        let fill = if on { if i == 2 && confirm_close { Color::rgb(214, 64, 52) } else { accent_c } } else { Color::rgb(44, 47, 58) };
+        let fill = if on { if i == close_at && confirm_close { Color::rgb(214, 64, 52) } else { accent_c } } else { Color::rgb(44, 47, 58) };
         g.fill_path(&solid(fill), &round(r, row_h / 2.0));
         let nr = RectangleF::new(r.x + row_h * 0.45, r.y, r.width - row_h * 0.9, r.height);
         hooks.text(g, names[i], &f2, nr, &mid);
         g.draw_string(names[i], &f2, Color::WHITE, nr, &mid);
         hits.push(r);
         y += row_h + gap;
-        if i == 1 && show_controls {
+        if i == controls_at && show_controls {
             let bx = RectangleF::new(x, y, inner, text_h);
             g.fill_path(&solid(Color::rgb(20, 22, 28)), &round(bx, pad * 0.4));
             let tr = RectangleF::new(bx.x + pad / 2.0, bx.y + pad / 2.0, bx.width - pad, bx.height - pad);

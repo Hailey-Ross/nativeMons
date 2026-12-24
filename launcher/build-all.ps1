@@ -232,7 +232,7 @@ if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -For
 foreach ($needed in 'NativeMonsLauncher.exe', 'games.json', 'love\lovec.exe', 'engines\gen1recomp\main.lua', 'engines\fulldex\Pokemon Fulldex.exe', 'engines\pokeplatinum\main.exe', 'engines\nativeplat\nativeplat.exe', 'engines\zakuro\zakuro.exe', 'engines\zakuro\nativemons-recomp.exe', 'tools\nds-patcher\LICENSE', 'tools\mon-bridge\mon-bridge.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $needed))) { throw "Missing from the build: $needed" }
 }
-foreach ($needed in 'fonts\NotoSansSymbols2-Regular.ttf', 'fonts\NotoSansSymbols2-OFL.txt', 'licenses\rust-crates.txt') {
+foreach ($needed in 'fonts\NotoSansSymbols2-Regular.ttf', 'fonts\NotoSansSymbols2-OFL.txt', 'fonts\DejaVuSans.ttf', 'fonts\DejaVuSans-LICENSE.txt', 'licenses\rust-crates.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $needed))) { throw "Missing from the build: $needed" }
 }
 foreach ($removed in 'assets\launcher', 'assets\labels', 'src\import\LauncherView.lua', 'src\import\RomImporter.lua', 'src\mods\LauncherMods.lua') {

@@ -30,7 +30,7 @@ $sb = New-Object Text.StringBuilder
 [void]$sb.AppendLine("")
 [void]$sb.AppendLine("This software is based in part on the work of the Independent JPEG Group (libjpeg-turbo, by way of mozjpeg).")
 [void]$sb.AppendLine("SDL 3 (Simple DirectMedia Layer) is statically linked, under the zlib license (sdl3-src below).")
-[void]$sb.AppendLine("The fonts' license is fonts\OFL.txt (Noto Sans) and fonts\NotoSansSymbols2-OFL.txt (Noto Sans Symbols 2).")
+[void]$sb.AppendLine("The fonts' licenses are fonts\OFL.txt (Noto Sans), fonts\NotoSansSymbols2-OFL.txt (Noto Sans Symbols 2) and fonts\DejaVuSans-LICENSE.txt (DejaVu Sans).")
 [void]$sb.AppendLine("")
 foreach ($c in $crates) { [void]$sb.AppendLine(("{0,-32} {1,-14} {2}" -f $c.name, $c.version, $(if ($c.license) { $c.license } else { "see its license file" }))) }
 $texts = @{}

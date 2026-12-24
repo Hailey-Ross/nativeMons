@@ -104,6 +104,8 @@ impl UiFont {
             let dir = var("NATIVEMONS_FONTS_DIR").map(PathBuf::from).unwrap_or_else(|| exe.join("fonts"));
             // Noto Sans Symbols 2 fills in what Noto Sans lacks (▶ ◀ ★), as GDI+'s font linking does on Windows.
             if let Some(f) = FontFace::load(&dir.join("NotoSansSymbols2-Regular.ttf")) { nm_draw::text::add_fallback(f); }
+            // DejaVu Sans after it, for what neither Noto face has (the ♀ and ♂ in Nidoran's names).
+            if let Some(f) = FontFace::load(&dir.join("DejaVuSans.ttf")) { nm_draw::text::add_fallback(f); }
             UiFont { dir, faces: Mutex::new(HashMap::new()) }
         })
     }

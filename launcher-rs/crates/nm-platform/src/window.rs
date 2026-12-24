@@ -25,24 +25,35 @@ static OVERLAY_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicI
 /// The Xbox guide button as the C# read it: XInputGetStateEx (xinput1_4 ordinal 100), any of the four pads.
 /// SDL often doesn't report it on Windows, and this works whichever window has focus.
 #[cfg(windows)]
-fn xinput_guide() -> bool {
+fn xinput_guide() -> bool { xinput_any(|b| b & 0x0400 != 0) }
+/// Any of the four XInput pads whose buttons pass <f> (XInputGetStateEx, so the guide bit is there too).
+#[cfg(windows)]
+fn xinput_any(f: impl Fn(u16) -> bool) -> bool {
     use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
     #[repr(C)]
     #[derive(Default)]
     struct XState { packet: u32, buttons: u16, lt: u8, rt: u8, lx: i16, ly: i16, rx: i16, ry: i16 }
     type GetStateEx = unsafe extern "system" fn(u32, *mut XState) -> u32;
     static FUNC: std::sync::OnceLock<Option<GetStateEx>> = std::sync::OnceLock::new();
-    let f = FUNC.get_or_init(|| unsafe {
+    let get = FUNC.get_or_init(|| unsafe {
         let name: Vec<u16> = "xinput1_4.dll".encode_utf16().chain([0]).collect();
         let lib = LoadLibraryW(name.as_ptr());
         if lib == 0 { return None; }
         GetProcAddress(lib, 100 as *const u8).map(|p| std::mem::transmute::<_, GetStateEx>(p))
     });
-    let Some(f) = f else { return false };
-    (0..4).any(|i| { let mut s = XState::default(); unsafe { f(i, &mut s) == 0 && s.buttons & 0x0400 != 0 } })
+    let Some(get) = get else { return false };
+    (0..4).any(|i| { let mut s = XState::default(); unsafe { get(i, &mut s) == 0 && f(s.buttons) } })
 }
 #[cfg(not(windows))]
 fn xinput_guide() -> bool { false }
+/// The Pokedex key: F3, or both stick clicks (L3 + R3) on any pad, whichever window has focus.
+#[cfg(windows)]
+fn dex_keys() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F3};
+    (unsafe { GetAsyncKeyState(VK_F3 as i32) } as u16 & 0x8000 != 0) || xinput_any(|b| b & 0x00C0 == 0x00C0)
+}
+#[cfg(not(windows))]
+fn dex_keys() -> bool { false }
 
 fn err() -> String { unsafe { CStr::from_ptr(SDL_GetError()).to_string_lossy().into_owned() } }
 
@@ -340,6 +351,8 @@ impl Window {
     pub fn set_bounds(&mut self, x: i32, y: i32, w: i32, h: i32) { unsafe { SDL_SetWindowSize(self.win, w, h); SDL_SetWindowPosition(self.win, x, y); } }
     pub fn set_hand(&self, hand: bool) { unsafe { SDL_SetCursor(if hand { self.hand } else { self.arrow }); } }
     /// Any controller's guide button (Xbox's, or the PlayStation button) is down.
+    /// F3 or L3 + R3 (XInput, or SDL's first-seen pads), for the Pokedex over a game.
+    pub fn dex_down(&self) -> bool { dex_keys() || unsafe { self.pads.iter().any(|&p| SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_LEFT_STICK) && SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_RIGHT_STICK)) } }
     pub fn guide_down(&self) -> bool { xinput_guide() || unsafe { self.pads.iter().any(|&p| SDL_GetGamepadButton(p, SDL_GAMEPAD_BUTTON_GUIDE)) } }
     /// OpenGuide: the overlay over the game's screen; its size, or None when it can't open.
     pub fn guide_open(&mut self, game: isize) -> Option<(i32, i32)> {

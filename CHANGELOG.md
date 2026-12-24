@@ -5,6 +5,9 @@ Each notable stable release raises the version, and its section here becomes its
 ## Next
 
 - Pokédex: a game's row under By game opens that game's Pokédex, and an entry opened from one of your games shows that game's weaknesses and resistances, its evolutions and where to catch it, from PokeAPI's data built into the launcher. Omega Ruby, Alpha Sapphire, Ultra Sun and Ultra Moon entries now show their own Pokédex text.
+- Pokédex while you play (Settings, off to start): F3, or both stick clicks (L3 + R3), opens the running game's Pokédex over it, with each Pokémon's weaknesses, evolutions and where to catch it in that game. It is also a row in the guide button's menu. The game keeps running underneath.
+- Pokédex hints (Settings, off to start, for a legit run): Pokémon you haven't met yet show their names and where to catch them, in both Pokédexes.
+- Nidoran♀ and Nidoran♂ show their signs again: DejaVu Sans is bundled for the characters the Noto fonts lack.
 
 ## 0.0.9l
 

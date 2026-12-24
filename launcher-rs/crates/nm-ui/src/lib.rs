@@ -5,6 +5,7 @@ pub mod boxes;
 pub mod capture;
 pub mod towns;
 pub mod dex;
+pub mod dex_overlay;
 pub mod flow;
 pub mod flows;
 pub mod home;

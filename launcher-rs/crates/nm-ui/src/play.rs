@@ -58,6 +58,8 @@ pub struct Jobs {
     pub extra: crate::extras::Extras,
     /// GuideTick's last reading of the guide button.
     pub guide_was: bool,
+    /// And of the Pokedex key (F3) or L3 + R3.
+    pub dex_was: bool,
     /// The open dialog's continuation (dialogs.rs).
     pub dialog: Option<crate::dialogs::Then>,
     /// busy_reporting's lines from the worker.

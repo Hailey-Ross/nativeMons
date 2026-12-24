@@ -172,6 +172,16 @@ pub fn settings_page(c: &Ctx) -> Page {
         nm_core::discord::set_enabled(!discord);
         l.rebuild_top(false, settings_page);
     }));
+    let dex_overlay = crate::dex::overlay_enabled();
+    p.items.push(Item::new(&format!("Pokedex while you play: {}", onoff(dex_overlay)), "", true).icon('\u{E8F1}').info(&format!("Press F3, or both stick clicks (L3 + R3) on a controller, during a game to look up a Pokemon for that game: weaknesses, evolutions and where to catch it. The game keeps running underneath. Select to turn it {}.", offon(dex_overlay))).run(move |l| {
+        nm_core::config::write("pokedex-overlay.txt", if dex_overlay { "off" } else { "on" });
+        l.rebuild_top(false, settings_page);
+    }));
+    let dex_hints = crate::dex::hints_enabled();
+    p.items.push(Item::new(&format!("Pokedex hints: {}", onoff(dex_hints)), "", true).icon('\u{E82F}').info(&format!("Shows the names of Pokemon you haven't met yet, and where to catch them, in the Pokedex and the Pokedex while you play. Off to start, for a legit run. Select to turn it {}.", offon(dex_hints))).run(move |l| {
+        nm_core::config::write("pokedex-hints.txt", if dex_hints { "off" } else { "on" });
+        l.rebuild_top(false, settings_page);
+    }));
     p.items.push(Item::new("Updates", "", true).icon('\u{E895}').info("Keeps the launcher and every engine up to date from this project's releases. Your saves and settings stay as they are.").run(|l| l.open_updates()));
     p.items.push(Item::new("Credits", "", true).icon('\u{E946}').info("The projects this is built from.").run(|l| l.push(credits_page())));
     p.items.push(Item::new("Last session", "", true).icon('\u{E81C}').info("How the last game ended.").run(|l| { let s = config::read("last-session.txt", "No session yet."); l.show_text("Last session", &s); }));
@@ -187,7 +197,7 @@ pub fn credits_page() -> Page {
         "\n\nnativeplat by sohamb117 (github.com/sohamb117/gen4recomp), native Diamond, Pearl and Platinum from the pret decompilations. Not affiliated with nativeMons.",
         "\n\nPokemon Infinite Fusion and Infinite Fusion 2 by chardub (Frogman) and their contributors (github.com/infinitefusion/infinitefusion-e18, github.com/infinitefusion/infinitefusion-hoenn-public), made with Pokemon Essentials on RPG Maker XP. Its custom fusion sprites are by the Infinite Fusion artist community. Installed from your own copy or its GitHub; not included, and not affiliated with nativeMons.",
         "\n\nMoving Pokemon between generations uses the conversion code of OpenHome by Andrew Benington (github.com/andrewbenington/OpenHome, GPL-3.0), running on Node.js. Open in OpenHome uses your own copy.",
-        "\n\nPokemon pictures served by pogo.hails.app (hailsDotGO), from the PokeAPI sprites collection. Pokedex entries from PokeAPI (pokeapi.co).",
+        "\n\nPokemon pictures served by pogo.hails.app (hailsDotGO), from the PokeAPI sprites collection. Pokedex entries, type charts, evolutions and where to find each Pokemon from PokeAPI (pokeapi.co, BSD 3-Clause). The game-aware Pokedex was inspired by pokedex-cli by nahtanpng (github.com/nahtanpng/pokedex-cli).",
         "\n\nFind mods reads the Gen1Recomp community mod index (github.com/bryanthaboi/gen1recomp-mod-index). Its listings are by the mods' authors, and the mods are theirs.",
         "\n\nThe GBA player is ours, in our Fulldex fork, on mGBA by endrift and contributors (MPL-2.0), after Pokemon GBA Widescreen by mamesj. Widescreen for romhacks and the versions our patches don't cover comes from PokeDaisy's EXPAND (GPL-3.0). Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy",
         "\n\nRomhacks' title screens are captured with mGBA by endrift and contributors (github.com/mgba-emu/mgba, MPL-2.0), as its libretro core.",

@@ -126,6 +126,8 @@ pub trait Surface {
     fn ask_text(&mut self, _title: &str, _prompt: &str, _start: &str) -> Option<String> { None }
     fn dialog_answer(&mut self) -> Option<Option<String>> { None }
     fn guide_down(&self) -> bool { false }
+    /// F3 or L3 + R3: the Pokedex over the game.
+    fn dex_down(&self) -> bool { false }
     /// The launcher's own window (the window test opens the guide over it).
     fn own_window(&self) -> isize { 0 }
     fn guide_open(&mut self, _game: isize) -> Option<(i32, i32)> { None }
@@ -250,6 +252,7 @@ impl Surface for nm_platform::window::Window {
     fn ask_text(&mut self, title: &str, prompt: &str, start: &str) -> Option<String> { nm_platform::window::Window::ask_text(self, title, prompt, start) }
     fn dialog_answer(&mut self) -> Option<Option<String>> { nm_platform::dialogs::take_answer() }
     fn guide_down(&self) -> bool { nm_platform::window::Window::guide_down(self) }
+    fn dex_down(&self) -> bool { nm_platform::window::Window::dex_down(self) }
     #[cfg(windows)]
     fn own_window(&self) -> isize { nm_platform::window::Window::hwnd(self) }
     fn guide_open(&mut self, game: isize) -> Option<(i32, i32)> { nm_platform::window::Window::guide_open(self, game) }
@@ -296,7 +299,7 @@ pub fn run(argv: &[String]) -> i32 {
 /// The tick loop: events (SDL's, the scripted ones), the state machine, effects, the power-off fall, and a frame
 /// whenever Poll asks (Light mode: at most 30 a second). Returns once the launcher powered off or closed.
 /// The guide overlay while it's open: the game's window, its state, its size and whether it needs a new frame.
-pub struct GuideShown { game: isize, guide: nm_ui::guide::Guide, size: (i32, i32), dirty: bool }
+pub struct GuideShown { game: isize, guide: nm_ui::guide::Guide, size: (i32, i32), dirty: bool, arrived: u32, drawn: Option<Instant> }
 /// Window test only (NATIVEMONS_TEST_GUIDE_PRESS=<s>): the guide button held for 0.3 s, <s> seconds into a game.
 fn test_guide_press(l: &nm_ui::launcher::Launcher) -> bool {
     use std::sync::Mutex;
@@ -307,10 +310,21 @@ fn test_guide_press(l: &nm_ui::launcher::Launcher) -> bool {
     let t = since.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
     t >= s && t < s + 0.3
 }
+/// Window test only (NATIVEMONS_TEST_DEX_PRESS=<s>[,<s>...]): F3 held for 0.3 s at each <s> seconds into a game.
+fn test_dex_press(l: &nm_ui::launcher::Launcher) -> bool {
+    use std::sync::Mutex;
+    static SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+    let Ok(v) = std::env::var("NATIVEMONS_TEST_DEX_PRESS") else { return false };
+    let mut since = SINCE.lock().unwrap();
+    if !(l.job && l.job_is_game) { *since = None; return false; }
+    let t = since.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
+    v.split(',').filter_map(|s| s.trim().parse::<f32>().ok()).any(|s| t >= s && t < s + 0.3)
+}
 /// GuideTick, then the open overlay's input (pad every tick, keys and mouse from its window) and its frame.
 fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide: &mut Option<GuideShown>, tlog: &mut LiveLog) {
     use nm_ui::guide::GuideOut;
     let gd = win.guide_down() || test_guide_press(l);
+    let dd = win.dex_down() || test_dex_press(l);
     // Window test only (NATIVEMONS_TEST_GUIDE=<ms>): the overlay over the launcher's own screen once, as if a game ran.
     if guide.is_none() && !l.starting {
         if let Some(ms) = std::env::var("NATIVEMONS_TEST_GUIDE").ok().and_then(|v| v.parse::<f32>().ok()) {
@@ -319,25 +333,26 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
                 let own = win.own_window();
                 let th = l.cur();
                 let g = nm_ui::guide::Guide::new("Pokemon Platinum", &nm_ui::pages::controls_for("port"), nm_ui::launcher::accent(&th));
-                if let Some(size) = win.guide_open(own) { tlog.line(&format!("guide open {}x{} (test)", size.0, size.1)); *guide = Some(GuideShown { game: own, guide: g, size, dirty: true }); }
+                if let Some(size) = win.guide_open(own) { tlog.line(&format!("guide open {}x{} (test)", size.0, size.1)); *guide = Some(GuideShown { game: own, guide: g, size, dirty: true, arrived: 0, drawn: None }); }
             }
         }
     }
-    if let Some(open) = l.guide_tick(gd, guide.is_some()) {
+    if let Some(open) = l.guide_tick(gd, dd, guide.is_some()) {
         let opened = win.guide_open(open.game_window);
         if opened.is_none() { nm_core::config::write("guide-note.txt", &format!("{:?} not opened: no overlay window over {}", std::time::SystemTime::now(), open.game_window)); }
         if let Some(size) = opened {
             tlog.line(&format!("guide open {}x{}", size.0, size.1));
-            *guide = Some(GuideShown { game: open.game_window, guide: open.guide, size, dirty: true });
+            *guide = Some(GuideShown { game: open.game_window, guide: open.guide, size, dirty: true, arrived: 0, drawn: None });
         }
     }
     let Some(gs) = guide.as_mut() else { return };
-    let mut outs = vec![gs.guide.poll(win.pad(), gd)];
+    let mut outs = vec![gs.guide.poll(win.pad(), gd, dd)];
     for e in win.guide_events() {
         use nm_platform::input::{Event, MouseButton};
         tlog.line(&format!("guide event {:?}", e));
         outs.push(match e {
-            Event::Key(vk) => gs.guide.key(nm_ui::input::Key::from_vk(vk)),
+            Event::Key(vk) => gs.guide.key_vk(vk),
+            Event::Wheel(d) => gs.guide.wheel(d),
             Event::MouseMove { x, y, .. } => gs.guide.mouse_move(x as f32, y as f32),
             Event::Click { x, y, b } => gs.guide.click(x as f32, y as f32, b == MouseButton::Right),
             Event::Quit => GuideOut::Resume,
@@ -357,10 +372,16 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
             }
         }
     }
+    // A Pokedex sprite that arrived shows; one still on its way turns its ball a few times a second.
+    let arrived = nm_ui::sprites::ARRIVED.load(std::sync::atomic::Ordering::SeqCst);
+    if arrived != gs.arrived { gs.arrived = arrived; gs.dirty = true; }
+    if gs.guide.waiting() && gs.drawn.is_none_or(|d| d.elapsed().as_secs_f32() > 0.2) { gs.dirty = true; }
     if gs.dirty {
         gs.dirty = false;
+        gs.drawn = Some(Instant::now());
         let mut g = nm_draw::Graphics::new(nm_draw::Bitmap::new(gs.size.0, gs.size.1));
-        gs.guide.draw(&mut l.hooks, &mut g, gs.size);
+        let now = l.now();
+        gs.guide.draw(&mut l.hooks, &mut g, gs.size, now);
         win.guide_present(&g.bmp.data, gs.size.0, gs.size.1);
     }
 }
