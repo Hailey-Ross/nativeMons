@@ -95,6 +95,17 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
         "credits" => push.push(credits_page()),
         "settings" => push.push(settings_page(c)),
         "controls" => push.push(controls_page()),
+        // The streamer overlay's pages; overlaypanel:<panel> (party, game, ...) is one panel's page.
+        "overlay" | "overlaypanels" | "overlaypanel" | "overlaycolors" => {
+            use crate::stream_overlay::*;
+            push.push(overlay_page(c));
+            match s {
+                "overlaypanels" => push.push(panels_page(c)),
+                "overlaypanel" => { push.push(panels_page(c)); push.push(panel_page(c, preview_id.as_deref().unwrap_or("party"))); }
+                "overlaycolors" => push.push(style_page(c)),
+                _ => {}
+            }
+        }
         "roms" | "gamepage" => {
             if let Some(i) = find(&preview_id) { push.push(if s == "roms" { roms_page(&c.lib.games[i]) } else { game_page(c, &c.lib.games[i]) }); }
         }

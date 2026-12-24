@@ -66,6 +66,8 @@ pub struct Jobs {
     pub reports: Option<std::sync::mpsc::Receiver<(String, f32)>>,
     /// A replay's answers for the next dialogs (the replay's `answer` command); None answers Cancel.
     pub answers: std::collections::VecDeque<Option<String>>,
+    /// The streamer overlay's files while a game runs (stream_overlay.rs).
+    pub overlay: crate::stream_overlay::Writer,
 }
 
 impl Launcher {
@@ -222,6 +224,7 @@ impl Launcher {
             }
             self.watch_game();
             self.quick_start_tick();
+            self.overlay_tick();
         }
     }
     /// Hide once the game's window shows, so it gets the foreground and its controller layout.

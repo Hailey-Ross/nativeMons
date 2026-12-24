@@ -100,7 +100,32 @@ pub fn stash_states(g: &GameEntry, reason: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Import saves: another emulator's save folder (the one holding `main`) becomes this game's save. It must pass the
+/// check first; the save in use goes to the backups and its states are set aside, as with any save the launcher changes.
+pub fn import_from(g: &GameEntry, from: &Path) -> Result<(), String> {
+    let m = from.join("main");
+    if !m.is_file() { return Err("That folder has no 3DS save in it.".into()); }
+    if let Some(bad) = save_guard::problem_for(Some(g), &m) { return Err(format!("That save failed its check ({}), so it wasn't imported.", bad)); }
+    let r = (|| -> std::io::Result<()> {
+        save_guard::backup(g, Some(&main(g)), "replaced")?;
+        stash_states(g, "import")?;
+        mirror(Some(from), &master(g).join("data"))
+    })();
+    r.map_err(|e| format!("The save couldn't be copied in: {}", e))
+}
+
 fn session_file(e: &Emu3ds) -> PathBuf { emu_data(e).join("nativemons-session.txt") }
+/// The save a running session writes: the emulator's copy while its session is this game's, else the launcher's.
+pub fn live_main(g: &GameEntry) -> PathBuf {
+    let emus = std::iter::once(&crate::emu3ds::ZAKURO).chain(crate::emu3ds::ALL.iter());
+    for e in emus {
+        if crate::save_sets::read_trim(&session_file(e)).is_some_and(|id| id == g.id) {
+            let f = emu_save(e, g).join("main");
+            if f.is_file() { return f; }
+        }
+    }
+    main(g)
+}
 fn io_err(s: String) -> std::io::Error { std::io::Error::other(s) }
 /// A session the launcher never saw end (a crash, a power cut): its save is collected before anything else.
 pub fn collect_leftover(games: &[GameEntry], e: &Emu3ds) -> Option<String> {
@@ -230,7 +255,17 @@ fn write_zakuro_config(e: &Emu3ds, g: &GameEntry) -> std::io::Result<()> {
         for b in [["a", "South"], ["b", "East"], ["x", "West"], ["y", "North"], ["zr", "C"]] { set_toml(&mut lines, Some("pad"), b[0], &format!("\"{}\"", b[1])); }
         std::fs::write(&mark, format!("Controller by letter, set {}", save_guard::now("yyyy-MM-dd")))?;
     }
+    if crate::bindings::kind(g) == Some("zakuro") {
+        let before = lines.clone();
+        crate::bindings::apply(g, |k| table_value(&before, "[pad]", k, " = "), |k, v| if let Some(v) = v { set_toml(&mut lines, Some("pad"), k, v); })?;
+    }
     config::write_all_lines(&file, &lines)
+}
+/// A key's value in one section of a settings file (`sep`: " = " for TOML, "=" for Qt).
+fn table_value(lines: &[String], head: &str, key: &str, sep: &str) -> Option<String> {
+    let start = lines.iter().position(|l| l.trim() == head)? + 1;
+    let prefix = format!("{}{}", key, sep);
+    lines[start..].iter().take_while(|l| !l.trim_start().starts_with('[')).find_map(|l| l.trim_start().strip_prefix(&prefix).map(str::to_string))
 }
 /// One key in a TOML table (None: the top, before any table).
 fn set_toml(lines: &mut Vec<String>, table: Option<&str>, key: &str, value: &str) {
@@ -334,6 +369,10 @@ pub fn write_citra_config(e: &Emu3ds, g: &GameEntry) -> std::io::Result<()> {
         set_ini(&mut lines, "Renderer", "async_shader_compilation", "true");
         std::fs::write(&marker, "Fulldex's controller and keyboard layouts, Vulkan and async shaders written by nativeMons. Delete this file to have them written again.")?;
         for old in ["nativemons-controls.txt", "nativemons-defaults-2.txt"] { let _ = std::fs::remove_file(emu_data(e).join(old)); }
+    }
+    if crate::bindings::kind(g) == Some("azahar") {
+        let before = lines.clone();
+        crate::bindings::apply(g, |k| table_value(&before, "[Controls]", k, "="), |k, v| if let Some(v) = v { set_ini(&mut lines, "Controls", k, v); })?;
     }
     config::write_all_lines(&f, &lines)
 }

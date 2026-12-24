@@ -325,7 +325,7 @@ pub fn setup_3ds_page(games: &[&GameEntry]) -> Page {
 }
 
 /// Snapshot names for these pages (Rust only: the C# has none). `s` is the name before the colon.
-/// backups|savepage|savedelete|export|conflict|damaged|sharehints|sharehints-after|headerfix|patch|setup3ds|customgame:<game>,
+/// backups|controller (game,family 0-2)|savepage|savedelete|export|conflict|movepreview|movehome|damaged|sharehints|sharehints-after|headerfix|patch|setup3ds|customgame:<game>,
 /// exportgames, clashpair:<game>,<mod id>, removefolder, removerom:<game>.
 pub fn extra_screen(c: &Ctx, s: &str, preview: Option<&str>) -> Option<Vec<Page>> {
     let ids: Vec<&str> = preview.unwrap_or("").split(',').collect();
@@ -337,6 +337,7 @@ pub fn extra_screen(c: &Ctx, s: &str, preview: Option<&str>) -> Option<Vec<Page>
             let g = game?;
             match s {
                 "backups" => vec![save_pages::backups_page(g)],
+                "controller" => vec![crate::controls::controls_page(g, crate::controls::family(ids.get(1).and_then(|x| x.parse().ok()).unwrap_or(0)))],
                 "savepage" | "savedelete" => {
                     // savepage: the save in use; savedelete: a parked one's delete question (the first other set).
                     let active = nm_core::save_sets::active(g);
@@ -345,6 +346,7 @@ pub fn extra_screen(c: &Ctx, s: &str, preview: Option<&str>) -> Option<Vec<Page>
                 }
                 "export" => vec![save_pages::export_games_page(c), save_pages::export_page(g)],
                 "conflict" => vec![save_pages::conflict_page(g, None)],
+                "movepreview" | "movehome" => vec![crate::moves::sample_move_page(g, s == "movehome")],
                 "damaged" => vec![save_pages::damaged_page(g, "Its checksum doesn't match: the game would call it corrupted.", None)],
                 "sharehints" | "sharehints-after" => vec![share_hints_page(g, s == "sharehints-after")],
                 "headerfix" => vec![header_fix_page(&[g], None)],

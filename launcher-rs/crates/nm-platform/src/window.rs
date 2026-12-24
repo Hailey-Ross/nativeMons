@@ -53,7 +53,7 @@ fn dex_keys() -> bool {
     (unsafe { GetAsyncKeyState(VK_F3 as i32) } as u16 & 0x8000 != 0) || xinput_any(|b| b & 0x00C0 == 0x00C0)
 }
 #[cfg(not(windows))]
-fn dex_keys() -> bool { false }
+fn dex_keys() -> bool { crate::x11::key_tapped(0xffc0) || crate::x11::key_down(0xffc0) }
 
 fn err() -> String { unsafe { CStr::from_ptr(SDL_GetError()).to_string_lossy().into_owned() } }
 
@@ -192,8 +192,17 @@ pub fn screen_of(w: isize) -> Option<Rect> {
         Some(Rect { x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top })
     }
 }
+/// The display the game's window is on (X11 / XWayland / gamescope), else the primary one.
 #[cfg(not(windows))]
-pub fn screen_of(_w: isize) -> Option<Rect> { None }
+pub fn screen_of(w: isize) -> Option<Rect> {
+    unsafe {
+        let at = Some(w).filter(|&w| w > 0).and_then(crate::x11::window_center).map(|(x, y)| SDL_GetDisplayForPoint(&SDL_Point { x, y })).filter(|d| d.0 != 0);
+        let id = at.unwrap_or_else(|| SDL_GetPrimaryDisplay());
+        let mut b = SDL_Rect { x: 0, y: 0, w: 0, h: 0 };
+        if !SDL_GetDisplayBounds(id, &mut b) || b.w <= 0 { return None; }
+        Some(Rect { x: b.x, y: b.y, w: b.w, h: b.h })
+    }
+}
 /// PostMessage(WM_CLOSE) to the game (Close game), and Native.Front (Resume).
 #[cfg(windows)]
 pub fn close_window(w: isize) { unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(w, 0x10, 0, 0); } }
@@ -212,10 +221,13 @@ pub fn front_window(w: isize) {
         if joined { AttachThreadInput(me, fg, 0); }
     }
 }
+/// A negative `w` is a game with no X11 window (Wayland), by -pid: SIGTERM, which SDL turns into its quit event.
 #[cfg(not(windows))]
-pub fn close_window(_w: isize) {}
+pub fn close_window(w: isize) {
+    if w > 0 { crate::x11::close(w); } else if w < 0 { unsafe { libc::kill(-w as libc::pid_t, libc::SIGTERM); } }
+}
 #[cfg(not(windows))]
-pub fn front_window(_w: isize) {}
+pub fn front_window(w: isize) { if !quiet() && w > 0 { crate::x11::front(w); } }
 /// The window an SDL event belongs to (0 when none).
 unsafe fn event_window(e: &SDL_Event) -> u32 {
     let t = e.r#type;
@@ -374,10 +386,18 @@ impl Window {
                 OVERLAY_HWND.store(h, Ordering::SeqCst);
                 front_window(h);
             }
+            // Linux: activated through the window manager as a taskbar would, so its keys come here and not to the game.
+            #[cfg(unix)]
+            {
+                let x = SDL_GetNumberProperty(SDL_GetWindowProperties(win), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+                if x > 0 { front_window(x as isize); }
+            }
             self.overlay = Some(Overlay { win, ren, tex: std::ptr::null_mut(), tex_size: (0, 0), id, queue: Vec::new() });
         }
         Some((r.w, r.h))
     }
+    /// Whether SDL says the overlay has keyboard focus (the test log).
+    pub fn guide_focused(&self) -> Option<bool> { self.overlay.as_ref().map(|o| unsafe { SDL_GetWindowFlags(o.win).0 & SDL_WINDOW_INPUT_FOCUS.0 != 0 }) }
     pub fn guide_events(&mut self) -> Vec<Event> { self.overlay.as_mut().map(|o| std::mem::take(&mut o.queue)).unwrap_or_default() }
     pub fn guide_present(&mut self, pixels: &[u32], w: i32, h: i32) { if let Some(o) = self.overlay.as_mut() { present_to(o.ren, &mut o.tex, &mut o.tex_size, pixels, w, h); } }
     /// The overlay closes; the game is told to close, or brought back to the front.
@@ -433,6 +453,33 @@ impl Window {
                 lx: SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTX), ly: SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFTY),
             })
         }
+    }
+
+    /// The first controller's maker, for its button names: 0 Xbox and others, 1 PlayStation, 2 Nintendo.
+    pub fn pad_family(&self) -> u8 {
+        let Some(&p) = self.pads.first() else { return 0 };
+        match unsafe { SDL_GetGamepadType(p) } {
+            SDL_GAMEPAD_TYPE_PS3 | SDL_GAMEPAD_TYPE_PS4 | SDL_GAMEPAD_TYPE_PS5 => 1,
+            SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO | SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT | SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT | SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR => 2,
+            _ => 0,
+        }
+    }
+    /// The first held input of the first controller by SDL's gamepad name (triggers past half way), for rebinding.
+    pub fn pad_pressed(&self) -> Option<&'static str> {
+        let &p = self.pads.first()?;
+        let buttons = [
+            (SDL_GAMEPAD_BUTTON_SOUTH, "a"), (SDL_GAMEPAD_BUTTON_EAST, "b"), (SDL_GAMEPAD_BUTTON_WEST, "x"), (SDL_GAMEPAD_BUTTON_NORTH, "y"),
+            (SDL_GAMEPAD_BUTTON_BACK, "back"), (SDL_GAMEPAD_BUTTON_GUIDE, "guide"), (SDL_GAMEPAD_BUTTON_START, "start"),
+            (SDL_GAMEPAD_BUTTON_LEFT_STICK, "leftstick"), (SDL_GAMEPAD_BUTTON_RIGHT_STICK, "rightstick"),
+            (SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "leftshoulder"), (SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "rightshoulder"),
+            (SDL_GAMEPAD_BUTTON_DPAD_UP, "dpup"), (SDL_GAMEPAD_BUTTON_DPAD_DOWN, "dpdown"), (SDL_GAMEPAD_BUTTON_DPAD_LEFT, "dpleft"), (SDL_GAMEPAD_BUTTON_DPAD_RIGHT, "dpright"),
+        ];
+        unsafe {
+            if let Some((_, n)) = buttons.iter().find(|(b, _)| SDL_GetGamepadButton(p, *b)) { return Some(n); }
+            if SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000 { return Some("lefttrigger"); }
+            if SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000 { return Some("righttrigger"); }
+        }
+        None
     }
 
     /// Everything since the last call, without waiting.

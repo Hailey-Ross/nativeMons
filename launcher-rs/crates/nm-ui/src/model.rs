@@ -158,6 +158,9 @@ pub struct Page {
     pub browse: u32,
     /// Find a wallpaper's results (gallery) or a preview's picture (picture).
     pub wall: Wall,
+    /// "Press a button": the action it changes, and whether every button was let go since it opened.
+    pub capture: Option<String>,
+    pub capture_armed: bool,
 }
 
 /// Page.Gallery and Page.Picture: the results shown as a grid, or the downloaded picture above the buttons.
@@ -165,6 +168,8 @@ pub struct Page {
 pub struct Wall {
     pub results: std::rc::Rc<Vec<std::sync::Arc<crate::flows::WallResult>>>,
     pub picture: Option<std::sync::Arc<nm_draw::Bitmap>>,
+    /// The streamer overlay's preview, above the page's rows.
+    pub overlay: Option<std::sync::Arc<nm_draw::Bitmap>>,
 }
 impl std::fmt::Debug for Wall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "Wall({} results, picture {})", self.results.len(), self.picture.is_some()) }

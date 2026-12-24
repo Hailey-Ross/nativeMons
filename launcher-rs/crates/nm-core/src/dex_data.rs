@@ -1,4 +1,4 @@
-//! DexData: game-aware Pokédex data. Which PokeAPI version each of our games is (todo 25).
+//! DexData: game-aware Pokédex data. Which PokeAPI version each of our games is.
 
 use crate::game_entry::GameEntry;
 
@@ -205,6 +205,26 @@ fn encounter_rows() -> &'static std::collections::HashMap<u16, Vec<Vec<&'static 
 }
 
 /// A slug ("mt-moon/1f" -> "Mt Moon (1f)"); the builder's English names pass through.
+/// Text order with numbers by value: "Room 2" before "Room 10".
+fn natural(a: &str, b: &str) -> std::cmp::Ordering {
+    fn parts(s: &str) -> Vec<(bool, String)> {
+        let mut v: Vec<(bool, String)> = Vec::new();
+        for c in s.chars() {
+            let d = c.is_ascii_digit();
+            match v.last_mut() { Some((k, p)) if *k == d => p.push(c), _ => v.push((d, c.to_string())) }
+        }
+        v
+    }
+    for (x, y) in parts(a).iter().zip(parts(b).iter()) {
+        let o = match (x.0 && y.0, x.1.trim_start_matches('0').len().cmp(&y.1.trim_start_matches('0').len())) {
+            (true, std::cmp::Ordering::Equal) | (false, _) => x.1.cmp(&y.1),
+            (true, o) => o,
+        };
+        if o != std::cmp::Ordering::Equal { return o; }
+    }
+    a.len().cmp(&b.len())
+}
+
 fn place_title(slug: &str) -> String {
     // The builder writes PokeAPI's English name when it has one; only bare slugs need titling.
     if slug.chars().any(|c| c.is_uppercase()) { return slug.to_string(); }
@@ -221,12 +241,18 @@ pub fn encounters(species: u16, game: GameVersion) -> Vec<Encounter> {
         place: place_title(r[2]), method: title(r[3]), conditions: r[4].split(',').filter(|c| !c.is_empty()).map(title).collect(),
         min: num(r[5]), max: num(r[6]), chance: num(r[7]),
     }).collect()).unwrap_or_default();
-    out.sort_by(|a, b| b.chance.cmp(&a.chance).then_with(|| a.place.cmp(&b.place)));
+    out.sort_by(|a, b| b.chance.cmp(&a.chance).then_with(|| natural(&a.place, &b.place)));
     out
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rooms_sort_by_number() {
+        let mut v = vec!["Lost Cave (Room 10)", "Lost Cave (Room 2)", "Lost Cave (Room 1)", "Lost Cave (Item Rooms)"];
+        v.sort_by(|a, b| super::natural(a, b));
+        assert_eq!(v, ["Lost Cave (Item Rooms)", "Lost Cave (Room 1)", "Lost Cave (Room 2)", "Lost Cave (Room 10)"]);
+    }
     use super::*;
     use crate::game_entry::RomFile;
 

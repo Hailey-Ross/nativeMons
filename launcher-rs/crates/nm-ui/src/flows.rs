@@ -518,7 +518,7 @@ pub fn wall_results_page(g: &GameEntry, source: &str, query: &str, all: std::rc:
         let (id, src, q, all2) = (g.id.clone(), source.to_string(), query.to_string(), all.clone());
         p.items.push(Item::new("More", "", true).run(move |l| l.run_wall_search(&id, &src, &q, page + 1, Some(all2.clone()))));
     }
-    p.wall = Wall { results: all, picture: None };
+    p.wall = Wall { results: all, picture: None, overlay: None };
     p
 }
 
@@ -538,7 +538,7 @@ impl Launcher {
             p.theme = Some(theme_of(&g));
             p.picture = true;
             p.body = Some(r.credit.clone());
-            p.wall = Wall { results: Default::default(), picture: Some(Arc::new(pic)) };
+            p.wall = Wall { results: Default::default(), picture: Some(Arc::new(pic)), overlay: None };
             let (gid, gtitle, f2, credit) = (g.id.clone(), g.title.clone(), file.clone(), r.credit.clone());
             p.items.push(Item::new(&format!("Use for {}", g.title.replace("Pokemon ", "")), "", true).run(move |l| {
                 let bad = wallpaper::set(&gid, &f2);

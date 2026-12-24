@@ -65,6 +65,9 @@ pub struct Launcher {
     pub fonts: Fonts,
     pub host: Host,
     pub pages: Vec<Page>,
+    /// The first controller's maker (controls.rs) and a press still held after "Press a button" took it.
+    pub pad_family: u8,
+    pub pad_hold: bool,
     pub starting: bool,
     pub start_since_wall: f64,
     pub start_stage: Option<String>,
@@ -256,6 +259,8 @@ impl Launcher {
             fonts: Fonts::make(w),
             host,
             pages: Vec::new(),
+            pad_family: 0,
+            pad_hold: false,
             starting: false,
             start_since_wall: 0.0,
             start_stage: None,
@@ -1154,6 +1159,20 @@ impl Launcher {
         self.w(g, &p.title, &tf, PHONE_TEXT, RectangleF::new(m, y, title_area.width, title_area.height), Near, Center, false);
         y += title_area.height + hf * 0.012;
         if p.dex_id > 0 { self.render_dex_entry(g, p, w, h, m, y, bottom, t, th); return; }
+        if let Some(pic) = p.wall.overlay.clone() {
+            // The streamer overlay over a dark stand-in for the game, as OBS lays it over the real one.
+            let aspect = pic.height as f32 / pic.width.max(1) as f32;
+            let ph = ((wf - 2.0 * m) * aspect).min((bottom - y) * 0.4);
+            let c = RectangleF::new((wf - ph / aspect) / 2.0, y, ph / aspect, ph);
+            let path = round(c, wf * 0.02);
+            g.fill_path(&lin(c, Color::rgb(58, 66, 84), Color::rgb(24, 28, 38), 90.0), &path);
+            let st = g.save();
+            g.set_clip_path(&path);
+            g.draw_image_hq_bilinear_shared(&pic, c);
+            g.restore(st);
+            g.draw_path(&Pen::new(PHONE_LINE, 2.0), &path);
+            y = c.bottom() + hf * 0.016;
+        }
         let rad = wf * 0.04;
         let body_f = self.fonts.body.clone();
         if let Some(body) = p.body.clone() {

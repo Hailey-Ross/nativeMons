@@ -587,6 +587,11 @@ fn add_dex(into: &mut DexGame, file: Option<&str>) -> bool {
     }
     true
 }
+/// One save's Pokedex (mon-bridge's `dex`), or None when it can't be read.
+pub fn dex_of(file: &Path) -> Option<DexGame> {
+    let mut d = DexGame::default();
+    if add_dex(&mut d, Some(&file.to_string_lossy())) { Some(d) } else { None }
+}
 fn parked_ctr_save(g: &GameEntry, set: &str) -> PathBuf { save_sets::dir(g, set).join("3ds").join("data").join("main") }
 /// Each Pokemon once, however many of a game's saves have it. None when none of them could be read.
 pub fn dex_in_all_saves(games: &[GameEntry], g: &GameEntry) -> Option<DexGame> {

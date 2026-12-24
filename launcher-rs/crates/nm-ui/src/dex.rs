@@ -599,7 +599,7 @@ pub struct DexEntry {
     pub rows: Vec<(String, Theme, bool, bool)>,
     /// GameBadges: the games (in the collection) it's caught in, in library order: title, theme, shiny.
     pub badges: Vec<(String, Theme, bool)>,
-    /// Opened from one of your games PokeAPI knows: what holds in that game (todo 25).
+    /// Opened from one of your games PokeAPI knows: what holds in that game.
     pub game: Option<std::rc::Rc<GameAnswer>>,
 }
 
@@ -814,9 +814,10 @@ impl Launcher {
         let sh = small.height() as f32;
         let tw = width - 2.0 * pad;
         let card_of = |l: &mut Self, g: &mut Graphics, cy: &mut f32, heading: String, lines: Vec<(String, String)>| {
-            let label_w = tw * 0.34;
+            // The label column, with a gutter before the value so a name that just fits never touches it.
+            let (label_w, gutter) = (tw * 0.34, sh * 0.6);
             let hs: Vec<f32> = lines.iter().map(|(a, b)| {
-                let left = if a.is_empty() { 0.0 } else { g.measure_string_w(a, &small_bold, label_w as i32).height };
+                let left = if a.is_empty() { 0.0 } else { g.measure_string_w(a, &small_bold, (label_w - gutter) as i32).height };
                 let right = g.measure_string_w(b, &body, (if a.is_empty() { tw } else { tw - label_w }) as i32).height;
                 left.max(right) + sh * 0.45
             }).collect();
@@ -827,7 +828,7 @@ impl Launcher {
             for ((a, b), h) in lines.iter().zip(hs) {
                 if a.is_empty() { l.w(g, b, &body, PHONE_TEXT, RectangleF::new(m + pad, ly, tw, h), Near, Near, true); }
                 else {
-                    l.w(g, a, &small_bold, PHONE_TEXT, RectangleF::new(m + pad, ly, label_w, h), Near, Near, true);
+                    l.w(g, a, &small_bold, PHONE_TEXT, RectangleF::new(m + pad, ly, label_w - gutter, h), Near, Near, true);
                     l.w(g, b, &body, PHONE_TEXT, RectangleF::new(m + pad + label_w, ly, tw - label_w, h), Near, Near, true);
                 }
                 ly += h;

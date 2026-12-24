@@ -62,6 +62,17 @@ pub fn for_game_ordered(g: &GameEntry) -> Vec<(String, String)> {
 pub fn is_engine(key: &str) -> bool { ALL.iter().find(|o| o.0 == key).is_some_and(|o| o.1) }
 /// Nearest: a percent to the nearest step (int.TryParse, 0 when it isn't a number), within 0-100.
 pub fn nearest(percent: &str, step: i32) -> i32 { let v: i32 = percent.trim().parse().unwrap_or(0); ((v + step / 2) / step * step).clamp(0, 100) }
+/// One key's value in one section of ini text (None: not there).
+pub fn get_ini(text: &str, section: &str, key: &str) -> Option<String> {
+    let head = format!("[{}]", section);
+    let mut inside = false;
+    for l in config::lines(text) {
+        let s = l.trim();
+        if s.starts_with('[') { inside = s.eq_ignore_ascii_case(&head); continue; }
+        if inside { if let Some((k, v)) = s.split_once('=') { if k.trim().eq_ignore_ascii_case(key) { return Some(v.trim().to_string()); } } }
+    }
+    None
+}
 /// SetIni: one key in one section, every other line kept; a new key goes at the end of its section.
 pub fn set_ini(file: &std::path::Path, section: &str, key: &str, value: &str) -> std::io::Result<()> {
     let text = std::fs::read_to_string(file).unwrap_or_default();

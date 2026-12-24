@@ -109,33 +109,58 @@ impl Launcher {
         }, move |l, r: Result<(Option<String>, Option<String>, String, i32), String>| {
             let (target, why, plan, code) = match r { Err(e) => { l.show_text("Not moved", &e); return; } Ok(x) => x };
             let Some(target) = target else { l.show_text("Not moved", &why.unwrap_or_default()); return };
-            let rows: Vec<Vec<String>> = plan.split('\n').map(|x| x.trim_end_matches('\r').split('\t').map(|s| s.to_string()).collect::<Vec<_>>()).filter(|f| !f[0].is_empty()).collect();
+            let rows = plan_rows(&plan);
             if code != 0 {
                 let n = rows.iter().find(|f| f[0] == "nope");
                 l.show_text("Not moved", &match n { Some(n) if n.len() > 1 => n[1].clone(), _ => plan.trim().to_string() });
                 return;
             }
-            let forced = rows.iter().any(|f| f[0] == "forced");
             let m = MoveArgs { target, ..m };
-            if !forced && !rows.iter().any(|f| f[0] == "conflict") { l.run_move(m, String::new()); return; }
-            let p = l.resolve_page(m, rows, forced);
-            l.push(p);
+            if !needs_page(&rows) { l.run_move(m, String::new()); return; }
+            let Some(to) = l.game_by_id(&m.to) else { return };
+            l.push(move_page(&to, m, rows));
         });
     }
+}
 
-    /// ResolvePage: a blocked move; the player deletes or changes each conflict, then retries.
-    fn resolve_page(&self, m: MoveArgs, rows: Vec<Vec<String>>, forced: bool) -> Page {
-        let to = self.game_by_id(&m.to).unwrap();
-        let short = to.title.replace("Pokemon ", "");
-        let title = format!("{} to {}", m.name, short);
-        let mut p = Page::new(&title);
-        p.theme = Some(theme_of(&to));
+/// Plan rows that need the player to look first: a forced copy, a conflict, a held item, or anything that changes.
+fn needs_page(rows: &[Vec<String>]) -> bool { rows.iter().any(|f| matches!(f[0].as_str(), "forced" | "conflict" | "item" | "change")) }
+
+/// One change row (change, what, now, there) as the page's text and info. "none" is a value the game can't hold.
+fn change_item(f: &[String], game: &str, home: bool, kept: bool) -> (String, String) {
+    let get = |i: usize| f.get(i).cloned().unwrap_or_default();
+    let (what, now, there) = (get(1), get(2), get(3));
+    // IVs and EVs keep their capitals.
+    let lower = if what.chars().nth(1).is_some_and(|c| c.is_uppercase()) { what.clone() } else { what.to_lowercase() };
+    let back = if kept { " Its original is kept, so it comes back if it returns." } else { "" };
+    let long = now.len() + there.len() > 24;
+    if home { return (format!("{}: {}", what, if long || there == "none" { "back".to_string() } else { format!("{}, back", there) }), format!("Its kept original brings back its {}: {}.", lower, there)); }
+    if there == "none" { return (format!("{}: {}", what, if long { "lost".to_string() } else { format!("{}, lost", now) }), format!("{} has no {}.{}", game, lower, back)); }
+    if now == "none" { return (format!("{}: {}", what, if long { "new".to_string() } else { format!("{}, new", there) }), format!("{} records its {}: {}.", game, lower, there)); }
+    (format!("{}: {}", what, if long { "changes".to_string() } else { format!("{} to {}", now, there) }), format!("Now {}. In {}: {}.{}", now, game, there, back))
+}
+
+/// ResolvePage, and the preview before a move: what changes in the target game, each conflict for the player to delete
+/// or change, then the move itself.
+fn move_page(to: &GameEntry, m: MoveArgs, rows: Vec<Vec<String>>) -> Page {
+    let has = |k: &str| rows.iter().any(|f| f[0] == k);
+    let (forced, home, keeps) = (has("forced"), has("home"), has("kept"));
+    let short = to.title.replace("Pokemon ", "");
+    let title = format!("{} to {}", m.name, short);
+    let mut p = Page::new(&title);
+    p.theme = Some(theme_of(to));
+    p.fit_body = true;
+    let changes: Vec<Vec<String>> = rows.iter().filter(|f| f[0] == "change").cloned().collect();
+    if home { p.body = Some(format!("{} goes home to {}. Its kept original comes back, with any levels and evolution it gained while away.", m.name, short)); }
+    else if !changes.is_empty() { p.body = Some(format!("What changes for {} in {}.{}", m.name, short, if keeps { " Its original is kept, so what it loses comes back if it returns." } else { "" })); }
+    {
         let st = Rc::new(RefCell::new(Resolve::default()));
-        let kept = rows.iter().filter(|f| f[0] == "ok").count();
+        // Going home brings its own moves back: there are no move rows to count.
+        let kept = if home { 1 } else { rows.iter().filter(|f| f[0] == "ok").count() };
         let conflicts: Vec<Vec<String>> = rows.iter().filter(|f| f[0] == "conflict").cloned().collect();
         let item = rows.iter().find(|f| f[0] == "item").cloned();
         let nc = conflicts.len();
-        let retry_at = nc + item.is_some() as usize;
+        let retry_at = nc + item.is_some() as usize + changes.len();
         // refresh: the Retry item's state, on the resolve page wherever it is in the stack.
         let refresh: Rc<dyn Fn(&mut Launcher)> = {
             let (st, title, conflicts, has_item) = (st.clone(), title.clone(), conflicts.clone(), item.is_some());
@@ -183,9 +208,13 @@ impl Launcher {
                 refresh(l);
             }));
         }
+        for c in &changes {
+            let (text, info) = change_item(c, &short, home, keeps);
+            p.items.push(Item::new(&text, "", true).icon('\u{E946}').info(&info));
+        }
         {
             let (st, m) = (st.clone(), m.clone());
-            p.items.push(Item::new("Retry the move", "", false).icon('\u{E72C}').run(move |l| {
+            p.items.push(Item::new(if nc > 0 || item.is_some() { "Retry the move" } else { "Move it" }, "", false).icon('\u{E72C}').run(move |l| {
                 l.pages.pop();
                 let s = st.borrow();
                 let opts = s.answers.iter().map(|a| format!("move:{}:{}", a.0, a.1)).collect::<Vec<_>>().join(" ") + if s.drop_item { " dropitem" } else { "" };
@@ -200,9 +229,11 @@ impl Launcher {
         r.on = done && left > 0;
         r.hint = if !done { "Decide each conflict first.".into() } else if left == 0 { "It needs at least one move: change one instead of deleting it.".into() } else { String::new() };
         r.info = if !r.hint.is_empty() { r.hint.clone() } else { "Moves it with your choices. Both saves are backed up first.".into() };
-        p
     }
+    p
+}
 
+impl Launcher {
     /// RunMove: mon-bridge move, then the destination's save is taken back first: a failure after that duplicates
     /// the Pokemon, it never loses it.
     fn run_move(&mut self, m: MoveArgs, options: String) {
@@ -265,4 +296,80 @@ fn change_move_page(to: &GameEntry, target: &str, chosen: Rc<dyn Fn(&mut Launche
         p.items.push(Item::new(&n, "", true).icon('\u{E8AB}').info(&format!("Use {} instead.", n)).run(move |l| c(l, id.clone(), nn.clone())));
     }
     p
+}
+
+fn plan_rows(plan: &str) -> Vec<Vec<String>> {
+    plan.lines().map(|x| x.split('\t').map(|s| s.to_string()).collect::<Vec<_>>()).filter(|f| !f[0].is_empty()).collect()
+}
+
+/// Snapshot screens movepreview and movehome: the preview with a made-up plan (a FireRed Pokemon going to `to`, or home).
+pub fn sample_move_page(to: &GameEntry, home: bool) -> Page {
+    let plan = if home { "home\nchange\tNature\tnone\tAdamant\nchange\tAbility\tnone\tIntimidate\nchange\tBall\tPoke Ball\tUltra Ball\nchange\tOrigin game\tCrystal\tFireRed" }
+        else { "forced\nok\t1\tSurf\nconflict\t2\tDragon Claw\nok\t3\tBite\nitem\tLeftovers\nchange\tNature\tAdamant\tnone\nchange\tAbility\tIntimidate\tnone\nchange\tHeld item\tLeftovers\tnone\nchange\tBall\tUltra Ball\tnone\nchange\tOrigin game\tFireRed\tnone\nchange\tIVs\t31/20/18/25/30/12\t15/10/9/12/12/6\nkept" };
+    let m = MoveArgs { from: "firered".into(), file: String::new(), bx: "0".into(), slot: "0".into(), name: "Gyarados".into(), to: to.id.clone(), target: String::new(), at: None, after: false };
+    move_page(to, m, plan_rows(plan))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game() -> GameEntry { GameEntry { id: "crystal".into(), title: "Pokemon Crystal".into(), ..Default::default() } }
+    fn args() -> MoveArgs { MoveArgs { from: "firered".into(), file: String::new(), bx: "0".into(), slot: "0".into(), name: "Gyarados".into(), to: "crystal".into(), target: String::new(), at: None, after: false } }
+    fn row(s: &str) -> Vec<String> { s.split('\t').map(|x| x.to_string()).collect() }
+
+    #[test]
+    fn page_only_when_something_changes() {
+        assert!(!needs_page(&plan_rows("ok\t1\tTackle\nok\t2\tGrowl\n")));
+        assert!(!needs_page(&plan_rows("")));
+        assert!(needs_page(&plan_rows("ok\t1\tTackle\nchange\tGender\tmale\tnone")));
+        assert!(needs_page(&plan_rows("forced\nok\t1\tTackle")));
+        assert!(needs_page(&plan_rows("conflict\t1\tDragon Claw")));
+        assert!(needs_page(&plan_rows("home\nchange\tNature\tnone\tAdamant")));
+        // Home with nothing to restore moves at once, as before.
+        assert!(!needs_page(&plan_rows("home")));
+    }
+
+    #[test]
+    fn change_wording() {
+        let (t, i) = change_item(&row("change\tNature\tAdamant\tnone"), "Crystal", false, true);
+        assert_eq!(t, "Nature: Adamant, lost");
+        assert_eq!(i, "Crystal has no nature. Its original is kept, so it comes back if it returns.");
+        let (t, i) = change_item(&row("change\tNature\tnone\tHasty"), "FireRed", false, false);
+        assert_eq!((t.as_str(), i.as_str()), ("Nature: Hasty, new", "FireRed records its nature: Hasty."));
+        let (t, i) = change_item(&row("change\tBall\tUltra Ball\tPoke Ball"), "Platinum", false, false);
+        assert_eq!((t.as_str(), i.as_str()), ("Ball: Ultra Ball to Poke Ball", "Now Ultra Ball. In Platinum: Poke Ball."));
+        let (t, i) = change_item(&row("change\tIVs\t31/20/18/25/30/12\t15/10/9/12/12/6"), "Crystal", false, true);
+        assert_eq!(t, "IVs: changes");
+        assert!(i.starts_with("Now 31/20/18/25/30/12. In Crystal: 15/10/9/12/12/6."));
+        let (t, i) = change_item(&row("change\tAbility\tnone\tIntimidate"), "FireRed", true, false);
+        assert_eq!((t.as_str(), i.as_str()), ("Ability: Intimidate, back", "Its kept original brings back its ability: Intimidate."));
+    }
+
+    #[test]
+    fn preview_lists_changes_then_the_move() {
+        let p = move_page(&game(), args(), plan_rows("ok\t1\tTackle\nchange\tNature\tAdamant\tnone\nchange\tGender\tmale\tnone\nkept"));
+        let texts: Vec<&str> = p.items.iter().map(|i| i.text.as_str()).collect();
+        assert_eq!(texts, ["Nature: Adamant, lost", "Gender: male, lost", "Move it"]);
+        assert!(p.items[2].on && p.items[2].run.is_some());
+        assert!(p.body.as_deref().unwrap().contains("Its original is kept"));
+    }
+
+    #[test]
+    fn conflicts_come_first_and_block_the_move() {
+        let p = move_page(&game(), args(), plan_rows("forced\nok\t1\tSurf\nconflict\t2\tDragon Claw\nitem\tLeftovers\nchange\tBall\tUltra Ball\tnone\nkept"));
+        let texts: Vec<&str> = p.items.iter().map(|i| i.text.as_str()).collect();
+        assert_eq!(texts, ["Dragon Claw: decide", "Remove Leftovers?", "Ball: Ultra Ball, lost", "Retry the move", "About this move"]);
+        assert!(!p.items[3].on);
+        assert_eq!(p.items[3].hint, "Decide each conflict first.");
+    }
+
+    #[test]
+    fn going_home_can_move_without_move_rows() {
+        let p = sample_move_page(&game(), true);
+        let last = p.items.last().unwrap();
+        assert_eq!(last.text, "Move it");
+        assert!(last.on);
+        assert!(p.body.as_deref().unwrap().contains("goes home"));
+    }
 }

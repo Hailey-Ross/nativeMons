@@ -24,6 +24,8 @@ pub struct Guide {
     guide_prev: bool,
     dex_prev: bool,
     pub rows: Vec<RectangleF>,
+    /// Where the pointer rested when the overlay opened: only a real move picks the row under it.
+    rest: Option<(f32, f32)>,
     /// The Pokedex for the running game (Settings: "Pokedex while you play"), its row, and whether it's showing.
     pub dex: Option<crate::dex_overlay::DexOverlay>,
     pub dex_shown: bool,
@@ -33,7 +35,7 @@ pub struct Guide {
 
 impl Guide {
     pub fn new(title: &str, controls: &str, accent: Color) -> Guide {
-        Guide { title: title.into(), controls: controls.into(), accent, sel: 0, show_controls: false, confirm_close: false, ready: false, prev: 0, guide_prev: true, dex_prev: true, rows: Vec::new(), dex: None, dex_shown: false, dex_direct: false }
+        Guide { title: title.into(), controls: controls.into(), accent, sel: 0, show_controls: false, confirm_close: false, ready: false, prev: 0, guide_prev: true, dex_prev: true, rows: Vec::new(), rest: None, dex: None, dex_shown: false, dex_direct: false }
     }
     fn n(&self) -> i32 { if self.dex.is_some() { 4 } else { 3 } }
     fn close_at(&self) -> i32 { self.n() - 1 }
@@ -73,6 +75,7 @@ impl Guide {
     }
     pub fn mouse_move(&mut self, x: f32, y: f32) -> GuideOut {
         if self.dex_shown { return self.dex_out(|d| d.mouse_move(x, y)); }
+        if self.rest.is_none_or(|r| r == (x, y)) { self.rest = Some((x, y)); return GuideOut::Stay; }
         for i in 0..self.rows.len() {
             if self.rows[i].contains(nm_draw::PointF::new(x, y)) && self.sel != i as i32 { self.sel = i as i32; if i as i32 != self.close_at() { self.confirm_close = false; } return GuideOut::Redraw; }
         }
@@ -123,7 +126,12 @@ impl Launcher {
         let note = |why: &str| nm_core::config::write("guide-note.txt", &format!("{:?} {}", std::time::SystemTime::now(), why));
         if !self.job || !self.job_is_game || open_now { note(&format!("not opened: job {} game {} open {}", self.job, self.job_is_game, open_now)); return None; }
         let pid = self.jobs.proc.as_ref().map_or(0, |p| p.id());
-        let Some(w) = self.jobs.proc.as_mut().and_then(|p| p.main_window()).map(|w| w.0).filter(|&w| w != 0) else { note(&format!("not opened: no window for pid {}", pid)); return None; };
+        // Linux: a game drawing through Wayland has no X11 window to find; -pid stands for it (main screen, SIGTERM to close).
+        let w = match self.jobs.proc.as_mut().and_then(|p| p.main_window()).map(|w| w.0).filter(|&w| w != 0) {
+            Some(w) => w,
+            None if cfg!(unix) && pid != 0 => -(pid as isize),
+            None => { note(&format!("not opened: no window for pid {}", pid)); return None; }
+        };
         let cur = self.ctx.as_ref().and_then(|c| c.current.map(|i| c.lib.games[i].clone()));
         // Fulldex (1.8.0 on) has its own guide menu in its DS games: two would open at once (its Pokedex key still works).
         if !by_dex && cur.as_ref().is_some_and(|g| g.is_ds() && g.engine() == "fulldex") { note("not opened: Fulldex has its own"); return None; }
@@ -189,6 +197,8 @@ mod tests {
         g.rows = vec![RectangleF::new(0.0, 0.0, 10.0, 10.0), RectangleF::new(0.0, 10.0, 10.0, 10.0), RectangleF::new(0.0, 20.0, 10.0, 10.0)];
         assert_eq!(g.click(5.0, 25.0, false), GuideOut::Redraw);
         assert!(g.confirm_close);
+        // The pointer's first report is where it rests (as the overlay opens under it): nothing changes.
+        assert_eq!(g.mouse_move(5.0, 25.0), GuideOut::Stay);
         assert_eq!(g.mouse_move(5.0, 5.0), GuideOut::Redraw);
         assert!(!g.confirm_close && g.sel == 0);
         assert_eq!(g.click(5.0, 5.0, true), GuideOut::Resume);

@@ -117,6 +117,24 @@ pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Resu
 }
 pub fn backups(g: &GameEntry) -> Vec<String> { sav_files(&backup_folder(g)) }
 
+/// Rescue: mon-bridge tries fixes on a copy of a damaged save. A copy that passes the check is kept as a new
+/// backup ("-rescued"), never over anything; the damaged file isn't changed. Ok((that backup, what was fixed)).
+pub fn rescue(g: &GameEntry, damaged: &Path) -> Result<(PathBuf, String), String> {
+    let folder = backup_folder(g);
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let target = folder.join(format!("{}-rescued.sav", now("yyyyMMdd-HHmmss-fff")));
+    let (o, code) = bridge(&format!("rescue \"{}\" \"{}\"", damaged.display(), target.display()));
+    let first = o.lines().next().unwrap_or("").trim();
+    let (kind, what) = first.split_once('\t').unwrap_or((first, ""));
+    if kind == "rescued" && code == 0 && target.is_file() && problem_for(Some(g), &target).is_none() { return Ok((target, what.to_string())); }
+    let _ = std::fs::remove_file(&target);
+    Err(match kind {
+        "fine" => "That save isn't damaged: it reads with every checksum right.".into(),
+        "unrescued" => format!("No fix worked: {}", what),
+        _ => "The save tools couldn't try to rescue it.".into(),
+    })
+}
+
 /// write_in_place for bytes in memory: written beside the target, checked, then copied over it.
 pub fn write_bytes_in_place(data: &[u8], target: &Path) -> std::io::Result<()> {
     let temp = PathBuf::from(format!("{}.new", target.display()));

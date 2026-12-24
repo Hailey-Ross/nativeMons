@@ -172,6 +172,7 @@ pub fn settings_page(c: &Ctx) -> Page {
         nm_core::discord::set_enabled(!discord);
         l.rebuild_top(false, settings_page);
     }));
+    crate::stream_overlay::settings_rows(&mut p, settings_page);
     let dex_overlay = crate::dex::overlay_enabled();
     p.items.push(Item::new(&format!("Pokedex while you play: {}", onoff(dex_overlay)), "", true).icon('\u{E8F1}').info(&format!("Press F3, or both stick clicks (L3 + R3) on a controller, during a game to look up a Pokemon for that game: weaknesses, evolutions and where to catch it. The game keeps running underneath. Select to turn it {}.", offon(dex_overlay))).run(move |l| {
         nm_core::config::write("pokedex-overlay.txt", if dex_overlay { "off" } else { "on" });
@@ -376,6 +377,7 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
     }
     p.items.push(Item::new("Saves", &format!("In use: {}.", save_sets::name(g, &save_sets::active(g))), true).icon('\u{E896}').run({ let id = id(); move |l| l.open_saves(&id) }));
     p.items.push(Item::new("Game options", if nm_core::game_options::available(g) { "Volume, text speed, battle style and more." } else { "Volume, fullscreen and more." }, true).icon('\u{E8D2}').run({ let id = id(); move |l| l.push_game(&id, |_, g| game_options_page(Some(g))) }));
+    p.items.push(Item::new("Controller buttons", if nm_core::bindings::kind(g).is_some() { "Which button does what, for this game." } else { "How this game's buttons are set." }, true).icon('\u{E7FC}').run({ let id = id(); move |l| { let fam = crate::controls::family(l.pad_family); l.push_game(&id, |_, g| crate::controls::controls_page(g, fam)) } }));
     if g.on_gen1() { p.items.push(Item::new("Mods", &format!("Mods for {}.", g.title), true).icon('\u{EA86}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::mods_pages::mods_page(g)) })); }
     p.items.push(Item::new("Save backups", "Checked copies you can go back to.", true).icon('\u{E81C}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::save_pages::backups_page(g)) }));
     p.items.push(Item::new("Export save", "Send it to a 3DS, flash cart or emulator.", true).icon('\u{E898}').run({ let id = id(); move |l| l.push_game(&id, |_, g| crate::save_pages::export_page(g)) }));

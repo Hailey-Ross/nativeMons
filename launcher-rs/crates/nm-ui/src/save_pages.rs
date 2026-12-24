@@ -50,8 +50,8 @@ pub fn backups_page(g: &GameEntry) -> Page {
     for f in save_guard::backups(g) {
         let bad = f.contains("-damaged");
         let (id, file) = (g.id.clone(), f.clone());
-        let mut it = Item::new(&backup_when(&f), "", !bad).icon('\u{E81C}').run(move |l| l.restore_backup(&id, &file, None));
-        it.info = if bad { "This one failed its check, and is kept in case it's ever needed.".into() } else { "Select to go back to this save. Your current save is backed up first.".into() };
+        let mut it = Item::new(&backup_when(&f), "", true).icon(if bad { '\u{E90F}' } else { '\u{E81C}' }).run(move |l| if bad { l.rescue_backup(&id, &file) } else { l.restore_backup(&id, &file, None) });
+        it.info = if bad { "This one failed its check. Select to try to rescue a copy of it; this file isn't changed.".into() } else if f.contains("-rescued") { "Rescued from a damaged save. Select to go back to it; your current save is backed up first.".into() } else { "Select to go back to this save. Your current save is backed up first.".into() };
         it.records = vec![format!("File: {}", file_name(&f))];
         p.items.push(it);
     }
@@ -116,6 +116,10 @@ pub fn damaged_page(g: &GameEntry, why: &str, done: Option<Act>) -> Page {
     if let Some(f) = &good {
         let (id, f, done) = (g.id.clone(), f.clone(), done.clone());
         p.items.push(Item::new("Restore that backup", "", true).icon('\u{E72C}').run(move |l| { l.pages.pop(); l.restore_backup(&id, &f, done.clone()); }));
+    }
+    if let Some(bad) = save_guard::backups(g).into_iter().find(|x| x.contains("-damaged")) {
+        let id = g.id.clone();
+        p.items.push(Item::new("Try to rescue it", "", true).icon('\u{E90F}').info("Tries fixes on a copy of the damaged save. Nothing is changed unless you choose to use a rescued copy.").run(move |l| { l.pages.pop(); l.rescue_backup(&id, &bad); }));
     }
     p.items.push(Item::new("Leave it for now", "Nothing is changed. The damaged save is in your backups.", true).icon('\u{E711}').run(move |l| { l.pages.pop(); if let Some(d) = &done { d.call(l); } }));
     p

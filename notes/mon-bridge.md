@@ -8,7 +8,7 @@
 | --- | --- |
 | `list <save>` | One tab-separated row per Pokemon in the boxes: box, slot, species, nickname, level, trainer, dex number, shiny/normal. |
 | `info <save>` | Save type, game, generation, trainer. |
-| `plan <from> <box> <slot> <to>` | What stands in the way: `forced`, `conflict`/`ok <n> <move>`, `item <name>`. |
+| `plan <from> <box> <slot> <to>` | What stands in the way: `forced`, `conflict`/`ok <n> <move>`, `item <name>`. Then what changes there, from a dry run of the move: `change <what> <now> <there>` (`none`: the game can't hold it), and `kept` when the original will be kept. Going home: `home`, then what the kept original brings back. |
 | `caught <save>` | Dex numbers marked caught, comma separated, counting the party, boxes and Day Care. |
 | `check <save>` | Corruption check: `ok` or `bad`, with why. |
 | `compare <a> <b>` | Same trainer, Pokemon, Pokedex and items? |
@@ -24,7 +24,7 @@ Exit codes: 0 done, 1 usage or unreadable save, 2 the move isn't possible (saves
 ## Moves
 
 - The destination is written first, so if anything fails after that, the Pokemon is duplicated, never lost.
-- PKHeX has no route between some eras, and its converter never returns if asked, so those moves are copied field by field. The OpenHome converter (`tools/openhome-bridge`) keeps more when it's there. A hand copy loses what the older game can't hold, so the Pokemon's full data is kept for the trip back.
+- PKHeX has no route between some eras, and its converter never returns if asked, so those moves are copied field by field. The OpenHome converter (`tools/openhome-bridge`) keeps more when it's there. A hand copy loses what the older game can't hold, so the Pokemon's full data is kept for the trip back. Any other move that loses something (a value in `plan`'s change rows, or a move the game lacks) keeps it too, as Gen 2 to Gen 1 does for the held item and gender. A hand copy from Gen 1/2 into a newer game picks its personality value from its DVs and trainer ID, so `plan` and `move` agree on its nature and gender.
 - Gen 1/2 and OpenHome: PKHeX's Gen 1/2 record carries no names, so OpenHome would call the trainer "TRAINER"; after
   converting from Gen 1/2, mon-bridge writes the real trainer name and nickname back (`KeepNames`). Into Gen 1/2,
   OpenHome writes the bare Game Boy record (a 44-byte Gen 1 party record, a 32-byte Gen 2 box record), which PKHeX's

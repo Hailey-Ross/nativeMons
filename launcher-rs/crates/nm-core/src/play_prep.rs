@@ -85,8 +85,37 @@ pub fn apply_engine_options(g: &GameEntry, w: &HashMap<String, String>) -> std::
     }
     Ok(())
 }
+/// The game's controller map (bindings.rs) into Fulldex's or nativeplat's settings; the 3DS engines' writers do theirs.
+pub fn apply_bindings(g: &GameEntry) -> std::io::Result<()> {
+    match crate::bindings::kind(g) {
+        Some("fulldex") => {
+            let text = std::fs::read_to_string(fulldex_cfg()).unwrap_or_default();
+            let mut lines: Vec<String> = config::lines(&text).iter().map(|l| l.to_string()).collect();
+            let before = lines.clone();
+            let get = |k: &str| before.iter().find_map(|l| l.strip_prefix(&format!("{}=", k)).map(str::to_string));
+            crate::bindings::apply(g, get, |k, v| {
+                let head = format!("{}=", k);
+                let at = lines.iter().position(|l| l.starts_with(&head));
+                match (at, v) { (Some(i), Some(v)) => lines[i] = format!("{}{}", head, v), (None, Some(v)) => lines.push(format!("{}{}", head, v)), (Some(i), None) => { lines.remove(i); } (None, None) => {} }
+            })?;
+            if lines != before { std::fs::create_dir_all(parent(&fulldex_cfg()))?; config::write_all_lines(&fulldex_cfg(), &lines)?; }
+        }
+        Some("nativeplat") => {
+            let ini = nativeplat_options_file();
+            let text = std::fs::read_to_string(&ini).unwrap_or_default();
+            let get = |k: &str| game_options::get_ini(&text, "gamepad", k);
+            let mut out: Vec<(String, String)> = Vec::new();
+            crate::bindings::apply(g, get, |k, v| if let Some(v) = v { out.push((k.to_string(), v.to_string())); })?;
+            if !out.is_empty() { std::fs::create_dir_all(parent(&ini))?; }
+            for (k, v) in out { game_options::set_ini(&ini, "gamepad", &k, &v)?; }
+        }
+        _ => {}
+    }
+    Ok(())
+}
 /// ApplyOptions: the engine's settings, then the in-save ones through mon-bridge (the sync record follows the save).
 pub fn apply_options(g: &GameEntry) {
+    let _ = apply_bindings(g);
     let ordered = game_options::for_game_ordered(g);
     let wanted: HashMap<String, String> = ordered.iter().cloned().collect();
     let _ = apply_engine_options(g, &wanted);

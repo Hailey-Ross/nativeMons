@@ -105,6 +105,9 @@ pub trait Surface {
     fn events(&mut self) -> Vec<nm_platform::input::Event>;
     fn pad(&self) -> u16;
     fn pad_count(&self) -> usize;
+    /// For the controller buttons page: the pad's maker (0 Xbox, 1 PlayStation, 2 Nintendo) and its held input.
+    fn pad_family(&self) -> u8 { 0 }
+    fn pad_pressed(&self) -> Option<&'static str> { None }
     fn visible(&self) -> bool;
     fn focused(&self) -> bool;
     fn position(&self) -> (i32, i32);
@@ -132,6 +135,7 @@ pub trait Surface {
     fn own_window(&self) -> isize { 0 }
     fn guide_open(&mut self, _game: isize) -> Option<(i32, i32)> { None }
     fn guide_events(&mut self) -> Vec<nm_platform::input::Event> { Vec::new() }
+    fn guide_focused(&self) -> Option<bool> { None }
     fn guide_present(&mut self, _pixels: &[u32], _w: i32, _h: i32) {}
     fn guide_close(&mut self, _game: isize, _close_game: bool) {}
     /// The tick's wait; a fake moves its own clock instead.
@@ -234,6 +238,8 @@ impl Surface for nm_platform::window::Window {
     fn events(&mut self) -> Vec<nm_platform::input::Event> { nm_platform::window::Window::events(self) }
     fn pad(&self) -> u16 { nm_platform::window::Window::pad(self) }
     fn pad_count(&self) -> usize { nm_platform::window::Window::pad_count(self) }
+    fn pad_family(&self) -> u8 { nm_platform::window::Window::pad_family(self) }
+    fn pad_pressed(&self) -> Option<&'static str> { nm_platform::window::Window::pad_pressed(self) }
     fn visible(&self) -> bool { nm_platform::window::Window::visible(self) }
     fn focused(&self) -> bool { nm_platform::window::Window::focused(self) }
     fn position(&self) -> (i32, i32) { nm_platform::window::Window::position(self) }
@@ -257,6 +263,7 @@ impl Surface for nm_platform::window::Window {
     fn own_window(&self) -> isize { nm_platform::window::Window::hwnd(self) }
     fn guide_open(&mut self, game: isize) -> Option<(i32, i32)> { nm_platform::window::Window::guide_open(self, game) }
     fn guide_events(&mut self) -> Vec<nm_platform::input::Event> { nm_platform::window::Window::guide_events(self) }
+    fn guide_focused(&self) -> Option<bool> { nm_platform::window::Window::guide_focused(self) }
     fn guide_present(&mut self, pixels: &[u32], w: i32, h: i32) { nm_platform::window::Window::guide_present(self, pixels, w, h) }
     fn guide_close(&mut self, game: isize, close_game: bool) { nm_platform::window::Window::guide_close(self, game, close_game) }
     fn delay(&mut self, seconds: f32) { nm_platform::window::Window::delay(seconds) }
@@ -325,6 +332,11 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
     use nm_ui::guide::GuideOut;
     let gd = win.guide_down() || test_guide_press(l);
     let dd = win.dex_down() || test_dex_press(l);
+    if tlog.on() {
+        static SEEN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+        let now = gd as u8 | (dd as u8) << 1;
+        if SEEN.swap(now, std::sync::atomic::Ordering::SeqCst) != now { tlog.line(&format!("guide keys: guide {} dex {}", gd, dd)); }
+    }
     // Window test only (NATIVEMONS_TEST_GUIDE=<ms>): the overlay over the launcher's own screen once, as if a game ran.
     if guide.is_none() && !l.starting {
         if let Some(ms) = std::env::var("NATIVEMONS_TEST_GUIDE").ok().and_then(|v| v.parse::<f32>().ok()) {
@@ -346,6 +358,11 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
         }
     }
     let Some(gs) = guide.as_mut() else { return };
+    if tlog.on() {
+        static FOCUS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
+        let f = win.guide_focused().unwrap_or(false) as u8;
+        if FOCUS.swap(f, std::sync::atomic::Ordering::SeqCst) != f { tlog.line(&format!("guide focused {}", f == 1)); }
+    }
     let mut outs = vec![gs.guide.poll(win.pad(), gd, dd)];
     for e in win.guide_events() {
         use nm_platform::input::{Event, MouseButton};
@@ -499,7 +516,10 @@ pub fn run_loop<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, plac
             let now = (win.pad(), win.guide_down(), win.focused(), win.pad_count());
             if now != pad_seen { pad_seen = now; tlog.line(&format!("pad {:#06x} [{}] guide {} focused {} pads {}", now.0, pad_names(now.0), now.1, now.2, now.3)); }
         }
-        want |= l.poll(if visible { win.pad() } else { 0 }, win.focused());
+        l.pad_family = win.pad_family();
+        let (capturing, took) = l.capture_tick(if visible && win.focused() { win.pad_pressed() } else { None });
+        want |= took;
+        want |= l.poll(if visible && !capturing { win.pad() } else { 0 }, win.focused());
         if tlog.on() {
             let s = (l.pages.len(), l.pages.last().map_or(-1, |p| p.sel));
             if s != sel_seen { sel_seen = s; tlog.line(&format!("sel {}:{}", s.0, s.1)); }

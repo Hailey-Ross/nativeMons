@@ -19,11 +19,11 @@ windows-sys = { version = "=0.52.0", features = ["Win32_Foundation", "Win32_Syst
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-x11rb = { version = "0.13", default-features = false }
+x11rb = { version = "0.13", default-features = false, features = ["xinput"] }
 
 [dev-dependencies]
 # The X11 module is type-checked and tested on Windows too.
-x11rb = { version = "0.13", default-features = false }
+x11rb = { version = "0.13", default-features = false, features = ["xinput"] }
 
 [lints]
 workspace = true

@@ -48,6 +48,8 @@ fn download(key: &str) -> bool {
     let _ = std::fs::remove_file(&temp);
     ok
 }
+/// The cached picture's file, once it's on disk.
+pub fn cached(key: &str) -> Option<PathBuf> { Some(file_of(key)).filter(|f| f.is_file()) }
 fn fetch(key: &str) -> Option<Arc<Bitmap>> {
     download(key);
     Bitmap::load_png(&file_of(key)).ok().map(Arc::new)

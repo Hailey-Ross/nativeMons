@@ -26,6 +26,7 @@ static class Program
             if (args.Length == 2 && args[0] == "summary") return Summary(args[1]);
             if (args.Length == 3 && args[0] == "compare") return Compare(args[1], args[2]);
             if (args.Length == 3 && args[0] == "repair") return Repair(args[1], args[2]);
+            if (args.Length == 3 && args[0] == "rescue") return Rescue(args[1], args[2]);
             if (args.Length == 2 && args[0] == "caught") return Caught(args[1]);
             if (args.Length == 2 && args[0] == "dex") return Dex(args[1]);
             if (args.Length == 1 && args[0] == "names") return Names();
@@ -154,25 +155,105 @@ static class Program
     static bool SpeciesFits(ushort species, SaveFile to) => species <= to.MaxSpeciesID && to.Personal.IsSpeciesInGame(species);
 
     // What stands in the way, for the player to resolve: moves the destination doesn't have, and a held item.
+    // Then what it loses or changes there (change rows, from a dry run of the move), and kept when its original is kept.
     static int Plan(string fromPath, int box, int slot, string toPath)
     {
         var from = Open(fromPath);
         var to = Open(toPath);
         var pk = from.GetBoxSlotAtIndex(box, slot);
         if (pk.Species == 0) return Refuse("That box slot is empty.");
-        if (!SpeciesFits(pk.Species, to))
-            return Refuse(GameInfo.Strings.Species[pk.Species] + " doesn't exist in " + to.Version + ", so it can't go there.");
+        string name = GameInfo.Strings.Species[pk.Species];
+        if (!SpeciesFits(pk.Species, to)) return Refuse(name + " doesn't exist in " + to.Version + ", so it can't go there.");
+        if (GbJapanese(from) is bool fj && GbJapanese(to) is bool tj && fj != tj)
+            return Refuse("Japanese and international Game Boy saves store Pokemon differently, so " + name + " can't move between them.");
         // Going home to its original format: nothing to resolve, since its own moves and item come back with it.
-        if (FindOriginal(pk, to, PlanOriginals(toPath)) is not null) return 0;
+        if (FindOriginal(pk, to, PlanOriginals(toPath)) is { } file)
+        {
+            var back = Restore(pk, to, file);
+            if (back is null) return Refuse("The original copy of " + name + " couldn't be read.");
+            Console.WriteLine("home");
+            PrintChanges(Changes(pk, back));
+            return 0;
+        }
         bool force = NeedsForce(from, to);
         if (force) Console.WriteLine("forced");
         var moves = new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 };
         for (int i = 0; i < 4; i++)
             if (moves[i] != 0)
                 Console.WriteLine((moves[i] > to.MaxMoveID ? "conflict" : "ok") + "\t" + (i + 1) + "\t" + GameInfo.Strings.Move[moves[i]]);
-        if (force && pk.HeldItem != 0) Console.WriteLine("item\t" + GameInfo.Strings.Item[pk.HeldItem]);
+        if (force && pk.HeldItem != 0) Console.WriteLine("item\t" + ItemName(pk));
+        var known = moves.Where(m => m != 0 && m <= to.MaxMoveID).Distinct().ToArray();
+        var made = Timed(() => Converted(pk, from, to, known), name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX could not finish converting it.");
+        if (made is null) return Refuse(name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX has no conversion between those games.");
+        var changes = Changes(pk, made);
+        PrintChanges(changes);
+        if (KeepsOriginal(force, pk, to, changes)) Console.WriteLine("kept");
         return 0;
     }
+
+    const string None = "none";
+
+    static void PrintChanges(List<(string What, string Now, string There)> changes)
+    {
+        foreach (var (what, now, there) in changes) Console.WriteLine(string.Join('\t', "change", what, Clean(now), Clean(there)));
+    }
+
+    // What differs between a Pokemon and its copy in another game. "none" is a value the game can't hold.
+    static List<(string What, string Now, string There)> Changes(PKM a, PKM b)
+    {
+        var s = GameInfo.Strings;
+        var list = new List<(string, string, string)>();
+        void Add(string what, string now, string there) { if (now != there) list.Add((what, now, there)); }
+        if (a.Form != b.Form) Add("Form", FormName(a), FormName(b));
+        Add("Nature", a.Format >= 3 ? s.natures[(int)a.Nature] : None, b.Format >= 3 ? s.natures[(int)b.Nature] : None);
+        Add("Ability", a.Format >= 3 ? s.Ability[a.Ability] : None, b.Format >= 3 ? s.Ability[b.Ability] : None);
+        Add("Gender", GenderName(a), GenderName(b));
+        Add("Shininess", a.Format == 1 ? None : a.IsShiny ? "yes" : "no", b.Format == 1 ? None : b.IsShiny ? "yes" : "no");
+        Add("Held item", ItemName(a), ItemName(b));
+        Add("Ball", a.Format >= 3 ? s.balllist[a.Ball] : None, b.Format >= 3 ? s.balllist[b.Ball] : None);
+        Add("Origin game", a.Format >= 3 ? GameName(a) : None, b.Format >= 3 ? GameName(b) : None);
+        if (a.IsNicknamed) Add("Nickname", a.Nickname, b.IsNicknamed ? b.Nickname : None);
+        Add("Trainer", a.OriginalTrainerName, b.OriginalTrainerName);
+        Add("Level", a.CurrentLevel.ToString(), b.CurrentLevel.ToString());
+        Add("IVs", Stats6(a.IV_HP, a.IV_ATK, a.IV_DEF, a.IV_SPA, a.IV_SPD, a.IV_SPE), Stats6(b.IV_HP, b.IV_ATK, b.IV_DEF, b.IV_SPA, b.IV_SPD, b.IV_SPE));
+        Add("EVs", Stats6(a.EV_HP, a.EV_ATK, a.EV_DEF, a.EV_SPA, a.EV_SPD, a.EV_SPE), Stats6(b.EV_HP, b.EV_ATK, b.EV_DEF, b.EV_SPA, b.EV_SPD, b.EV_SPE));
+        Add("Ribbons", Ribbons(a).ToString(), Ribbons(b).ToString());
+        return list;
+    }
+
+    static string Stats6(params int[] v) => string.Join('/', v);
+
+    static string GenderName(PKM p) => p.Format == 1 ? None : p.Gender switch { 0 => "male", 1 => "female", _ => "genderless" };
+
+    static string ItemName(PKM p)
+    {
+        if (p.Format == 1 || p.HeldItem == 0) return None;
+        var names = GameInfo.Strings.GetItemStrings(p.Context, p.Version);
+        return p.HeldItem < names.Length && names[p.HeldItem].Length > 0 ? names[p.HeldItem] : "item " + p.HeldItem;
+    }
+
+    static string GameName(PKM p)
+    {
+        var games = GameInfo.Strings.gamelist;
+        int v = (int)p.Version;
+        return v > 0 && v < games.Length && games[v].Length > 0 ? games[v] : None;
+    }
+
+    static string FormName(PKM p)
+    {
+        var s = GameInfo.Strings;
+        var forms = FormConverter.GetFormList(p.Species, s.types, s.forms, GameInfo.GenderSymbolASCII, p.Context);
+        return p.Form < forms.Length && forms[p.Form].Length > 0 ? forms[p.Form] : "form " + p.Form;
+    }
+
+    static int Ribbons(PKM p)
+    {
+        try { return RibbonInfo.GetRibbonInfo(p).Count(r => r.HasRibbon || r.RibbonCount > 0); } catch { return 0; }
+    }
+
+    // Kept for the trip back whenever it loses anything: a forced copy, a move it can't take, or a value that changes.
+    static bool KeepsOriginal(bool force, PKM pk, SaveFile to, List<(string What, string Now, string There)> changes) =>
+        force || new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Any(m => m > to.MaxMoveID) || changes.Any(c => c.Now != None);
 
     const int MaxDex = 1025;
 
@@ -345,6 +426,81 @@ static class Program
         return Check(to);
     }
 
+    // Rescue: fixes tried on copies of a save that won't read or whose checksums are wrong; the first copy PKHeX
+    // reads with every checksum right is written to <to>. The original is never changed, and nothing is written when no
+    // fix works. Prints "fine", "rescued\t<what was fixed>" then Check's line, or "unrescued\t<why>" (exit 3).
+    static int Rescue(string from, string to)
+    {
+        var raw = File.ReadAllBytes(from);
+        if (Read(from) is { ChecksumsValid: true }) { Console.WriteLine("fine\tThis save isn't damaged."); return 0; }
+        var tries = new List<(string What, byte[] Data)>();
+        void Add(string what, byte[] d) { if (!tries.Any(x => x.Data.AsSpan().SequenceEqual(d))) tries.Add((what, d)); }
+        var plain = WithoutFooter(raw);
+        var bases = new List<(string What, byte[] Data)> { ("", plain) };
+        if (plain.Length != raw.Length) Add("an emulator's footer taken off", plain);
+        foreach (var size in new[] { 0x2000, 0x8000, 0x10000, 0x20000, 0x40000, 0x80000, 0x100000 })
+        {
+            if (plain.Length == size || Math.Abs(plain.Length - size) > 0x2000) continue;
+            var d = new byte[size];
+            Array.Fill(d, (byte)0xFF);
+            Array.Copy(plain, d, Math.Min(size, plain.Length));
+            var what = (plain.Length > size ? "cut to " : "filled out to ") + size.ToString("N0") + " bytes, a save's real size";
+            Add(what, d);
+            bases.Add((what, d));
+        }
+        foreach (var (what, d) in bases)
+            foreach (var (copy, data) in OtherCopies(d))
+                Add(what.Length == 0 ? copy : what + "; " + copy, data);
+        var temp = Path.Combine(Path.GetTempPath(), "mon-bridge-rescue-" + Guid.NewGuid().ToString("N") + ".sav");
+        try
+        {
+            foreach (var (what, data) in tries)
+            {
+                File.WriteAllBytes(temp, data);
+                if (Read(temp) is not { ChecksumsValid: true }) continue;
+                File.WriteAllBytes(to, data);
+                Console.WriteLine("rescued\t" + what);
+                return Check(to);
+            }
+        }
+        finally { File.Delete(temp); }
+        Console.WriteLine("unrescued\tNone of " + tries.Count + " fixes made it readable with every checksum right.");
+        return 3;
+    }
+
+    static byte[] WithoutFooter(byte[] data)
+    {
+        var mark = "|<--Snip"u8;
+        int at = data.AsSpan().IndexOf(mark);
+        return at < 0 ? data : data[..at];
+    }
+
+    // A game that keeps two copies of its save: each copy written over both places, so the readable one can be used.
+    // Gen 3: two 57,344-byte slots (14 sectors of 4 KB), the save index in each sector's last 4 bytes.
+    // Gen 4: two 256 KB halves.
+    static IEnumerable<(string What, byte[] Data)> OtherCopies(byte[] d)
+    {
+        if (d.Length == 0x20000)
+        {
+            uint a = BitConverter.ToUInt32(d, 0x0FFC), b = BitConverter.ToUInt32(d, 0xEFFC);
+            foreach (var (from, index, other) in new[] { (0, a, b), (0xE000, b, a) }.OrderByDescending(x => x.Item2))
+            {
+                var c = (byte[])d.Clone();
+                Array.Copy(d, from, c, 0, 0xE000);
+                Array.Copy(d, from, c, 0xE000, 0xE000);
+                yield return (index >= other ? "its newest copy, with the other copy's damage left out" : "the game's older copy: what was done after the save before the last one is lost", c);
+            }
+        }
+        if (d.Length == 0x80000)
+            foreach (var from in new[] { 0, 0x40000 })
+            {
+                var c = (byte[])d.Clone();
+                Array.Copy(d, from, c, 0, 0x40000);
+                Array.Copy(d, from, c, 0x40000, 0x40000);
+                yield return ("only the game's " + (from == 0 ? "first" : "second") + " copy kept: the other may hold the newer save", c);
+            }
+    }
+
     // Gives a repaired copy FireRed's usual header value, for stricter readers. Only the new file.
     static void MarkAsFireRed(byte[] data)
     {
@@ -397,7 +553,8 @@ static class Program
         if (to.Generation >= 3)
         {
             if (pk.Format >= 3) { e.PID = pk.PID; e.Gender = pk.Gender; }
-            else { e.PID = (uint)Random.Shared.NextInt64(1L << 32); e.SetPIDGender(pk.Gender); }
+            // Seeded from who it is, so the move gives the nature and gender its preview showed.
+            else { e.PID = (uint)new Random(pk.IV_ATK | pk.IV_DEF << 4 | pk.IV_SPE << 8 | pk.IV_SPA << 12 | pk.TID16 << 16).NextInt64(1L << 32); e.SetPIDGender(pk.Gender); }
             e.Nature = pk.Format >= 3 ? pk.Nature : (Nature)(e.PID % 25);
             e.RefreshAbility(0);
             e.Ball = 4;
@@ -473,6 +630,9 @@ static class Program
         return made;
     }
 
+    // Japanese Gen 1/2 saves use a different layout; null for any other save.
+    static bool? GbJapanese(SaveFile s) => s switch { SAV1 g1 => g1.Japanese, SAV2 g2 => g2.Japanese, _ => null };
+
     static int Move(string fromPath, int box, int slot, string toPath, string backups, string[] options)
     {
         var from = Open(fromPath);
@@ -481,6 +641,8 @@ static class Program
         if (pk.Species == 0) return Refuse("That box slot is empty.");
         string name = GameInfo.Strings.Species[pk.Species];
         if (!SpeciesFits(pk.Species, to)) return Refuse(name + " doesn't exist in " + to.Version + ", so it can't go there.");
+        if (GbJapanese(from) is bool fj && GbJapanese(to) is bool tj && fj != tj)
+            return Refuse("Japanese and international Game Boy saves store Pokemon differently, so " + name + " can't move between them.");
         string originals = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(backups))!, "pokemon-originals");
         string? home = FindOriginal(pk, to, originals);
         if (home is not null) return MoveHome(from, to, pk, box, slot, fromPath, toPath, backups, home, name, options);
@@ -500,40 +662,13 @@ static class Program
         bool force = NeedsForce(from, to);
         if (force && pk.HeldItem != 0 && !dropItem) return Refuse("Its held item can't go with it. Agree to remove it first.");
 
-        // Nothing has been written yet, so a conversion that never finishes can simply be abandoned.
-        var work = Task.Run(() =>
+        var (moved, legal, why) = Timed(() =>
         {
-            PKM? converted;
-            if (force)
-            {
-                converted = OpenHomeCopy(pk, to);
-                Console.Error.WriteLine(converted is null ? "converter: hand copy" : "converter: OpenHome");
-                // (OpenHome writes an impossible egg date for one that never hatched: none, as the games have it.)
-                if (converted is not null && converted.EggLocation == 0) converted.EggMetDate = null;
-                converted ??= ForceCopy(pk, to);
-            }
-            else
-            {
-                converted = EntityConverter.ConvertToType(pk, to.PKMType, out var result);
-                if (converted is null || result is not (EntityConverterResult.Success or EntityConverterResult.None)) return ((PKM?)null, false, "");
-            }
-            converted.Move1 = known.Length > 0 ? known[0] : (ushort)0;
-            converted.Move2 = known.Length > 1 ? known[1] : (ushort)0;
-            converted.Move3 = known.Length > 2 ? known[2] : (ushort)0;
-            converted.Move4 = known.Length > 3 ? known[3] : (ushort)0;
-            converted.HealPP();
-            to.AdaptToSaveFile(converted);
-            converted.RefreshChecksum();
+            var converted = Converted(pk, from, to, known);
+            if (converted is null) return ((PKM?)null, false, "");
             var la = new LegalityAnalysis(converted);
             return ((PKM?)converted, la.Valid, la.Valid ? "" : Why(la));
-        });
-        if (!work.Wait(TimeSpan.FromSeconds(20)))
-        {
-            Refuse(name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX could not finish converting it.");
-            Console.Out.Flush();
-            Environment.Exit(2);
-        }
-        var (moved, legal, why) = work.Result;
+        }, name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX could not finish converting it.");
         if (moved is null)
             return Refuse(name + " can't go from " + from.Version + " to " + to.Version + ": PKHeX has no conversion between those games.");
 
@@ -545,8 +680,8 @@ static class Program
         File.Copy(fromPath, Path.Combine(backups, stamp + "-from-" + Path.GetFileName(fromPath)), true);
         File.Copy(toPath, Path.Combine(backups, stamp + "-to-" + Path.GetFileName(toPath)), true);
 
-        // A hand copy loses what the older game can't hold, so its full data is kept for the trip back.
-        if (force) KeepOriginal(pk, moved, originals);
+        // Whatever the new game can't hold comes back from the kept original on the trip home.
+        if (KeepsOriginal(force, pk, to, Changes(pk, moved))) KeepOriginal(pk, moved, originals);
 
         to.SetBoxSlotAtIndex(moved, open);
         from.SetBoxSlotAtIndex(from.BlankPKM, box, slot);
@@ -557,6 +692,46 @@ static class Program
         // ok, name, legal or not, (restored), and what PKHeX's legality check found
         Console.WriteLine("ok\t" + name + "\t" + (legal ? "legal" : "not-legal") + "\t\t" + why);
         return 0;
+    }
+
+    // The copy for the destination with these moves, or null when PKHeX has no route. Plan's dry run and Move share it.
+    static PKM? Converted(PKM pk, SaveFile from, SaveFile to, ushort[] known)
+    {
+        PKM? converted;
+        if (NeedsForce(from, to))
+        {
+            converted = OpenHomeCopy(pk, to);
+            Console.Error.WriteLine(converted is null ? "converter: hand copy" : "converter: OpenHome");
+            // (OpenHome writes an impossible egg date for one that never hatched: none, as the games have it.)
+            if (converted is not null && converted.EggLocation == 0) converted.EggMetDate = null;
+            converted ??= ForceCopy(pk, to);
+        }
+        else
+        {
+            converted = EntityConverter.ConvertToType(pk, to.PKMType, out var result);
+            if (converted is null || result is not (EntityConverterResult.Success or EntityConverterResult.None)) return null;
+        }
+        converted.Move1 = known.Length > 0 ? known[0] : (ushort)0;
+        converted.Move2 = known.Length > 1 ? known[1] : (ushort)0;
+        converted.Move3 = known.Length > 2 ? known[2] : (ushort)0;
+        converted.Move4 = known.Length > 3 ? known[3] : (ushort)0;
+        converted.HealPP();
+        to.AdaptToSaveFile(converted);
+        converted.RefreshChecksum();
+        return converted;
+    }
+
+    // Nothing has been written yet, so a conversion that never finishes can simply be abandoned (exit 2).
+    static T Timed<T>(Func<T> work, string refusal)
+    {
+        var task = Task.Run(work);
+        if (!task.Wait(TimeSpan.FromSeconds(20)))
+        {
+            Refuse(refusal);
+            Console.Out.Flush();
+            Environment.Exit(2);
+        }
+        return task.Result;
     }
 
     // PKHeX's legality report on one line: the problems it found, without its headings.
@@ -610,21 +785,8 @@ static class Program
 
     static int MoveHome(SaveFile from, SaveFile to, PKM pk, int box, int slot, string fromPath, string toPath, string backups, string file, string name, string[] options)
     {
-        var original = ReadOriginal(File.ReadAllBytes(file), to, pk);
-        if (original is null || original.GetType() != to.PKMType) return Refuse("The original copy of " + name + " couldn't be read.");
-        // What happened while it was away still counts: it may have evolved or gained levels.
-        if (pk.Species != original.Species && SpeciesFits(pk.Species, to)) original.Species = pk.Species;
-        if (pk.CurrentLevel > original.CurrentLevel) original.CurrentLevel = pk.CurrentLevel;
-        // Moves learned while away come back with it, when the home game has them all.
-        var now = new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 };
-        if (now.Any(m => m != 0) && now.All(m => m <= to.MaxMoveID)
-            && !now.SequenceEqual(new[] { original.Move1, original.Move2, original.Move3, original.Move4 }))
-        {
-            original.Move1 = now[0]; original.Move2 = now[1]; original.Move3 = now[2]; original.Move4 = now[3];
-            original.HealPP();
-        }
-        to.AdaptToSaveFile(original);
-        original.RefreshChecksum();
+        var original = Restore(pk, to, file);
+        if (original is null) return Refuse("The original copy of " + name + " couldn't be read.");
         var restoredLa = new LegalityAnalysis(original);
         bool legal = restoredLa.Valid;
         int open = Target(to, options);
@@ -640,6 +802,27 @@ static class Program
         File.Delete(file);
         Console.WriteLine("ok\t" + name + "\t" + (legal ? "legal" : "not-legal") + "\trestored\t" + (legal ? "" : Why(restoredLa)));
         return 0;
+    }
+
+    // The kept original, with what happened while it was away. Null when the file can't be read as this game's format.
+    static PKM? Restore(PKM pk, SaveFile to, string file)
+    {
+        var original = ReadOriginal(File.ReadAllBytes(file), to, pk);
+        if (original is null || original.GetType() != to.PKMType) return null;
+        // What happened while it was away still counts: it may have evolved or gained levels.
+        if (pk.Species != original.Species && SpeciesFits(pk.Species, to)) original.Species = pk.Species;
+        if (pk.CurrentLevel > original.CurrentLevel) original.CurrentLevel = pk.CurrentLevel;
+        // Moves learned while away come back with it, when the home game has them all.
+        var now = new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 };
+        if (now.Any(m => m != 0) && now.All(m => m <= to.MaxMoveID)
+            && !now.SequenceEqual(new[] { original.Move1, original.Move2, original.Move3, original.Move4 }))
+        {
+            original.Move1 = now[0]; original.Move2 = now[1]; original.Move3 = now[2]; original.Move4 = now[3];
+            original.HealPP();
+        }
+        to.AdaptToSaveFile(original);
+        original.RefreshChecksum();
+        return original;
     }
 
     // Sets options stored in a save (notes/mon-bridge.md, Game options). Prints ok or same, or exits 2 unchanged.

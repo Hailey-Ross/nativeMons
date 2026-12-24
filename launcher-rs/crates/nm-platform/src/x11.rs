@@ -60,6 +60,69 @@ pub fn front(w: isize) {
     });
 }
 
+/// The middle of the window in root coordinates (which screen the guide overlay opens on).
+pub fn window_center(w: isize) -> Option<(i32, i32)> {
+    with(|c, root| {
+        let g = c.get_geometry(w as Window).ok()?.reply().ok()?;
+        let t = c.translate_coordinates(w as Window, root, 0, 0).ok()?.reply().ok()?;
+        Some((t.dst_x as i32 + g.width as i32 / 2, t.dst_y as i32 + g.height as i32 / 2))
+    })
+}
+
+/// Asks the window to close (WM_DELETE_WINDOW, as the window's own close button), for the guide's Close game.
+pub fn close(w: isize) {
+    with(|c, _| {
+        let (protocols, delete) = (atom(c, "WM_PROTOCOLS")?, atom(c, "WM_DELETE_WINDOW")?);
+        let ev = ClientMessageEvent::new(32, w as Window, protocols, [delete, 0, 0, 0, 0]);
+        c.send_event(false, w as Window, EventMask::NO_EVENT, ev).ok()?;
+        c.flush().ok()
+    });
+}
+
+/// Whether the key with X keysym `sym` is held right now, whichever window has focus (QueryKeymap).
+pub fn key_down(sym: u32) -> bool {
+    with(|c, _| {
+        let codes = codes_of(c, sym)?;
+        let keys = c.query_keymap().ok()?.reply().ok()?.keys;
+        Some(codes.iter().any(|&k| keys[k as usize / 8] & (1 << (k % 8)) != 0))
+    }).unwrap_or(false)
+}
+fn codes_of(c: &RustConnection, sym: u32) -> Option<Vec<u8>> {
+    let setup = c.setup();
+    let (min, max) = (setup.min_keycode, setup.max_keycode);
+    let map = c.get_keyboard_mapping(min, max - min + 1).ok()?.reply().ok()?;
+    let per = map.keysyms_per_keycode.max(1) as usize;
+    Some(map.keysyms.chunks(per).enumerate().filter(|(_, s)| s.contains(&sym)).map(|(i, _)| min + i as u8).collect())
+}
+
+/// Whether `sym` was pressed since the last call, as GetAsyncKeyState's low bit. A short press shows in the key
+/// state for only ~10 ms under XWayland, so a thread on its own connection takes XInput 2 raw key presses instead.
+pub fn key_tapped(sym: u32) -> bool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use x11rb::protocol::{xinput, Event};
+    static TAPPED: AtomicBool = AtomicBool::new(false);
+    static WATCH: std::sync::Once = std::sync::Once::new();
+    WATCH.call_once(|| {
+        let _ = std::thread::Builder::new().name("key-watch".into()).spawn(move || {
+            use xinput::ConnectionExt as _;
+            let Ok((c, n)) = x11rb::connect(None) else { return };
+            let Some(root) = c.setup().roots.get(n).map(|s| s.root) else { return };
+            if c.xinput_xi_query_version(2, 0).ok().and_then(|r| r.reply().ok()).is_none() { return; }
+            let mask = xinput::EventMask { deviceid: xinput::Device::ALL_MASTER.into(), mask: vec![xinput::XIEventMask::RAW_KEY_PRESS] };
+            if c.xinput_xi_select_events(root, &[mask]).ok().and_then(|r| r.check().ok()).is_none() { return; }
+            let mut codes = codes_of(&c, sym).unwrap_or_default();
+            while let Ok(e) = c.wait_for_event() {
+                match e {
+                    Event::XinputRawKeyPress(k) if codes.iter().any(|&x| x as u32 == k.detail) => TAPPED.store(true, Ordering::SeqCst),
+                    Event::MappingNotify(_) => codes = codes_of(&c, sym).unwrap_or_default(),
+                    _ => {}
+                }
+            }
+        });
+    });
+    TAPPED.swap(false, Ordering::SeqCst)
+}
+
 /// The X keysym for the Windows virtual keys the launcher posts.
 fn keysym(vk: u32) -> Option<u32> {
     Some(match vk { 0x0D => 0xff0d, 0x1B => 0xff1b, 0x20 => 0x20, 0x25 => 0xff51, 0x26 => 0xff52, 0x27 => 0xff53, 0x28 => 0xff54, 0x41..=0x5A => vk + 0x20, 0x30..=0x39 => vk, _ => return None })

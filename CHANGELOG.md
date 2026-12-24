@@ -8,6 +8,17 @@ Each notable stable release raises the version, and its section here becomes its
 - Pokédex while you play (Settings, off to start): F3, or both stick clicks (L3 + R3), opens the running game's Pokédex over it, with each Pokémon's weaknesses, evolutions and where to catch it in that game. It is also a row in the guide button's menu. The game keeps running underneath.
 - Pokédex hints (Settings, off to start, for a legit run): Pokémon you haven't met yet show their names and where to catch them, in both Pokédexes.
 - Nidoran♀ and Nidoran♂ show their signs again: DejaVu Sans is bundled for the characters the Noto fonts lack.
+- Linux and Steam Deck: the Pokédex while you play works there too. F3 is caught however short the press, and the guide menu takes the keyboard when it opens.
+- Linux and Steam Deck: games open as X11 windows when the desktop has XWayland (as in the Deck's Game Mode), so the launcher can cover, close and read keys over them.
+- Steam Deck: starting a game no longer opens Steam's on-screen keyboard over it, or starts Steam when it isn't running.
+- Guide menu: opening it with the mouse resting over a row no longer picks that row; only moving the mouse does.
+- Import saves finds emulators' saves by itself: mGBA, melonDS, DeSmuME, RetroArch, and on Linux their Flatpaks, plus Azahar, Lime3DS and Citra's 3DS saves. DeSmuME's .dsv and RetroArch's .srm import too.
+- A damaged backup can be rescued: the save tools try fixes on a copy (an emulator's footer, a cut-off file, the game's own second copy), and a copy that passes the check is kept as a new backup to use. The damaged file isn't changed.
+- Controller buttons per game (a game's page, Controller buttons): pick which button on your controller does each console button, with Xbox, PlayStation or Nintendo names. Works for the DS games on Fulldex, the games on nativeplat, and the 3DS games on Zakuro or Azahar; Use the engine's own buttons puts each engine's settings back.
+- Streamer overlay (Settings, off to start): while a game runs, the launcher writes files for OBS: the party with sprites, badges, Pokédex counts, play time and recent catches, as a ready overlay (overlay.html or overlay.png) or as text and image files for your own design. Lay it out on the Streamer overlay page, with saved layouts. Nothing is sent anywhere.
+- Pokédex entries read better on narrow screens, and rooms in a place sort by number (Room 2 before Room 10).
+- Move Pokémon refuses to move between a Japanese and an international Red, Blue, Yellow, Gold, Silver or Crystal save: they store Pokémon differently, and mixing them can damage the save.
+- Move Pokémon shows what a Pokémon loses or changes in the other game before it moves: nature, ability, gender, shininess, held item, ball, form, names, IVs, EVs and ribbons. Whenever it loses something, its original is kept, and moving it back restores it. A Pokémon from Red, Blue, Yellow, Gold, Silver or Crystal gets the same nature and gender in a newer game every time, so the move matches what was shown.
 
 ## 0.0.9l
 

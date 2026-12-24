@@ -3,6 +3,7 @@
 pub mod art;
 pub mod boxes;
 pub mod capture;
+pub mod controls;
 pub mod towns;
 pub mod dex;
 pub mod dex_overlay;
@@ -40,3 +41,4 @@ pub mod setup;
 pub mod snapshot;
 pub mod sprites;
 pub mod start;
+pub mod stream_overlay;

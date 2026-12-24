@@ -62,6 +62,17 @@ fn command(psi: &StartInfo) -> Command {
     }
     #[cfg(not(windows))]
     c.args(split_args(&psi.args));
+    // Linux with XWayland: games open X11 windows (as under a Deck's Game Mode), so the launcher can find, cover,
+    // close and read keys over them; Wayland gives no program another's window or keys.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if std::env::var_os("DISPLAY").is_some() {
+        // SDL still finds the default wayland-0 socket without WAYLAND_DISPLAY, so it's told directly (SDL 3 and 2).
+        c.env_remove("WAYLAND_DISPLAY").env("SDL_VIDEO_DRIVER", "x11").env("SDL_VIDEODRIVER", "x11");
+    }
+    // With SteamDeck=1 (set by Steam on a Deck), SteamOS's SDL opens Steam's on-screen keyboard as a game starts, and
+    // starts Steam if it isn't running. Games have their own naming keyboards.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if std::env::var_os("SDL_ENABLE_SCREEN_KEYBOARD").is_none() { c.env("SDL_ENABLE_SCREEN_KEYBOARD", "0"); }
     for (k, v) in &psi.env { c.env(k, v); }
     if let Some(d) = &psi.cwd { c.current_dir(d); }
     c.stdin(if psi.stdin { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
