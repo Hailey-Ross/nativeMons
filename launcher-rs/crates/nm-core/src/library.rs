@@ -538,7 +538,7 @@ mod tests {
 
     #[test]
     fn unknown_black_dump_gets_its_own_game_and_save() {
-        let list = vec![black(vec![rom("C:\\roms\\Pokemon Black.nds", "26ad0b9967aa279c4a266ee69f52b9b2332399a5", true), rom("C:\\roms\\Pokemon Black randomized.nds", "0123456789abcdef0123456789abcdef01234567", false)])];
+        let list = vec![black(vec![rom("/roms/Pokemon Black.nds", "26ad0b9967aa279c4a266ee69f52b9b2332399a5", true), rom("/roms/Pokemon Black randomized.nds", "0123456789abcdef0123456789abcdef01234567", false)])];
         let out = hacks(list, false);
         assert_eq!(out.len(), 2);
         assert_eq!((out[0].id.as_str(), out[0].roms.len(), out[0].save.as_deref()), ("black", 1, Some("black.sav")));
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn without_a_clean_list_only_known_hacks_split() {
-        let mut g = black(vec![rom("C:\\roms\\a.nds", "0123456789abcdef0123456789abcdef01234567", false), rom("C:\\roms\\b.nds", "d527a7f98e3b1dad42f5f2ea991f48ae074398d4", false)]);
+        let mut g = black(vec![rom("/roms/a.nds", "0123456789abcdef0123456789abcdef01234567", false), rom("/roms/b.nds", "d527a7f98e3b1dad42f5f2ea991f48ae074398d4", false)]);
         g.clean.clear();
         g.known_hacks.insert("d527a7f98e3b1dad42f5f2ea991f48ae074398d4".into(), ["black-true-black".into(), "Pokemon True Black".into()]);
         let out = hacks(vec![g], false);
@@ -559,7 +559,7 @@ mod tests {
 
     #[test]
     fn encrypted_dumps_stay_with_their_game() {
-        let mut r = rom("C:\\roms\\enc.nds", "1111111111111111111111111111111111111111", false);
+        let mut r = rom("/roms/enc.nds", "1111111111111111111111111111111111111111", false);
         r.encrypted = true;
         let out = hacks(vec![black(vec![r])], false);
         assert_eq!(out.len(), 1);
