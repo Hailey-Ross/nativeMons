@@ -3,6 +3,7 @@
 
 pub mod adding;
 pub mod art_jobs;
+pub mod companion;
 pub mod config;
 pub mod ctr3ds_saves;
 pub mod discord;
@@ -31,6 +32,7 @@ pub mod play_prep;
 pub mod proc;
 pub mod proxy;
 pub mod recomp;
+pub mod report;
 pub mod save_guard;
 pub mod save_info;
 pub mod save_sets;

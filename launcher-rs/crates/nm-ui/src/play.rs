@@ -13,6 +13,12 @@ use nm_core::{config, save_guard, saves};
 use std::path::Path;
 
 pub type Done = Box<dyn FnOnce(&mut Launcher, i32)>;
+
+/// Usage counts for a game start: every start, and the engine's own (none for PC games and other emulators).
+fn count_launch(engine: &str) {
+    nm_core::report::count("game.launch");
+    if !engine.is_empty() { nm_core::report::count(&format!("game.launch.{}", engine)); }
+}
 type BusyPoll = Box<dyn FnMut(&mut Launcher) -> bool>;
 
 /// RunJob's and Busy's state beside the Launcher's own job fields (job, job_title, progress, log).
@@ -68,6 +74,8 @@ pub struct Jobs {
     pub answers: std::collections::VecDeque<Option<String>>,
     /// The streamer overlay's files while a game runs (stream_overlay.rs).
     pub overlay: crate::stream_overlay::Writer,
+    /// The companion's play clock and state (companion.rs).
+    pub companion: crate::companion::Tracker,
 }
 
 impl Launcher {
@@ -126,8 +134,9 @@ impl Launcher {
                 if let Ok(pct) = c[..sp].parse::<i32>() { self.progress = pct as f32 / 100.0; c = c[sp + 1..].to_string(); }
                 else if let Some(r) = c.strip_prefix("error ") { c = r.to_string(); }
             } else if let Some(r) = c.strip_prefix("error ") { c = r.to_string(); }
+            nm_core::report::remember(&c);
             self.log.push(c);
-        } else if self.job_is_game { self.log.push(c); }
+        } else if self.job_is_game { nm_core::report::remember(&c); self.log.push(c); }
         if self.log.len() > 400 { self.log.remove(0); }
     }
     pub fn job_ended(&mut self, mut code: i32) {
@@ -223,6 +232,7 @@ impl Launcher {
                 if !self.job && saves::running_games(self.games()).is_empty() { self.jobs.waiting = None; self.pages.pop(); self.play(&id); }
             }
             self.watch_game();
+            self.companion_tick();
             self.quick_start_tick();
             self.overlay_tick();
         }
@@ -370,6 +380,7 @@ impl Launcher {
         let Some(g) = self.game(id) else { return };
         let id = g.id.clone();
         // The waiting game is used only if its options and save haven't changed since it loaded.
+        count_launch("gen1");
         let Err(done) = self.use_or_drop_ready(&g, Box::new(move |l, code| l.finished(&id, code))) else { return };
         let psi = pp::gen1_play_start(&g, self.quick_start(), false);
         self.run_job(&g.title, psi, true, done);
@@ -423,6 +434,7 @@ impl Launcher {
         }
         if let Some(i) = self.game_index(&g.id) { if let Some(c) = self.ctx.as_mut() { c.lib.games[i].roms = g.roms.clone(); } }
         let id = g.id.clone();
+        count_launch("fulldex");
         self.run_job(&g.title, psi, true, Box::new(move |l, code| l.finished(&id, code)));
     }
     fn play_gba(&mut self, g: &GameEntry, saves_dir: &Path) {
@@ -432,6 +444,7 @@ impl Launcher {
         let games = self.games().to_vec();
         let psi = pp::gba_player_start(g, &games, saves_dir, &rom.path, &mut |f| { base_rom = nm_core::engines::PlainPath::new(f).ok(); base_rom.as_ref().map(|b| b.path.clone()) });
         let id = g.id.clone();
+        count_launch("gbawide");
         self.run_job(&g.title, psi, true, Box::new(move |l, code| { drop(rom); drop(base_rom); l.finished(&id, code); }));
     }
     fn play_port(&mut self, id: &str) {
@@ -439,6 +452,7 @@ impl Launcher {
         let (gw, id, title) = (g.clone(), g.id.clone(), g.title.clone());
         self.busy(&format!("Getting {} ready", g.title), move || pp::prepare_port(&gw), move |l, r| {
             if let Err(e) = r { l.show_text_back(&format!("Could not start {}", title), &format!("Nothing was changed.\n\n{}", e), None, None); return; }
+            count_launch("port");
             l.run_job(&title, pp::port_start(), true, Box::new(move |l, code| {
                 let Some(g) = l.game(&id) else { return };
                 let title = g.title.clone();
@@ -463,6 +477,7 @@ impl Launcher {
                 });
             });
             // The game kept waiting is used only if its slot and options are still what it read while starting.
+            count_launch("nativeplat");
             let Err(done) = l.use_or_drop_ready(&g, done) else { return };
             let psi = pp::nativeplat_start(&g, if l.quick_start() && pp::nativeplat_quick(&g) { Some("title") } else { None });
             l.run_job(&g.title, psi, true, done);
@@ -489,6 +504,7 @@ impl Launcher {
                 if let Some(n) = note { l.quick_note(&n); }
                 psi
             } else { pp::emu3ds_start(&g, &e) };
+            count_launch(if e.native { "zakuro" } else if e.id.starts_with("azahar") { "azahar" } else { "" });
             l.run_job(&g.title, psi, true, Box::new(move |l, code| {
                 // The emulator's own output, kept for when something didn't work (one file per emulator, last session only).
                 let _ = config::write_all_lines(&nm_core::ctr3ds_saves::emu_data(&e).join("nativemons-last-output.txt"), &l.log);
@@ -537,6 +553,7 @@ impl Launcher {
         let Some(g) = self.game(id) else { return };
         let mut psi = pp::pc_start(&g);
         if let Err(x) = pp::pc_prepare_saves(&g, &mut psi) { self.show_text_back(&format!("Could not start {}", g.title), &format!("Its save folder couldn't be set up: {}", x), None, None); return; }
+        count_launch("");
         let started = std::time::Instant::now();
         let id = g.id.clone();
         self.run_job(&g.title, psi, true, Box::new(move |l, code| {
@@ -582,6 +599,8 @@ impl Launcher {
         let secs = (self.hooks.wall_seconds() - self.jobs.game_start_wall).max(0.0) as i64;
         let mut text = format!("{} ran for {}:{:02}.", g.title, secs / 60, secs % 60);
         if code != 0 { text += &format!(" It ended with code {}.", code); }
+        nm_core::report::count_by("game.minutes", ((secs + 30) / 60) as u64);
+        if !self.hooks.replay { nm_core::report::record_game_crash(&g.engine(), &g.title, code, secs, &self.log); }
         let detail = if code != 0 { format!("\n\n{}", self.log.iter().skip(self.log.len().saturating_sub(12)).cloned().collect::<Vec<_>>().join("\n")) } else { String::new() };
         config::write("last-session.txt", &format!("{}{}", text, detail));
         let kept = self.log.clone();

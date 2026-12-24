@@ -427,6 +427,7 @@ impl Launcher {
         self.busy_stages("Updating nativeMons", |report| Ok(nm_core::updater::apply(report)), |l, r| {
             let wrong = match r { Ok(w) => w, Err(e) => Some(e) };
             if let Some(w) = wrong { l.show_text("Update stopped", &w); return; }
+            nm_core::report::count("launcher.update");
             l.effects.push(Effect::Restart);
         });
     }

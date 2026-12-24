@@ -95,7 +95,7 @@ impl Guide {
             "back" => { if self.show_controls { self.show_controls = false; } else { return GuideOut::Resume; } }
             "ok" => {
                 if self.sel == 0 { return GuideOut::Resume; }
-                if self.dex.is_some() && self.sel == 1 { self.dex_shown = true; self.dex_direct = false; return GuideOut::Redraw; }
+                if self.dex.is_some() && self.sel == 1 { self.dex_shown = true; self.dex_direct = false; nm_core::report::count("dex.overlay.open"); return GuideOut::Redraw; }
                 if self.sel == self.controls_at() { self.show_controls = !self.show_controls; }
                 if self.sel == self.close_at() { if !self.confirm_close { self.confirm_close = true; } else { return GuideOut::CloseGame; } }
             }
@@ -143,7 +143,7 @@ impl Launcher {
         let accent = crate::launcher::accent(&self.cur());
         let mut guide = Guide::new(&title, &controls, accent);
         guide.dex = dex_ov;
-        if by_dex { guide.dex_shown = true; guide.dex_direct = true; }
+        if by_dex { guide.dex_shown = true; guide.dex_direct = true; nm_core::report::count("dex.overlay.open"); }
         Some(GuideOpen { game_window: w, guide })
     }
     /// The running game's own Pokedex, for the overlay: the Pokedex already read (or read now), and each Pokemon's

@@ -3,6 +3,7 @@
 pub mod art;
 pub mod boxes;
 pub mod capture;
+pub mod companion;
 pub mod controls;
 pub mod towns;
 pub mod dex;

@@ -262,7 +262,7 @@ impl Launcher {
             l.busy(&format!("Importing {}", g.title), move || nm_core::ctr3ds_saves::import_from(&gw, &from), move |l, r| {
                 let title = l.game(&id).map(|g| g.title.clone()).unwrap_or_default();
                 match r {
-                    Ok(()) => l.show_text("Imported", &format!("Your save is ready in {}. The emulator's copy isn't changed.", title)),
+                    Ok(()) => { nm_core::report::count("saves.import"); l.show_text("Imported", &format!("Your save is ready in {}. The emulator's copy isn't changed.", title)); }
                     Err(e) => l.show_text("Not imported", &e),
                 }
             });
@@ -317,6 +317,7 @@ impl Launcher {
         self.import_done(g, r.err().map(|e| e.to_string()).as_deref());
     }
     fn import_done(&mut self, g: &GameEntry, problem: Option<&str>) {
+        if problem.is_none() { nm_core::report::count("saves.import"); }
         let body = problem.map(|p| p.to_string()).unwrap_or_else(|| format!("Your save is ready in {}. It now counts in My Collection and Move Pokemon.", g.title));
         self.show_text(if problem.is_none() { "Imported" } else { "Not imported" }, &body);
     }
@@ -327,6 +328,7 @@ impl Launcher {
         self.busy("Trying to rescue the save", move || save_guard::rescue(&gw, Path::new(&f)), move |l, r| {
             let Some(g) = l.game(&id) else { return };
             let (rescued, what) = match r { Ok(x) => x, Err(e) => { l.show_text("Couldn't rescue it", &format!("{}\n\nNothing was changed.", e)); return; } };
+            nm_core::report::count("save.rescue");
             let mut p = Page::new("Save rescued");
             p.theme = Some(theme_of(&g));
             p.body = Some(format!("A copy of it now reads with every checksum right: {}.\n\nThe copy is kept in this game's backups, and the damaged file isn't changed.", what));
@@ -345,6 +347,7 @@ impl Launcher {
         self.busy("Restoring your save", move || Ok(restore_work(&gw, &f)), move |l, r| {
             let problem = match r { Ok(p) => p, Err(e) => Some(e) };
             let ok = problem.is_none();
+            if ok { nm_core::report::count("save.backup.restore"); }
             l.show_text(if ok { "Restored" } else { "Not restored" }, &problem.unwrap_or_else(|| format!("Your {} save is back to that backup.", g.title)));
             if let Some(d) = &done { d.call(l); }
         });

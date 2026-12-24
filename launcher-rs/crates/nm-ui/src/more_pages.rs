@@ -6,7 +6,7 @@ use crate::model::{Act, Item, Page};
 use crate::pages::{theme_of, Ctx};
 use crate::save_pages::{self, game_of};
 use nm_core::game_entry::GameEntry;
-use nm_core::{config, custom_games, mods::Clash, pc_games};
+use nm_core::{config, custom_games, mods::Clash, pc_games, report};
 
 fn themed(title: &str, g: &GameEntry) -> Page { let mut p = Page::new(title); p.theme = Some(theme_of(g)); p }
 fn file_name(f: &str) -> String { std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() }
@@ -324,14 +324,73 @@ pub fn setup_3ds_page(games: &[&GameEntry]) -> Page {
     p
 }
 
+/// The crash page at the next start: exactly what would be sent, and the player's choice.
+pub fn crash_page(c: &report::Crash) -> Page {
+    let (summary, log) = report::preview(c);
+    let mut p = Page::new("nativeMons closed unexpectedly");
+    p.body = Some(format!("Last time, nativeMons stopped because of a problem:\n{}\n\nSending its crash log helps fix it. This is exactly what would be sent (version {}, {}), with passwords, tokens and keys taken out and your user folder as ~. No saves, ROMs or pictures.", summary, report::version_text(&c.version), report::os_name()));
+    let lines: Vec<&str> = log.lines().collect();
+    p.mono = Some(lines[lines.len().saturating_sub(5)..].join("\n"));
+    p.items.push(Item::new("Send", "", true).icon('\u{E724}').info("Sends this crash log to nativeMons' own service (submit.hails.app), once.").run(|l| { l.pages.pop(); l.send_crash(); }));
+    p.items.push(Item::new("See the whole log", "", true).icon('\u{E946}').info("Every line that would be sent.").run(move |l| l.show_text("Crash log", &log)));
+    p.items.push(Item::new("Don't send", "", true).icon('\u{E711}').info("Deletes this crash log. Nothing is sent.").run(|l| { l.pages.pop(); report::drop_crash(); }));
+    p.items.push(Item::new("Always send crash logs", "", true).icon('\u{E73E}').info("Sends this one, and from now on sends crash logs without asking. Change it in Settings.").run(|l| {
+        report::set_crash_choice(report::CrashChoice::Always);
+        l.pages.pop();
+        l.send_crash();
+    }));
+    p
+}
+/// A made-up crash for the snapshot and page tests.
+pub fn sample_crash() -> report::Crash {
+    report::Crash { version: "0.0.9l (d1d1a02)".into(), summary: "panicked at crates/nm-ui/src/play.rs:585:9: index out of bounds: the len is 0 but the index is 0".into(),
+        log: "nativeMons 0.0.9l (d1d1a02) on windows-11\nthread 'main' panicked at crates/nm-ui/src/play.rs:585:9:\nindex out of bounds: the len is 0 but the index is 0\nrunning for 312 s\n\nstack backtrace:\n   0: std::panicking::begin_panic_handler\n   1: core::panicking::panic_bounds_check\n   2: nm_ui::play::Launcher::finished\n   3: nm_ui::play::Launcher::job_ended\n   4: nm_ui::play::Launcher::job_tick\n   5: nativemons::live::run_loop\n   6: nativemons::live::run\n   7: nativemons::main\n".into() }
+}
+/// The Settings rows for crash logs and usage counts (Rust only, so parity runs leave them out).
+pub fn report_rows(p: &mut Page, again: fn(&Ctx) -> Page) {
+    if std::env::var("NATIVEMONS_TEST_CSHARP_ROWS").as_deref() == Ok("1") { return; }
+    use report::CrashChoice::*;
+    let (now, next, next_name) = match report::crash_choice() { Ask => ("Ask", Always, "Always"), Always => ("Always", Never, "Never"), Never => ("Never", Ask, "Ask") };
+    p.items.push(Item::new(&format!("Send crash logs: {}", now), "", true).icon('\u{E90F}').info(&format!("When nativeMons closes because of a problem, Ask shows its crash log at the next start and asks before sending it, Always sends it without asking, Never keeps it to itself. Passwords, tokens and keys are taken out first. Select for {}.", next_name)).run(move |l| {
+        report::set_crash_choice(next);
+        l.rebuild_top(true, again);
+    }));
+    let on = report::usage_on();
+    p.items.push(Item::new(&format!("Send usage counts: {}", if on { "On" } else { "Off" }), "", true).icon('\u{E946}').info(&format!("Once a day, sends how often things were used: games started on each engine, minutes played, the Pokedex opened, Pokemon moved. Numbers only: no game names, saves or anything about you. Off to start. Select to turn it {}.", if on { "off" } else { "on" })).run(move |l| {
+        report::set_usage_on(!on);
+        l.rebuild_top(true, again);
+    }));
+}
+
+impl Launcher {
+    /// At the start: last run's crash, asked about (Ask), sent (Always) or dropped (Never). Published builds only.
+    pub fn ask_about_crash(&mut self) {
+        if !report::may_send() { return; }
+        let Some(c) = report::pending_crash() else { return };
+        match report::crash_choice() {
+            report::CrashChoice::Never => report::drop_crash(),
+            report::CrashChoice::Always => { std::thread::spawn(|| { let _ = report::send_pending_crash(); }); }
+            report::CrashChoice::Ask => self.push(crash_page(&c)),
+        }
+    }
+    pub fn send_crash(&mut self) {
+        self.busy("Sending the crash log", || Ok(report::send_pending_crash()), |l, r| match r.and_then(|x| x) {
+            Ok(_) => l.show_text("Sent, thank you!", "The crash log is on its way. It's used only to find and fix the problem."),
+            Err(e) => l.show_text("Not sent", &format!("The crash log wasn't sent: {}.", e)),
+        });
+    }
+}
+
 /// Snapshot names for these pages (Rust only: the C# has none). `s` is the name before the colon.
 /// backups|controller (game,family 0-2)|savepage|savedelete|export|conflict|movepreview|movehome|damaged|sharehints|sharehints-after|headerfix|patch|setup3ds|customgame:<game>,
-/// exportgames, clashpair:<game>,<mod id>, removefolder, removerom:<game>.
+/// exportgames, clashpair:<game>,<mod id>, removefolder, removerom:<game>, crash.
 pub fn extra_screen(c: &Ctx, s: &str, preview: Option<&str>) -> Option<Vec<Page>> {
     let ids: Vec<&str> = preview.unwrap_or("").split(',').collect();
     let game = c.lib.games.iter().find(|g| g.id == ids[0]).or_else(|| c.current.map(|i| &c.lib.games[i]));
     Some(match s {
         "exportgames" => vec![save_pages::export_games_page(c)],
+        "crash" => vec![crash_page(&sample_crash())],
+        "companionpage" => vec![crate::pages::settings_page(c), crate::companion::companion_page_of(c, &crate::companion::sample_state(false))],
         "removefolder" => vec![crate::pages::folders_page(c), remove_folder_page(&config::rom_folders().first().cloned().unwrap_or_default())],
         _ => {
             let g = game?;
@@ -369,6 +428,18 @@ mod tests {
     use super::*;
     use crate::launcher::{Host, Launcher};
 
+    #[test]
+    fn crash_page_shows_what_is_sent() {
+        let c = sample_crash();
+        let p = crash_page(&c);
+        let texts: Vec<&str> = p.items.iter().map(|i| i.text.as_str()).collect();
+        assert_eq!(texts, ["Send", "See the whole log", "Don't send", "Always send crash logs"]);
+        let (summary, log) = report::preview(&c);
+        assert!(p.body.as_ref().unwrap().contains(&format!("problem:\n{}\n", summary)));
+        assert!(log.ends_with(&format!("{}\n", p.mono.as_ref().unwrap())));
+        assert_eq!(p.mono.as_ref().unwrap().lines().count(), 5);
+    }
+
     /// Draws each Rust-only page into NM_PAGES_OUT (a folder) to look at; needs NATIVEMONS_FONTS_DIR and an empty
     /// NATIVEMONS_STATE. Run with --ignored.
     #[test]
@@ -393,6 +464,7 @@ mod tests {
             ("clashpair", clash_pair_page(&g, &clash)),
             ("setup3ds", setup_3ds_page(&[&g])),
             ("removefolder", remove_folder_page("C:\\Games\\roms")),
+            ("crash", crash_page(&sample_crash())),
         ];
         for (name, page) in pages {
             let mut l = Launcher::new(600, 1000, Host::new((1920, 1040)));

@@ -6,7 +6,11 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 /// POST: (path, content type, body, signature) -> the reply's body, or why not.
-pub trait Transport { fn post(&self, path: &str, content_type: &str, body: &[u8], signature: Option<&str>) -> Result<String, String>; }
+pub trait Transport {
+    fn post(&self, path: &str, content_type: &str, body: &[u8], signature: Option<&str>) -> Result<String, String>;
+    /// As post, with the HTTP status of a refusal (0 when there was no answer).
+    fn post_status(&self, path: &str, content_type: &str, body: &[u8], signature: Option<&str>) -> Result<String, (u16, String)> { self.post(path, content_type, body, signature).map_err(|e| (0, e)) }
+}
 
 /// Stands in where the C#'s TestHooks.Todo does (replays): nothing leaves the PC.
 pub struct Stubbed;
@@ -21,21 +25,25 @@ impl Https {
 }
 impl Transport for Https {
     fn post(&self, path: &str, content_type: &str, body: &[u8], signature: Option<&str>) -> Result<String, String> { post_on(&self.base, path, content_type, body, signature, &crate::net::route) }
+    fn post_status(&self, path: &str, content_type: &str, body: &[u8], signature: Option<&str>) -> Result<String, (u16, String)> { post_on_status(&self.base, path, content_type, body, signature, &crate::net::route) }
 }
 /// Post on the routes `routes` picks (the system's proxy and trust store in the launcher).
 pub fn post_on(base: &str, path: &str, content_type: &str, body: &[u8], signature: Option<&str>, routes: &dyn Fn(&url::Url) -> crate::net::Route) -> Result<String, String> {
-    let url = url::Url::parse(&format!("{}{}", base, path)).map_err(|e| e.to_string())?;
+    post_on_status(base, path, content_type, body, signature, routes).map_err(|e| e.1)
+}
+fn post_on_status(base: &str, path: &str, content_type: &str, body: &[u8], signature: Option<&str>, routes: &dyn Fn(&url::Url) -> crate::net::Route) -> Result<String, (u16, String)> {
+    let url = url::Url::parse(&format!("{}{}", base, path)).map_err(|e| (0, e.to_string()))?;
     let agent = crate::net::agent(&url, &routes(&url), ureq::AgentBuilder::new().redirects(0).timeout(std::time::Duration::from_secs(30)));
     let mut req = agent.request_url("POST", &url).set("Content-Type", content_type).set("User-Agent", "nativeMons");
     if let Some(s) = signature { req = req.set("X-NM-Signature", s); }
     match req.send_bytes(body) {
-        Ok(r) => r.into_string().map_err(|e| e.to_string()),
+        Ok(r) => r.into_string().map_err(|e| (0, e.to_string())),
         Err(ureq::Error::Status(code, r)) => {
             let text = r.status_text().to_string();
             let why = r.into_string().ok().and_then(|b| regex::Regex::new("\"error\":\"([a-z ]{1,40})\"").unwrap().captures(&b).map(|m| m[1].to_string()));
-            Err(match why { Some(w) => format!("the server said: {}", w), None => format!("The remote server returned an error: ({}) {}.", code, text) })
+            Err((code, match why { Some(w) => format!("the server said: {}", w), None => format!("The remote server returned an error: ({}) {}.", code, text) }))
         }
-        Err(ureq::Error::Transport(t)) => Err(transport_message(&t)),
+        Err(ureq::Error::Transport(t)) => Err((0, transport_message(&t))),
     }
 }
 /// WebException's wording for the common failures.
@@ -55,11 +63,11 @@ const ENTROPY: &[u8] = b"nativeMons submit key v1";
 fn key_file() -> PathBuf { crate::config::state().join("submit").join("install.key") }
 
 /// The install's key: read back from its protected file, else made and kept (96 bytes: D, X, Y).
-fn load_key() -> Result<p256::ecdsa::SigningKey, String> {
+pub(crate) fn load_key() -> Result<p256::ecdsa::SigningKey, String> {
     let f = key_file();
     if let Ok(data) = std::fs::read(&f) {
         if let Some(raw) = unprotect(&data) {
-            if raw.len() == 96 { if let Ok(k) = p256::ecdsa::SigningKey::from_slice(&raw[..32]) { return Ok(k); } }
+            if raw.len() == 96 { if let Ok(k) = p256::ecdsa::SigningKey::from_slice(&raw[..32]) { keep_private(&f); return Ok(k); } }
         }
     }
     let key = p256::ecdsa::SigningKey::random(&mut rand_core::OsRng);
@@ -71,6 +79,14 @@ fn load_key() -> Result<p256::ecdsa::SigningKey, String> {
 }
 #[cfg(windows)]
 fn write_key(f: &std::path::Path, data: &[u8]) -> std::io::Result<()> { std::fs::write(f, data) }
+#[cfg(windows)]
+fn keep_private(_: &std::path::Path) {}
+// A key file left readable by others (copied in, or an older build) goes back to 0600.
+#[cfg(not(windows))]
+fn keep_private(f: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if std::fs::metadata(f).is_ok_and(|m| m.permissions().mode() & 0o077 != 0) { let _ = std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o600)); }
+}
 // Created as the user's alone (0600), so the key is never readable by others, even for a moment.
 #[cfg(not(windows))]
 fn write_key(f: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
@@ -81,7 +97,7 @@ fn write_key(f: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     file.write_all(data)
 }
 /// The public key, uncompressed (0x04, X, Y).
-fn public_point(key: &p256::ecdsa::SigningKey) -> Vec<u8> { key.verifying_key().to_encoded_point(false).as_bytes().to_vec() }
+pub(crate) fn public_point(key: &p256::ecdsa::SigningKey) -> Vec<u8> { key.verifying_key().to_encoded_point(false).as_bytes().to_vec() }
 
 /// DPAPI for the Windows user, with the C#'s entropy (so either launcher reads the other's key).
 #[cfg(windows)]
@@ -160,22 +176,34 @@ pub fn zakuro_hints_via(t: &dyn Transport, code_id: &str, lines: &[String]) -> R
     if addrs.is_empty() { return Err("there are no findings to send".into()); }
     let key = load_key()?;
     let public = base64(&public_point(&key));
+    let (nonce, created) = challenge(t, &public)?;
+    let pkg = package(code_id, &addrs, &public, &nonce, created, &format!("nativeMons {}", crate::updater::installed_label()), &zakuro_build());
+    let done = t.post("/v1/submit/zakuro-hints", "application/vnd.nativemons.package+json", pkg.as_bytes(), Some(&sign(&key, &pkg)))?;
+    receipt(&done)
+}
+
+/// A one-time challenge for this key: (nonce, created), created on the server's clock.
+pub(crate) fn challenge(t: &dyn Transport, public: &str) -> Result<(String, i64), String> {
     let ch = t.post("/v1/challenge", "application/json", format!("{{\"key\":\"{}\"}}", public).as_bytes(), None)?;
     let since = std::time::Instant::now();
     let nonce = regex::Regex::new("\"nonce\":\"([A-Za-z0-9+/]{43}=)\"").unwrap().captures(&ch).map(|m| m[1].to_string()).unwrap_or_default();
     let now = regex::Regex::new("\"now\":([1-9][0-9]{9})[,}]").unwrap().captures(&ch).map(|m| m[1].to_string());
     let Some(now) = now.filter(|_| !nonce.is_empty()) else { return Err("the server's challenge wasn't readable".into()) };
     // The server's clock, never this PC's: a wrong PC clock would get the package refused.
-    let created = now.parse::<i64>().unwrap_or(0) + since.elapsed().as_secs() as i64;
-    let pkg = package(code_id, &addrs, &public, &nonce, created, &format!("nativeMons {}", crate::updater::installed_label()), &zakuro_build());
+    Ok((nonce, now.parse::<i64>().unwrap_or(0) + since.elapsed().as_secs() as i64))
+}
+/// ECDSA P-256 over SHA-256 of the exact bytes, r||s, base64.
+pub(crate) fn sign(key: &p256::ecdsa::SigningKey, pkg: &str) -> String {
     use p256::ecdsa::signature::Signer;
     let sig: p256::ecdsa::Signature = key.sign(pkg.as_bytes());
-    let done = t.post("/v1/submit/zakuro-hints", "application/vnd.nativemons.package+json", pkg.as_bytes(), Some(&base64(&sig.to_bytes())))?;
-    regex::Regex::new("\"receipt\":\"([0-9]{8}-[0-9a-f]{16})\"").unwrap().captures(&done).map(|m| m[1].to_string()).ok_or_else(|| "the server didn't give a receipt".into())
+    base64(&sig.to_bytes())
+}
+pub(crate) fn receipt(reply: &str) -> Result<String, String> {
+    regex::Regex::new("\"receipt\":\"([0-9]{8}-[0-9a-f]{16})\"").unwrap().captures(reply).map(|m| m[1].to_string()).ok_or_else(|| "the server didn't give a receipt".into())
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::cell::RefCell;
 
@@ -326,7 +354,7 @@ mod tests {
         drop(dead);
         assert_eq!(gone.post("/v1/challenge", "application/json", b"{}", None), Err("Unable to connect to the remote server".into()));
     }
-    fn decode64(s: &str) -> Vec<u8> {
+    pub(crate) fn decode64(s: &str) -> Vec<u8> {
         const T: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         let v: Vec<u32> = s.chars().filter(|c| *c != '=').map(|c| T.find(c).unwrap() as u32).collect();
         let mut o = Vec::new();

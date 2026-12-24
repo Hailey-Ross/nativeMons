@@ -179,21 +179,64 @@ fn region_themes() -> [Theme; 9] {
 }
 pub fn region_theme(region: i32) -> Theme { if (0..9).contains(&region) { region_themes()[region as usize].clone() } else { Theme::default_theme() } }
 
-fn dex_count(d: &Dex, c: &Ctx, from: i32, to: i32) -> (i32, String) {
-    let n = (from..=to).filter(|&i| d.caught(c, i, None)).count() as i32;
+/// Which Pokemon a list shows. Caught and seen come from each save's Pokedex and what it holds; shiny is a shiny
+/// held in a party, box or Day Care right now (mon-bridge's `dex`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DexFilter { All, Caught, Seen, Missing, Shiny }
+const FILTERS: [(DexFilter, &str, &str); 5] = [(DexFilter::All, "all", "All"), (DexFilter::Caught, "caught", "Caught"), (DexFilter::Seen, "seen", "Seen, not caught"), (DexFilter::Missing, "missing", "Not caught yet"), (DexFilter::Shiny, "shiny", "Shiny")];
+impl DexFilter {
+    pub fn keeps(self, caught: bool, seen: bool, shiny: bool) -> bool {
+        match self { DexFilter::All => true, DexFilter::Caught => caught, DexFilter::Seen => seen && !caught, DexFilter::Missing => !caught, DexFilter::Shiny => shiny }
+    }
+    pub fn key(self) -> &'static str { FILTERS.iter().find(|f| f.0 == self).map_or("all", |f| f.1) }
+    pub fn label(self) -> &'static str { FILTERS.iter().find(|f| f.0 == self).map_or("All", |f| f.2) }
+    pub fn from_key(k: &str) -> DexFilter { FILTERS.iter().find(|f| f.1 == k.trim()).map_or(DexFilter::All, |f| f.0) }
+    pub fn next(self) -> DexFilter { FILTERS[(FILTERS.iter().position(|f| f.0 == self).unwrap_or(0) + 1) % FILTERS.len()].0 }
+}
+/// What the Pokedex counts: caught (the Pokedex), or a shiny held of each (the shiny dex).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DexMode { Caught, Shiny }
+impl DexMode {
+    pub fn counts(self, caught: bool, shiny: bool) -> bool { match self { DexMode::Caught => caught, DexMode::Shiny => shiny } }
+}
+/// The lists' filter and the counting mode, kept in pokedex-filter.txt and pokedex-mode.txt. Parity runs (the
+/// C#'s rows) always see all, counted as caught.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DexView { pub filter: DexFilter, pub mode: DexMode }
+impl DexView {
+    pub fn plain() -> DexView { DexView { filter: DexFilter::All, mode: DexMode::Caught } }
+    pub fn read() -> DexView {
+        if !rust_rows() { return DexView::plain(); }
+        DexView { filter: DexFilter::from_key(&nm_core::config::read("pokedex-filter.txt", "all")), mode: if nm_core::config::read("pokedex-mode.txt", "caught").trim() == "shiny" { DexMode::Shiny } else { DexMode::Caught } }
+    }
+}
+fn rust_rows() -> bool { std::env::var("NATIVEMONS_TEST_CSHARP_ROWS").as_deref() != Ok("1") }
+
+fn dex_count(d: &Dex, c: &Ctx, from: i32, to: i32, mode: DexMode) -> (i32, String) {
+    let n = (from..=to).filter(|&i| mode.counts(d.caught(c, i, None), d.shiny(c, i, None))).count() as i32;
     (n, format!("{} of {}", n, to - from + 1))
 }
 
-pub fn dex_home_page(c: &Ctx, d: &Dex) -> Page {
+pub fn dex_home_page(c: &Ctx, d: &Dex) -> Page { dex_home_page_as(c, d, DexView::read().mode) }
+pub fn dex_home_page_as(c: &Ctx, d: &Dex, mode: DexMode) -> Page {
     let mut p = Page::new("Pokedex");
     let last = REGION_START[REGIONS.len()] - 1;
-    let (n, s) = dex_count(d, c, 1, last);
+    if rust_rows() {
+        let shiny = mode == DexMode::Shiny;
+        p.items.push(Item::new(&format!("Counting: {}", if shiny { "Shiny dex" } else { "Pokedex" }), "", true).icon('\u{E8F1}').info(&format!("{} Select to count {}.",
+            if shiny { "The shiny dex: a shiny of each Pokemon, held in a party, box or Day Care in any of your games." } else { "The Pokedex: each Pokemon caught in any of your games, or held in one." },
+            if shiny { "what's caught" } else { "shinies held" })).run(move |l| {
+            nm_core::config::write("pokedex-mode.txt", if shiny { "caught" } else { "shiny" });
+            l.rebuild_dex_top(dex_home_page);
+        }));
+    }
+    let (n, s) = dex_count(d, c, 1, last, mode);
     let mut it = Item::new(&format!("National: {}", s), "", true).icon('\u{E8F1}').info(&format!("Every Pokemon from 001 to {:04}.", last)).run(move |l| l.push_dex(|c, d| dex_list_page(c, d, "National", 1, last, None)));
     it.region = 9; it.region_caught = n; it.region_total = last;
     p.items.push(it);
     for i in 0..REGIONS.len() {
         let (a, b) = (REGION_START[i], REGION_START[i + 1] - 1);
-        let (n, s) = dex_count(d, c, a, b);
+        let (n, s) = dex_count(d, c, a, b, mode);
         let mut it = Item::new(&format!("{}: {}", REGIONS[i], s), "", true).icon('\u{E707}').info(&format!("Numbers {:03} to {:03}, the Pokemon introduced in {}.", a, b, REGIONS[i])).run(move |l| l.push_dex(|c, d| dex_list_page(c, d, REGIONS[i], a, b, None)));
         it.region = i as i32; it.region_caught = n; it.region_total = b - a + 1;
         p.items.push(it);
@@ -271,21 +314,40 @@ pub fn hints_enabled() -> bool { nm_core::config::read("pokedex-hints.txt", "off
 /// The Pokédex overlay over a running game (Settings, off to start).
 pub fn overlay_enabled() -> bool { nm_core::config::read("pokedex-overlay.txt", "off").trim() == "on" }
 
+/// The numbers a filter keeps, given each one's (caught, seen, shiny).
+pub fn listed(from: i32, to: i32, filter: DexFilter, state: &dyn Fn(i32) -> (bool, bool, bool)) -> Vec<i32> {
+    (from..=to).filter(|&x| { let (c, s, h) = state(x); filter.keeps(c, s, h) }).collect()
+}
+
 /// DexListPage(title, from, to, only).
-pub fn dex_list_page(c: &Ctx, d: &Dex, title: &str, from: i32, to: i32, only: Option<&str>) -> Page {
+pub fn dex_list_page(c: &Ctx, d: &Dex, title: &str, from: i32, to: i32, only: Option<&str>) -> Page { dex_list_page_as(c, d, title, from, to, only, DexView::read()) }
+pub fn dex_list_page_as(c: &Ctx, d: &Dex, title: &str, from: i32, to: i32, only: Option<&str>, view: DexView) -> Page {
     let region = if only.is_none() { region_of(from, to) } else { -1 };
     let mut p = Page::new(title);
     p.jump = 10;
     p.dex_only = only.map(String::from);
     if region >= 0 { p.theme = Some(region_theme(region)); }
     let hints = hints_enabled();
-    let order: std::rc::Rc<Vec<i32>> = std::rc::Rc::new((from..=to).filter(|&x| hints || d.seen(c, x, only)).collect());
-    for id in from..=to {
+    let ids = listed(from, to, view.filter, &|x| (d.caught(c, x, only), d.seen(c, x, only), d.shiny(c, x, only)));
+    let order: std::rc::Rc<Vec<i32>> = std::rc::Rc::new(ids.iter().copied().filter(|&x| hints || d.seen(c, x, only)).collect());
+    let shiny_dex = view.mode == DexMode::Shiny;
+    if rust_rows() {
+        let n = ids.len();
+        let (title_s, only_s, next) = (title.to_string(), only.map(String::from), view.filter.next());
+        p.items.push(Item::new(&format!("Show: {}", view.filter.label()), "", true).icon('\u{E71C}').info(&format!("{} of the {} Pokemon here{}. Select to show {}.", n, to - from + 1,
+            if view.filter == DexFilter::Shiny { " have a shiny held in a party, box or Day Care" } else { "" }, next.label().to_lowercase())).run(move |l| {
+            nm_core::config::write("pokedex-filter.txt", next.key());
+            let (t, o) = (title_s.clone(), only_s.clone());
+            l.rebuild_dex_top(move |c, d| dex_list_page(c, d, &t, from, to, o.as_deref()));
+        }));
+    }
+    for id in ids {
         let (caught, seen, star) = (d.caught(c, id, only), d.seen(c, id, only), d.shiny(c, id, only));
         let open = seen || hints;
         let (order, only_s) = (order.clone(), only.map(String::from));
         let run = move |l: &mut crate::launcher::Launcher| { let e = l.dex_entry_page_now(id, (*order).clone(), only_s.clone()); l.push(e); };
-        let label = format!("No.{:03} {}: {}", id, if open { d.name(id) } else { "----------".into() }, if star { "Caught, shiny" } else if caught { "Caught" } else if seen { "Seen" } else { "Not seen yet" });
+        let state = if star { "Caught, shiny" } else if caught && shiny_dex { "Caught, no shiny held" } else if caught { "Caught" } else if seen { "Seen" } else { "Not seen yet" };
+        let label = format!("No.{:03} {}: {}", id, if open { d.name(id) } else { "----------".into() }, state);
         let mut it = Item::new(&label, "", open).icon('\u{E9CE}').run(run);
 
         it.sprite = if open { Some(format!("{}{}", if star { "shiny/" } else { "" }, id)) } else { None };
@@ -934,5 +996,41 @@ impl Launcher {
         }
         g.smoothing_mode = mode;
         y + bh + gap * 2.0
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+
+    // 1 shiny, 2 caught, 3 seen, 4 not met.
+    fn sample(x: i32) -> (bool, bool, bool) { match x { 1 => (true, true, true), 2 => (true, true, false), 3 => (false, true, false), _ => (false, false, false) } }
+
+    #[test]
+    fn each_filter_keeps_what_it_says() {
+        assert_eq!(listed(1, 4, DexFilter::All, &sample), vec![1, 2, 3, 4]);
+        assert_eq!(listed(1, 4, DexFilter::Caught, &sample), vec![1, 2]);
+        assert_eq!(listed(1, 4, DexFilter::Seen, &sample), vec![3]);
+        assert_eq!(listed(1, 4, DexFilter::Missing, &sample), vec![3, 4]);
+        assert_eq!(listed(1, 4, DexFilter::Shiny, &sample), vec![1]);
+    }
+
+    #[test]
+    fn filters_cycle_and_read_back() {
+        let mut f = DexFilter::All;
+        let mut seen = Vec::new();
+        for _ in 0..5 { seen.push(f.key()); f = f.next(); }
+        assert_eq!(seen, ["all", "caught", "seen", "missing", "shiny"]);
+        assert_eq!(f, DexFilter::All);
+        for k in seen { assert_eq!(DexFilter::from_key(k).key(), k); }
+        assert_eq!(DexFilter::from_key("owned"), DexFilter::All);
+        assert_eq!(DexFilter::Missing.label(), "Not caught yet");
+    }
+
+    #[test]
+    fn the_shiny_dex_counts_only_shinies() {
+        let count = |m: DexMode| (1..=4).filter(|&x| { let (c, _, h) = sample(x); m.counts(c, h) }).count();
+        assert_eq!(count(DexMode::Caught), 2);
+        assert_eq!(count(DexMode::Shiny), 1);
     }
 }

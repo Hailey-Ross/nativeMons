@@ -119,6 +119,8 @@ fn scan_all(stage: Arc<Mutex<String>>, since: std::time::Instant, direct: bool, 
     // The previous launcher left by an update goes; the update check, 2 s after (only in the live launcher: no network in tests).
     if let Ok(me) = std::env::current_exe() { let _ = std::fs::remove_file(format!("{}.old", me.display())); }
     if live { std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_secs(2)); let _ = nm_core::updater::check(); }); }
+    // Usage counts, at most once a day, only while switched on and only from a published build.
+    if live { std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_secs(30)); nm_core::report::send_usage_if_due(); }); }
     // Title screens and towns are gathered afterwards, without holding up the menu; the Pokedex is read first.
     if live {
         let games = lib.games.clone();
@@ -223,6 +225,7 @@ impl Launcher {
         else if test_open {}
         else if (config::rom_folders().is_empty() && !any_playable) || std::env::var("NATIVEMONS_TEST_SETUP").as_deref() == Ok("1") {
             if let Some(c) = self.ctx.as_mut() { c.first_setup = true; }
+            nm_core::report::count("setup.run");
             self.setup_from = None;
             self.setup_at = self.now();
             let p = crate::setup::setup_page(self.ctx(), 0, false);
@@ -239,6 +242,8 @@ impl Launcher {
             let p = crate::setup::setup_page(self.ctx(), 3, true);
             self.push(p);
         }
+        // Last run's crash, on top of the rest (published builds only).
+        if err.is_none() && !test_open { self.ask_about_crash(); }
         self.dirty = true;
     }
     /// Outro: the splash's last frame fading out over the home screen (0.6 s).

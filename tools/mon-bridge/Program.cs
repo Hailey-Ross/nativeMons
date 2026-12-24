@@ -24,6 +24,7 @@ static class Program
             if (args.Length == 1 && args[0] == "families") return Families();
             if (args.Length == 2 && args[0] == "check") return Check(args[1]);
             if (args.Length == 2 && args[0] == "summary") return Summary(args[1]);
+            if (args.Length == 2 && args[0] == "overlay") return Overlay(args[1]);
             if (args.Length == 3 && args[0] == "compare") return Compare(args[1], args[2]);
             if (args.Length == 3 && args[0] == "repair") return Repair(args[1], args[2]);
             if (args.Length == 3 && args[0] == "rescue") return Rescue(args[1], args[2]);
@@ -373,6 +374,41 @@ static class Program
         Console.WriteLine(string.Join('\t', Clean(sav.OT), sav.PlayedHours, sav.PlayedMinutes, badges, caught, string.Join(", ", party)));
         return 0;
     }
+
+    // For the streamer overlay: trainer, hours, minutes, badge bits (-1 unknown), badges in the game (0: none), caught.
+    // Then a row per party Pokemon: dex (0 for an egg), species, nickname (empty when not nicknamed), level, shiny,
+    // held item, HP, max HP, status (the last three empty where the save keeps no party stats).
+    static int Overlay(string path)
+    {
+        var sav = Open(path);
+        var (mask, slots) = BadgeBits(sav);
+        int caught = sav.HasPokeDex ? Enumerable.Range(1, sav.MaxSpeciesID).Count(i => sav.GetCaught((ushort)i)) : -1;
+        Console.WriteLine(string.Join('\t', Clean(sav.OT), sav.PlayedHours, sav.PlayedMinutes, mask, slots, caught));
+        for (int i = 0; i < sav.PartyCount; i++)
+        {
+            var p = sav.GetPartySlotAtIndex(i);
+            if (p.Species == 0) continue;
+            if (p.IsEgg) { Console.WriteLine(string.Join('\t', 0, "Egg", "", 0, 0, "", "", "", "")); continue; }
+            bool stats = p.PartyStatsPresent;
+            string item = ItemName(p);
+            Console.WriteLine(string.Join('\t', p.Species, Clean(GameInfo.Strings.Species[p.Species]), p.IsNicknamed ? Clean(p.Nickname) : "", p.CurrentLevel,
+                p.IsShiny ? 1 : 0, item == None ? "" : Clean(item), stats ? p.Stat_HPCurrent.ToString() : "", stats ? p.Stat_HPMax.ToString() : "", stats ? StatusName(p.Status_Condition) : ""));
+        }
+        return 0;
+    }
+
+    static (long Mask, int Slots) BadgeBits(SaveFile sav) => sav switch
+    {
+        SAV2 s => (s.Badges & 0xFFFF, 16),
+        SAV4HGSS s => (s.Badges16 & 0xFFFF, 16),
+        SAV5 s => (s.Misc.Badges & 0xFF, 8),
+        SAV7 => (-1, 0),
+        _ => sav.GetType().GetProperty("Badges")?.GetValue(sav) is { } v ? (Convert.ToInt64(v) & 0xFF, 8) : (-1, 8),
+    };
+
+    // Sleep counts down in the low three bits; poison, burn, freeze, paralysis and bad poison are the bits above.
+    static string StatusName(int s) =>
+        (s & 7) != 0 ? "SLP" : (s & 0x88) != 0 ? "PSN" : (s & 0x10) != 0 ? "BRN" : (s & 0x20) != 0 ? "FRZ" : (s & 0x40) != 0 ? "PAR" : "";
 
     // Corruption check: readable, and every checksum in it right.
     static int Check(string path)

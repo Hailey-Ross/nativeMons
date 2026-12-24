@@ -173,6 +173,7 @@ pub fn settings_page(c: &Ctx) -> Page {
         l.rebuild_top(false, settings_page);
     }));
     crate::stream_overlay::settings_rows(&mut p, settings_page);
+    crate::companion::settings_rows(&mut p, settings_page);
     let dex_overlay = crate::dex::overlay_enabled();
     p.items.push(Item::new(&format!("Pokedex while you play: {}", onoff(dex_overlay)), "", true).icon('\u{E8F1}').info(&format!("Press F3, or both stick clicks (L3 + R3) on a controller, during a game to look up a Pokemon for that game: weaknesses, evolutions and where to catch it. The game keeps running underneath. Select to turn it {}.", offon(dex_overlay))).run(move |l| {
         nm_core::config::write("pokedex-overlay.txt", if dex_overlay { "off" } else { "on" });
@@ -181,8 +182,10 @@ pub fn settings_page(c: &Ctx) -> Page {
     let dex_hints = crate::dex::hints_enabled();
     p.items.push(Item::new(&format!("Pokedex hints: {}", onoff(dex_hints)), "", true).icon('\u{E82F}').info(&format!("Shows the names of Pokemon you haven't met yet, and where to catch them, in the Pokedex and the Pokedex while you play. Off to start, for a legit run. Select to turn it {}.", offon(dex_hints))).run(move |l| {
         nm_core::config::write("pokedex-hints.txt", if dex_hints { "off" } else { "on" });
+        if !dex_hints { nm_core::report::count("dex.hints.on"); }
         l.rebuild_top(false, settings_page);
     }));
+    crate::more_pages::report_rows(&mut p, settings_page);
     p.items.push(Item::new("Updates", "", true).icon('\u{E895}').info("Keeps the launcher and every engine up to date from this project's releases. Your saves and settings stay as they are.").run(|l| l.open_updates()));
     p.items.push(Item::new("Credits", "", true).icon('\u{E946}').info("The projects this is built from.").run(|l| l.push(credits_page())));
     p.items.push(Item::new("Last session", "", true).icon('\u{E81C}').info("How the last game ended.").run(|l| { let s = config::read("last-session.txt", "No session yet."); l.show_text("Last session", &s); }));

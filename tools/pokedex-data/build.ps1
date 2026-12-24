@@ -38,9 +38,9 @@ try {
     Write-Tsv typing-past 'species last-generation types' ($csv.pokemon_types_past | Where-Object { [int]$_.pokemon_id -le $maxSpecies } | Group-Object pokemon_id, generation_id |
         ForEach-Object { $g = $_.Group; "$($g[0].pokemon_id)`t$($g[0].generation_id)`t" + (($g | Sort-Object { [int]$_.slot } | ForEach-Object type_id) -join ',') })
 
-    # Species: generation, what it evolves from, baby.
-    Write-Tsv species 'species generation evolves-from baby' ($csv.pokemon_species | Sort-Object { [int]$_.id } |
-        ForEach-Object { "$($_.id)`t$($_.generation_id)`t$($_.evolves_from_species_id)`t$($_.is_baby)" })
+    # Species: generation, what it evolves from, baby, capture rate, legendary, mythical.
+    Write-Tsv species 'species generation evolves-from baby capture-rate legendary mythical' ($csv.pokemon_species | Sort-Object { [int]$_.id } |
+        ForEach-Object { "$($_.id)`t$($_.generation_id)`t$($_.evolves_from_species_id)`t$($_.is_baby)`t$($_.capture_rate)`t$($_.is_legendary)`t$($_.is_mythical)" })
 
     # Evolution rules with names resolved; the version group as its order.
     $items = & $byId items; $moves = & $byId moves; $locs = & $byId locations; $trig = & $byId evolution_triggers; $vgs = & $byId version_groups; $tnames = & $byId types

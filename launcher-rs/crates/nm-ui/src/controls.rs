@@ -26,7 +26,7 @@ pub fn controls_page(g: &GameEntry, fam: Family) -> Page {
     if custom {
         let id = g.id.clone();
         p.items.push(Item::new("Use the engine's own buttons", "", true).icon('\u{E777}').info("Forgets this game's buttons; the engine's own come back at the next start.").run(move |l| {
-            if let Some(g) = l.game(&id) { bindings::reset(&g); }
+            if let Some(g) = l.game(&id) { bindings::reset(&g); nm_core::report::count("controls.changed"); }
             let fam = family(l.pad_family);
             l.rebuild_game(&id, false, |_, g| controls_page(g, fam));
         }));
@@ -60,7 +60,7 @@ impl Launcher {
         if let Some(g) = self.game(&id) {
             let mut map = bindings::starting_map(&g);
             bindings::assign(&mut map, &action, input);
-            let _ = bindings::save(&g, &map);
+            if bindings::save(&g, &map).is_ok() { nm_core::report::count("controls.changed"); }
         }
         let fam = family(self.pad_family);
         self.rebuild_game(&id, true, |_, g| controls_page(g, fam));

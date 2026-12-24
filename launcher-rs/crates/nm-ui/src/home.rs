@@ -217,6 +217,10 @@ pub fn render_main(l: &mut Launcher, g: &mut Graphics, p: &mut Page, w: i32, h: 
     let label_h = small.height() as f32 * 1.35;
     let row_gap = hf * 0.018;
     let gy = apps_top(l, p, w, h, m, bottom);
+    if crate::companion::shown(l) {
+        let ch = ((gy - widget.bottom()) * 0.5).min(hf * 0.115);
+        crate::companion::draw_card(l, g, RectangleF::new(m, gy - hf * 0.03 - ch, wf - 2.0 * m, ch), t, th);
+    }
     if p.sel < 1 { l.ball_shake(-1.0); }
     let sb = l.fonts.small_bold.clone();
     let ready = nm_core::updater::ready();

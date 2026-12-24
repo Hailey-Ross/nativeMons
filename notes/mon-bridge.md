@@ -9,6 +9,7 @@
 | `list <save>` | One tab-separated row per Pokemon in the boxes: box, slot, species, nickname, level, trainer, dex number, shiny/normal. |
 | `info <save>` | Save type, game, generation, trainer. |
 | `plan <from> <box> <slot> <to>` | What stands in the way: `forced`, `conflict`/`ok <n> <move>`, `item <name>`. Then what changes there, from a dry run of the move: `change <what> <now> <there>` (`none`: the game can't hold it), and `kept` when the original will be kept. Going home: `home`, then what the kept original brings back. |
+| `overlay <save>` | For the streamer overlay. First row: trainer, hours, minutes, badge bits (-1 when the game keeps none PKHeX reads), badges the game has (8, 16 for Gold, Silver, Crystal, HeartGold and SoulSilver, 0 for Sun, Moon, Ultra Sun and Ultra Moon), caught count. Then a row per party Pokemon: dex number (0 for an egg), species, nickname (empty when not nicknamed), level, shiny (1/0), held item (empty for none), HP, max HP, status (SLP, PSN, BRN, FRZ, PAR or empty); the last three are empty where the save keeps no party stats. |
 | `caught <save>` | Dex numbers marked caught, comma separated, counting the party, boxes and Day Care. |
 | `check <save>` | Corruption check: `ok` or `bad`, with why. |
 | `compare <a> <b>` | Same trainer, Pokemon, Pokedex and items? |

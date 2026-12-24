@@ -111,6 +111,7 @@ impl Launcher {
             let Some(target) = target else { l.show_text("Not moved", &why.unwrap_or_default()); return };
             let rows = plan_rows(&plan);
             if code != 0 {
+                nm_core::report::count("move.refused");
                 let n = rows.iter().find(|f| f[0] == "nope");
                 l.show_text("Not moved", &match n { Some(n) if n.len() > 1 => n[1].clone(), _ => plan.trim().to_string() });
                 return;
@@ -261,6 +262,7 @@ impl Launcher {
             Ok((ok, notes, message))
         }, move |l, r: Result<(bool, bool, String), String>| {
             let (ok, notes, message, failed) = match r { Ok((ok, n, m)) => (ok, n, m, false), Err(e) => (false, false, e, true) };
+            if ok { nm_core::report::count("move.done"); }
             if after {
                 // From the box screen: back to it, read again; a word only when there's something to say.
                 while l.pages.len() > 1 && l.pages.last().unwrap().boxes.is_none() { l.pages.pop(); }

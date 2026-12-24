@@ -76,6 +76,7 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
         l.pages.push(p);
     }
     if s == "folder-added" { l.ctx.as_mut().unwrap().first_setup = true; }
+    if s == "companion" || s == "companionegg" { l.jobs.companion = crate::companion::sample(s == "companionegg"); }
     let c = l.ctx.as_ref().unwrap();
     let find = |id: &Option<String>| id.as_ref().and_then(|id| c.lib.games.iter().position(|g| &g.id == id));
     let mut push: Vec<crate::model::Page> = Vec::new();
@@ -136,12 +137,19 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
                 if s == "boxchoose" { let v = push.last().unwrap().boxes.clone().unwrap(); push.push(choose_box_game(c, &v, 1)); }
             }
         }
-        "dex" | "dexlist" | "dexentry" | "dexother" | "dexgames" | "dexgame" => {
+        "dex" | "dexlist" | "dexentry" | "dexother" | "dexgames" | "dexgame" | "dexshiny" | "dexfilter" => {
             use crate::dex::*;
             let mut d = load_dex(c)?;
-            if (s == "dex" || s == "dexlist" || s == "dexentry") && std::env::var("NATIVEMONS_TEST_DEX").as_deref() == Ok("sample") && !c.lib.games.is_empty() { d.sample(c); }
+            if matches!(s, "dex" | "dexlist" | "dexentry" | "dexshiny" | "dexfilter") && std::env::var("NATIVEMONS_TEST_DEX").as_deref() == Ok("sample") && !c.lib.games.is_empty() { d.sample(c); }
             match s {
                 "dex" => push.push(dex_home_page(c, &d)),
+                // dexshiny: the home counting shinies held; dexfilter:<all|caught|seen|missing|shiny>: Kanto's list so filtered.
+                "dexshiny" => push.push(dex_home_page_as(c, &d, DexMode::Shiny)),
+                "dexfilter" => {
+                    let view = DexView { filter: DexFilter::from_key(preview_id.as_deref().unwrap_or("caught")), mode: DexMode::Caught };
+                    push.push(dex_home_page(c, &d));
+                    push.push(dex_list_page_as(c, &d, "Kanto", 1, 151, None, view));
+                }
                 "dexother" => { push.push(dex_home_page(c, &d)); push.push(dex_other_page(c, &d)); }
                 "dexgames" => { push.push(dex_home_page(c, &d)); push.push(dex_games_page(c, &d)); }
                 "dexgame" => {
@@ -163,7 +171,7 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
                 _ => {
                     let species: i32 = preview_id.as_deref().and_then(|v| v.parse().ok()).unwrap_or(25);
                     let mut list = dex_list_page(c, &d, "Kanto", 1, 151, None);
-                    list.sel = (species - 1).min(150);
+                    list.sel = list.items.iter().position(|it| it.dex_no == species.min(151)).unwrap_or(0) as i32;
                     push.push(list);
                 }
             }
@@ -233,7 +241,7 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
         "engines" => {
             if let Some(i) = find(&preview_id) { let g = &c.lib.games[i]; push.push(game_page(c, g)); push.push(engine_page(g)); }
         }
-        "main" | "splash" | "updatebanner" | "improvebanner" | "clashbanner" => {}
+        "main" | "splash" | "updatebanner" | "improvebanner" | "clashbanner" | "companion" | "companionegg" => {}
         _ if s.starts_with("controls-") => {
             let n: usize = s[9..].parse().map_err(|_| format!("bad screen {}", screen))?;
             push.push(controls_page());

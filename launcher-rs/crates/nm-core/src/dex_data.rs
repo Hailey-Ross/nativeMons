@@ -124,6 +124,24 @@ fn evo() -> &'static Evo {
 }
 pub fn species_generation(species: u16) -> u8 { evo().species.get(&species).map_or(0, |s| s.0) }
 fn evolves_from(species: u16) -> u16 { evo().species.get(&species).map_or(0, |s| s.1) }
+/// What it evolves into, lowest number first.
+pub fn evolves_into(species: u16) -> Vec<u16> {
+    let mut v: Vec<u16> = evo().species.iter().filter(|(_, s)| s.1 == species).map(|(k, _)| *k).collect();
+    v.sort_unstable();
+    v
+}
+/// Capture rate (0 when unknown) and whether it's legendary or mythical.
+pub fn rarity(species: u16) -> (u8, bool) {
+    static R: std::sync::OnceLock<std::collections::HashMap<u16, (u8, bool)>> = std::sync::OnceLock::new();
+    let one = |r: &Vec<&str>, i: usize| r.get(i).is_some_and(|x| x.trim() == "1");
+    *R.get_or_init(|| rows(SPECIES_TSV).map(|r| (num(r[0]), (num(r.get(4).copied().unwrap_or("")), one(&r, 5) || one(&r, 6)))).collect()).get(&species).unwrap_or(&(0, false))
+}
+/// The first species of every evolution line up to a generation, legendaries and mythicals left out.
+pub fn line_starts(max_gen: u8) -> Vec<u16> {
+    let mut v: Vec<u16> = evo().species.iter().filter(|(k, s)| s.1 == 0 && (1..=max_gen).contains(&s.0) && !rarity(**k).1).map(|(k, _)| *k).collect();
+    v.sort_unstable();
+    v
+}
 
 /// "water-stone" -> "Water Stone".
 pub fn title(slug: &str) -> String {

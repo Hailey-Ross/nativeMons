@@ -274,6 +274,9 @@ pub fn run(argv: &[String]) -> i32 {
     use nm_platform::geometry::{self, Rect};
     use nm_platform::window::{self, Window};
     let instance = match single_instance(argv) { Ok(i) => i, Err(code) => return code };
+    // The launcher itself only (not the test modes): a panic leaves a crash file for the next start to ask about.
+    nm_core::report::install_panic_hook();
+    count_start();
     if let Err(e) = window::init() { eprintln!("nativemons: {}", e); return 1; }
     let displays = window::displays();
     let Some(di) = window::pick_display(&displays, std::env::var("NATIVEMONS_TEST_SCREEN").ok().as_deref()) else { eprintln!("nativemons: no display"); return 1 };
@@ -586,6 +589,14 @@ pub fn run_loop<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, plac
         if !visible { want = false; }
         win.delay(tick_for(visible).saturating_sub(started.elapsed()).as_secs_f32());
     }
+}
+
+/// Usage counts for a start (kept only while usage counts are on).
+fn count_start() {
+    use nm_core::report::count;
+    count("launcher.start");
+    if cfg!(target_os = "linux") { count("linux.start"); }
+    if std::env::var("SteamDeck").as_deref() == Ok("1") { count("steamdeck.start"); }
 }
 
 /// Start() without its splash and background jobs yet: the library scanned, the current game picked, the home screen.

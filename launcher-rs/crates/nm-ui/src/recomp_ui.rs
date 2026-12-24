@@ -206,7 +206,7 @@ impl Launcher {
             match r.and_then(|x| x.1) {
                 Err(x) if x == recomp::NOTHING_TO_SHARE => l.show_text("Nothing to share", &x),
                 Err(x) => l.show_text("Not sent", &format!("Your list wasn't sent: {}.\n\nIt's kept on this PC; you can share it again from the game's page, or through GitHub.", x)),
-                Ok(receipt) => l.show_text("Sent, thank you!", &format!("Your findings for {} are on their way. They're checked, then go into the shared lists every launcher downloads.\n\nReceipt: {}", title, receipt)),
+                Ok(receipt) => { nm_core::report::count("hints.share"); l.show_text("Sent, thank you!", &format!("Your findings for {} are on their way. They're checked, then go into the shared lists every launcher downloads.\n\nReceipt: {}", title, receipt)); }
             }
         });
     }

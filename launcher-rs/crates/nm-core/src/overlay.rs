@@ -1,6 +1,6 @@
 //! Streamer overlay: the player's layouts, and the files OBS reads while a game runs (state\overlay).
-//! Files only: nothing listens on the network. Save data comes from mon-bridge's `summary` and `dex`, read from a
-//! copy of the save, never the save itself.
+//! Files only: nothing listens on the network. Save data comes from mon-bridge's `overlay` (else `summary`) and `dex`,
+//! read from a copy of the save, never the save itself.
 
 use crate::game_entry::GameEntry;
 use crate::save_info::SaveInfo;
@@ -9,9 +9,11 @@ use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-/// Each panel's key and its name in the launcher.
-pub const KINDS: [(&str, &str); 7] = [("game", "Now playing"), ("time", "Play time"), ("party", "Party"), ("badges", "Badges"), ("dex", "Pokedex"), ("trainer", "Trainer"), ("events", "Recent events")];
+/// Each panel's key and its name in the launcher. The first three are cut-outs: a frame, see-through inside.
+pub const KINDS: [(&str, &str); 11] = [("capture", "Game screen"), ("capture2", "Second screen"), ("cam", "Webcam"), ("party", "Party"), ("badges", "Badges"), ("stats", "Stats"), ("events", "Now playing and events"),
+    ("game", "Now playing"), ("time", "Play time"), ("dex", "Pokedex"), ("trainer", "Trainer")];
 pub fn kind_name(kind: &str) -> &'static str { KINDS.iter().find(|k| k.0 == kind).map_or("Panel", |k| k.1) }
+pub fn is_cutout(kind: &str) -> bool { matches!(kind, "capture" | "capture2" | "cam") }
 
 pub const PANEL_COLORS: [(&str, &str); 5] = [("Dark", "#1C1C1E"), ("Light", "#FFFFFF"), ("Navy", "#1B2A4A"), ("Plum", "#3A1F4D"), ("Forest", "#163A2B")];
 pub const TEXT_COLORS: [(&str, &str); 3] = [("White", "#FFFFFF"), ("Dark", "#1C1C1E"), ("Cream", "#FAF6E6")];
@@ -19,10 +21,21 @@ pub const TEXT_COLORS: [(&str, &str); 3] = [("White", "#FFFFFF"), ("Dark", "#1C1
 pub const ACCENT_COLORS: [(&str, &str); 8] = [("Game's color", ""), ("Red", "#E83E3A"), ("Orange", "#F08E1E"), ("Green", "#2EA44F"), ("Blue", "#287CE8"), ("Purple", "#7C54D6"), ("Teal", "#18A496"), ("Pink", "#E2488C")];
 pub const TEXT_SIZES: [(&str, i32); 4] = [("Small", 80), ("Medium", 100), ("Large", 125), ("Huge", 150)];
 pub const CANVASES: [(i32, i32); 3] = [(1920, 1080), (1280, 720), (2560, 1440)];
+/// "game": the running game's colors and a pattern in the spirit of its menus. "dark": plain, in the panel colors.
+pub const THEMES: [(&str, &str); 2] = [("Game's look", "game"), ("Plain dark", "dark")];
+/// The game screen's shape; "auto" follows the running game's console.
+pub const SHAPES: [(&str, &str); 6] = [("Auto", "auto"), ("Game Boy 10:9", "gb"), ("GBA 3:2", "gba"), ("DS 4:3", "ds"), ("3DS 5:3", "3ds"), ("Wide 16:9", "wide")];
+
+/// Width over height of the game screen (the top one on a DS or 3DS).
+pub fn aspect(shape: &str, console: &str) -> f32 {
+    let s = if shape == "auto" { match console { "Game Boy" | "Game Boy Color" => "gb", "Game Boy Advance" => "gba", "Nintendo DS" => "ds", "Nintendo 3DS" => "3ds", _ => "wide" } } else { shape };
+    match s { "gb" => 10.0 / 9.0, "gba" => 1.5, "ds" => 4.0 / 3.0, "3ds" => 5.0 / 3.0, _ => 16.0 / 9.0 }
+}
+pub fn two_screens(console: &str) -> bool { matches!(console, "Nintendo DS" | "Nintendo 3DS") }
 
 /// A panel's place and size, in percent of the canvas.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Panel { pub kind: String, pub show: bool, pub x: i32, pub y: i32, pub w: i32, pub h: i32 }
+pub struct Panel { pub kind: String, pub show: bool, pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layout {
@@ -35,47 +48,72 @@ pub struct Layout {
     /// Panel opacity and text size, in percent.
     pub opacity: i32,
     pub font: i32,
+    pub theme: String,
+    /// The theme's background fills the canvas around the cut-outs (only while a game screen is shown).
+    pub backdrop: bool,
+    pub shape: String,
     /// Drawn in this order, the last on top.
     pub panels: Vec<Panel>,
 }
 
-fn p(kind: &str, show: bool, x: i32, y: i32, w: i32, h: i32) -> Panel { Panel { kind: kind.into(), show, x, y, w, h } }
+/// A panel placed in pixels of a 1920 x 1080 canvas.
+fn px(kind: &str, show: bool, x: f32, y: f32, w: f32, h: f32) -> Panel { Panel { kind: kind.into(), show, x: x / 19.2, y: y / 10.8, w: w / 19.2, h: h / 10.8 } }
+fn r3(v: f32) -> f64 { (v as f64 * 1000.0).round() / 1000.0 }
 
 impl Layout {
-    pub fn standard() -> Layout {
-        Layout { name: "Standard".into(), width: 1920, height: 1080, panel: "#1C1C1E".into(), text: "#FFFFFF".into(), accent: String::new(), opacity: 80, font: 100,
-            panels: vec![p("game", true, 2, 2, 28, 9), p("time", true, 2, 12, 28, 11), p("trainer", false, 2, 24, 28, 8), p("events", true, 70, 2, 28, 22), p("badges", true, 2, 83, 18, 15), p("party", true, 21, 83, 58, 15), p("dex", true, 80, 83, 18, 15)] }
+    fn base(name: &str, panels: Vec<Panel>) -> Layout {
+        Layout { name: name.into(), width: 1920, height: 1080, panel: "#1C1C1E".into(), text: "#FFFFFF".into(), accent: String::new(), opacity: 100, font: 100, theme: "game".into(), backdrop: true, shape: "auto".into(), panels }
     }
-    pub fn sidebar() -> Layout {
-        Layout { name: "Sidebar".into(), panels: vec![p("game", true, 79, 2, 19, 9), p("time", true, 79, 12, 19, 10), p("trainer", true, 79, 23, 19, 7), p("badges", true, 79, 31, 19, 8), p("dex", true, 79, 40, 19, 9), p("party", true, 79, 50, 19, 36), p("events", true, 79, 87, 19, 11)], ..Layout::standard() }
+    /// Game screen top left, webcam, badges, stats and events in a column on the right, the party along the bottom.
+    pub fn bottom_bar() -> Layout {
+        Layout::base("Bottom bar", vec![px("capture", true, 24.0, 24.0, 1200.0, 900.0), px("capture2", false, 1248.0, 24.0, 648.0, 365.0), px("cam", true, 1248.0, 24.0, 648.0, 365.0),
+            px("badges", true, 1248.0, 405.0, 648.0, 150.0), px("stats", true, 1248.0, 571.0, 648.0, 90.0), px("events", true, 1248.0, 677.0, 648.0, 247.0), px("party", true, 24.0, 940.0, 1872.0, 116.0),
+            px("game", false, 1248.0, 677.0, 648.0, 100.0), px("time", false, 1248.0, 571.0, 316.0, 110.0), px("dex", false, 1580.0, 571.0, 316.0, 110.0), px("trainer", false, 1248.0, 800.0, 648.0, 100.0)])
+    }
+    /// Game screen on the left, everything else in one column on the right, the party as two by three cards.
+    pub fn side_column() -> Layout {
+        Layout::base("Side column", vec![px("capture", true, 24.0, 24.0, 1320.0, 1032.0), px("capture2", false, 1360.0, 24.0, 536.0, 302.0), px("cam", true, 1360.0, 24.0, 536.0, 302.0),
+            px("party", true, 1360.0, 342.0, 536.0, 380.0), px("badges", true, 1360.0, 738.0, 536.0, 70.0), px("stats", true, 1360.0, 824.0, 536.0, 80.0), px("events", true, 1360.0, 920.0, 536.0, 136.0),
+            px("game", false, 1360.0, 920.0, 536.0, 100.0), px("time", false, 1360.0, 824.0, 260.0, 110.0), px("dex", false, 1636.0, 824.0, 260.0, 110.0), px("trainer", false, 1360.0, 700.0, 536.0, 100.0)])
+    }
+    /// DS and 3DS: the bottom screen top left with badges, stats and webcam under it, the top screen big on the right.
+    pub fn dual_screen() -> Layout {
+        Layout::base("Dual screen", vec![px("capture", true, 696.0, 24.0, 1200.0, 810.0), px("capture2", true, 24.0, 24.0, 640.0, 480.0), px("cam", true, 104.0, 770.0, 480.0, 270.0),
+            px("badges", true, 24.0, 520.0, 640.0, 170.0), px("stats", true, 24.0, 700.0, 640.0, 60.0), px("events", true, 696.0, 848.0, 1200.0, 76.0), px("party", true, 696.0, 940.0, 1200.0, 116.0),
+            px("game", false, 24.0, 520.0, 640.0, 100.0), px("time", false, 24.0, 640.0, 310.0, 110.0), px("dex", false, 354.0, 640.0, 310.0, 110.0), px("trainer", false, 24.0, 760.0, 640.0, 100.0)])
     }
     pub fn panel_mut(&mut self, kind: &str) -> Option<&mut Panel> { self.panels.iter_mut().find(|p| p.kind == kind) }
     pub fn panel(&self, kind: &str) -> Option<&Panel> { self.panels.iter().find(|p| p.kind == kind) }
 
     pub fn to_json(&self) -> Value {
         json!({ "name": self.name, "width": self.width, "height": self.height, "panel": self.panel, "text": self.text, "accent": self.accent, "opacity": self.opacity, "font": self.font,
-            "panels": self.panels.iter().map(|p| json!({ "kind": p.kind, "show": p.show, "x": p.x, "y": p.y, "w": p.w, "h": p.h })).collect::<Vec<_>>() })
+            "theme": self.theme, "backdrop": self.backdrop, "shape": self.shape,
+            "panels": self.panels.iter().map(|p| json!({ "kind": p.kind, "show": p.show, "x": r3(p.x), "y": r3(p.y), "w": r3(p.w), "h": r3(p.h) })).collect::<Vec<_>>() })
     }
-    /// Anything missing or out of range takes the standard layout's value, and every panel is there once.
+    /// Anything missing or out of range takes the default layout's value, and every panel is there once. A layout
+    /// from before the backdrop existed keeps none, so it never covers a game.
     pub fn from_json(v: &Value) -> Option<Layout> {
-        let d = Layout::standard();
+        let d = Layout::bottom_bar();
         let s = |k: &str, def: &str| v.get(k).and_then(|x| x.as_str()).map_or(def.to_string(), String::from);
         let n = |o: &Value, k: &str, def: i32, lo: i32, hi: i32| o.get(k).and_then(|x| x.as_i64()).map_or(def, |x| (x as i32).clamp(lo, hi));
+        let f = |o: &Value, k: &str, def: f32, lo: f32, hi: f32| o.get(k).and_then(|x| x.as_f64()).map_or(def, |x| (x as f32).clamp(lo, hi));
         let name = s("name", "").trim().to_string();
         if name.is_empty() { return None; }
         let hex = |x: String, def: &str| if x.is_empty() || parse_hex(&x).is_some() { x } else { def.to_string() };
+        let one_of = |x: String, list: &[(&str, &str)], def: &str| if list.iter().any(|t| t.1 == x) { x } else { def.to_string() };
         let mut panels: Vec<Panel> = Vec::new();
         for o in v.get("panels").and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[]) {
             let kind = o.get("kind").and_then(|x| x.as_str()).unwrap_or("");
             let Some(def) = d.panel(kind) else { continue };
             if panels.iter().any(|q| q.kind == kind) { continue; }
-            let w = n(o, "w", def.w, 5, 100);
-            let h = n(o, "h", def.h, 5, 100);
-            panels.push(Panel { kind: kind.into(), show: o.get("show").and_then(|x| x.as_bool()).unwrap_or(def.show), x: n(o, "x", def.x, 0, 100 - w), y: n(o, "y", def.y, 0, 100 - h), w, h });
+            let w = f(o, "w", def.w, 5.0, 100.0);
+            let h = f(o, "h", def.h, 5.0, 100.0);
+            panels.push(Panel { kind: kind.into(), show: o.get("show").and_then(|x| x.as_bool()).unwrap_or(def.show), x: f(o, "x", def.x, 0.0, 100.0 - w), y: f(o, "y", def.y, 0.0, 100.0 - h), w, h });
         }
         for def in &d.panels { if !panels.iter().any(|q| q.kind == def.kind) { panels.push(Panel { show: false, ..def.clone() }); } }
         Some(Layout { name, width: n(v, "width", 1920, 320, 7680), height: n(v, "height", 1080, 180, 4320), panel: hex(s("panel", &d.panel), &d.panel), text: hex(s("text", &d.text), &d.text), accent: hex(s("accent", ""), ""),
-            opacity: n(v, "opacity", d.opacity, 0, 100), font: n(v, "font", d.font, 50, 200), panels })
+            opacity: n(v, "opacity", d.opacity, 0, 100), font: n(v, "font", d.font, 50, 200), theme: one_of(s("theme", "dark"), &THEMES, "dark"),
+            backdrop: v.get("backdrop").and_then(|x| x.as_bool()).unwrap_or(false), shape: one_of(s("shape", "auto"), &SHAPES, "auto"), panels })
     }
 }
 
@@ -88,12 +126,13 @@ pub fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
 }
 pub fn hex_of(r: u8, g: u8, b: u8) -> String { format!("#{:02X}{:02X}{:02X}", r, g, b) }
 
-/// The saved layouts and the one in use (state\overlay-layouts.json).
+/// The saved layouts, the one in use, and the one DS and 3DS games use instead ("" for the same one)
+/// (state\overlay-layouts.json).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Layouts { pub current: usize, pub all: Vec<Layout> }
+pub struct Layouts { pub current: usize, pub dual: String, pub all: Vec<Layout> }
 
 impl Layouts {
-    pub fn defaults() -> Layouts { Layouts { current: 0, all: vec![Layout::standard(), Layout::sidebar()] } }
+    pub fn defaults() -> Layouts { Layouts { current: 0, dual: "Dual screen".into(), all: vec![Layout::bottom_bar(), Layout::side_column(), Layout::dual_screen()] } }
     pub fn file() -> PathBuf { crate::config::state().join("overlay-layouts.json") }
     pub fn parse(text: &str) -> Layouts {
         let Ok(v) = serde_json::from_str::<Value>(text) else { return Layouts::defaults() };
@@ -103,15 +142,22 @@ impl Layouts {
         }
         if all.is_empty() { return Layouts::defaults(); }
         let cur = v.get("current").and_then(|x| x.as_str()).unwrap_or("");
-        Layouts { current: all.iter().position(|l| l.name == cur).unwrap_or(0), all }
+        let dual = v.get("dual").and_then(|x| x.as_str()).unwrap_or("");
+        let dual = all.iter().find(|l| l.name == dual).map_or(String::new(), |l| l.name.clone());
+        Layouts { current: all.iter().position(|l| l.name == cur).unwrap_or(0), dual, all }
     }
     pub fn load() -> Layouts { std::fs::read_to_string(Layouts::file()).map_or_else(|_| Layouts::defaults(), |t| Layouts::parse(&t)) }
     pub fn to_text(&self) -> String {
-        serde_json::to_string_pretty(&json!({ "current": self.cur().name, "layouts": self.all.iter().map(|l| l.to_json()).collect::<Vec<_>>() })).unwrap_or_default()
+        serde_json::to_string_pretty(&json!({ "current": self.cur().name, "dual": self.dual, "layouts": self.all.iter().map(|l| l.to_json()).collect::<Vec<_>>() })).unwrap_or_default()
     }
     pub fn save(&self) -> std::io::Result<()> { write_if_changed(&Layouts::file(), self.to_text().as_bytes()) }
     pub fn cur(&self) -> &Layout { &self.all[self.current.min(self.all.len() - 1)] }
     pub fn cur_mut(&mut self) -> &mut Layout { let i = self.current.min(self.all.len() - 1); &mut self.all[i] }
+    /// The layout a game on this console uses.
+    pub fn for_console(&self, console: &str) -> &Layout {
+        if two_screens(console) { if let Some(l) = self.all.iter().find(|l| !self.dual.is_empty() && l.name == self.dual) { return l; } }
+        self.cur()
+    }
     /// A name no other layout has: "<base>", "<base> 2", ...
     pub fn free_name(&self, base: &str) -> String {
         let taken = |n: &str| self.all.iter().any(|l| l.name.eq_ignore_ascii_case(n));
@@ -125,18 +171,25 @@ impl Layouts {
         self.all.push(l);
         self.current = self.all.len() - 1;
     }
-    /// False when it's the last one, or the name is empty or taken.
+    /// False when the name is empty or taken.
     pub fn rename(&mut self, name: &str) -> bool {
         let name = name.trim();
         if name.is_empty() || self.all.iter().enumerate().any(|(i, l)| i != self.current && l.name.eq_ignore_ascii_case(name)) { return false; }
+        if self.dual == self.cur().name { self.dual = name.to_string(); }
         self.cur_mut().name = name.to_string();
         true
     }
     pub fn delete_current(&mut self) -> bool {
         if self.all.len() < 2 { return false; }
-        self.all.remove(self.current.min(self.all.len() - 1));
+        let gone = self.all.remove(self.current.min(self.all.len() - 1));
+        if gone.name == self.dual { self.dual.clear(); }
         self.current = self.current.min(self.all.len() - 1);
         true
+    }
+    /// The next choice for DS and 3DS games: each layout, then the same one as the others.
+    pub fn next_dual(&mut self) {
+        let at = self.all.iter().position(|l| l.name == self.dual);
+        self.dual = match at { None => self.all[0].name.clone(), Some(i) if i + 1 < self.all.len() => self.all[i + 1].name.clone(), Some(_) => String::new() };
     }
 }
 
@@ -152,33 +205,76 @@ pub fn reorder(l: &mut Layout, kind: &str, by: i32) -> bool {
 pub const CORNERS: [&str; 4] = ["Top left", "Top right", "Bottom left", "Bottom right"];
 /// Puts a panel into a corner, 2% in from the edges.
 pub fn to_corner(pn: &mut Panel, corner: usize) {
-    pn.x = if corner.is_multiple_of(2) { 2 } else { 98 - pn.w };
-    pn.y = if corner < 2 { 2 } else { 98 - pn.h };
-    pn.x = pn.x.clamp(0, 100 - pn.w);
-    pn.y = pn.y.clamp(0, 100 - pn.h);
+    pn.x = if corner.is_multiple_of(2) { 2.0 } else { 98.0 - pn.w };
+    pn.y = if corner < 2 { 2.0 } else { 98.0 - pn.h };
+    pn.x = pn.x.clamp(0.0, 100.0 - pn.w);
+    pn.y = pn.y.clamp(0.0, 100.0 - pn.h);
 }
 /// Which corner a panel sits in, if any.
 pub fn corner_of(pn: &Panel) -> Option<usize> {
-    (0..4).find(|&c| { let mut q = pn.clone(); to_corner(&mut q, c); q.x == pn.x && q.y == pn.y })
+    (0..4).find(|&c| { let mut q = pn.clone(); to_corner(&mut q, c); (q.x - pn.x).abs() < 0.01 && (q.y - pn.y).abs() < 0.01 })
 }
 /// A slider's step on one of x, y, w, h: within the canvas, a size at least 5%, a place at least 1% (a slider at 0 reads Off).
 pub fn nudge(pn: &mut Panel, what: char, by: i32) {
+    let by = by as f32;
     match what {
-        'x' => pn.x = (pn.x + by).clamp((100 - pn.w).min(1), 100 - pn.w),
-        'y' => pn.y = (pn.y + by).clamp((100 - pn.h).min(1), 100 - pn.h),
-        'w' => { pn.w = (pn.w + by).clamp(5, 100); pn.x = pn.x.min(100 - pn.w); }
-        _ => { pn.h = (pn.h + by).clamp(5, 100); pn.y = pn.y.min(100 - pn.h); }
+        'x' => pn.x = (pn.x + by).clamp((100.0 - pn.w).min(1.0), 100.0 - pn.w),
+        'y' => pn.y = (pn.y + by).clamp((100.0 - pn.h).min(1.0), 100.0 - pn.h),
+        'w' => { pn.w = (pn.w + by).clamp(5.0, 100.0); pn.x = pn.x.min(100.0 - pn.w); }
+        _ => { pn.h = (pn.h + by).clamp(5.0, 100.0); pn.y = pn.y.min(100.0 - pn.h); }
     }
 }
 
 // ---------- what the overlay shows ----------
+/// A party Pokemon. `max_hp` 0: the save keeps no party stats (HP and status unknown).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Mon { pub name: String, pub level: i32, pub id: i32 }
+pub struct Mon { pub name: String, pub nick: String, pub level: i32, pub id: i32, pub shiny: bool, pub item: String, pub hp: i32, pub max_hp: i32, pub status: String }
+impl Mon {
+    pub fn shown_name(&self) -> &str { if self.nick.is_empty() { &self.name } else { &self.nick } }
+    /// Its key in the sprite cache.
+    pub fn sprite_key(&self) -> String { if self.shiny { format!("shiny/{}", self.id) } else { self.id.to_string() } }
+}
+
+/// One read of a save: mon-bridge's `overlay`, or `summary` (badge count only, party by name) where that isn't there.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SaveRead {
+    pub trainer: String,
+    pub hours: i32,
+    pub minutes: i32,
+    pub badges: i32,
+    /// -1 when only the count is known.
+    pub badge_mask: i64,
+    /// Badges the game has (0: none); -1 unknown.
+    pub badge_slots: i32,
+    pub caught: i32,
+    pub party: Vec<Mon>,
+}
+impl SaveRead {
+    pub fn from_info(i: &SaveInfo) -> SaveRead {
+        SaveRead { trainer: i.trainer.clone(), hours: i.hours, minutes: i.minutes, badges: i.badges, badge_mask: -1, badge_slots: -1, caught: i.caught, party: parse_party(&i.party, &|_| 0) }
+    }
+    /// mon-bridge `overlay`'s output.
+    pub fn from_bridge(out: &str) -> Option<SaveRead> {
+        let mut lines = out.lines().map(|l| l.trim_end_matches('\r'));
+        let f: Vec<&str> = lines.next()?.split('\t').collect();
+        if f.len() < 6 { return None; }
+        let mask: i64 = f[3].parse().ok()?;
+        let mut r = SaveRead { trainer: f[0].into(), hours: f[1].parse().ok()?, minutes: f[2].parse().ok()?, badges: if mask >= 0 { mask.count_ones() as i32 } else { -1 }, badge_mask: mask, badge_slots: f[4].parse().ok()?, caught: f[5].parse().ok()?, party: Vec::new() };
+        for l in lines {
+            let m: Vec<&str> = l.split('\t').collect();
+            if m.len() < 9 || r.party.len() >= 6 { continue; }
+            let num = |s: &str| s.trim().parse::<i32>().unwrap_or(0);
+            r.party.push(Mon { id: num(m[0]), name: m[1].into(), nick: m[2].into(), level: num(m[3]), shiny: m[4] == "1", item: m[5].into(), hp: num(m[6]), max_hp: num(m[7]), status: m[8].into() });
+        }
+        Some(r)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Data {
     pub game: String,
     pub game_id: String,
+    pub console: String,
     pub playing: bool,
     /// A save has been read (else only the game and session show).
     pub read: bool,
@@ -188,6 +284,8 @@ pub struct Data {
     /// Minutes in this session, from the launcher's clock.
     pub session: i64,
     pub badges: i32,
+    pub badge_mask: i64,
+    pub badge_slots: i32,
     pub caught: i32,
     pub seen: i32,
     pub party: Vec<Mon>,
@@ -197,15 +295,19 @@ pub struct Data {
     pub events: Vec<String>,
 }
 impl Default for Data {
-    fn default() -> Data { Data { game: String::new(), game_id: String::new(), playing: false, read: false, trainer: String::new(), hours: 0, minutes: 0, session: 0, badges: -1, caught: -1, seen: -1, party: Vec::new(), caught_ids: BTreeSet::new(), shiny_ids: BTreeSet::new(), events: Vec::new() } }
+    fn default() -> Data {
+        Data { game: String::new(), game_id: String::new(), console: String::new(), playing: false, read: false, trainer: String::new(), hours: 0, minutes: 0, session: 0, badges: -1, badge_mask: -1, badge_slots: -1,
+            caught: -1, seen: -1, party: Vec::new(), caught_ids: BTreeSet::new(), shiny_ids: BTreeSet::new(), events: Vec::new() }
+    }
 }
 pub const MAX_EVENTS: usize = 6;
 
 impl Data {
     /// What the layout editor shows before any game has been played with the overlay on.
     pub fn sample() -> Data {
-        Data { game: "Pokemon Red".into(), game_id: "red".into(), playing: true, read: true, trainer: "RED".into(), hours: 12, minutes: 34, session: 47, badges: 3, caught: 42, seen: 67,
-            party: [("Pikachu", 25, 25), ("Charmeleon", 24, 5), ("Pidgeotto", 22, 17), ("Geodude", 18, 74), ("Butterfree", 16, 12)].iter().map(|&(n, l, i)| Mon { name: n.into(), level: l, id: i }).collect(),
+        let m = |name: &str, nick: &str, level: i32, id: i32, hp: i32, max_hp: i32, status: &str, shiny: bool, item: &str| Mon { name: name.into(), nick: nick.into(), level, id, shiny, item: item.into(), hp, max_hp, status: status.into() };
+        Data { game: "Pokemon Red".into(), game_id: "red".into(), console: "Game Boy".into(), playing: true, read: true, trainer: "RED".into(), hours: 12, minutes: 34, session: 47, badges: 3, badge_mask: 0b111, badge_slots: 8, caught: 42, seen: 67,
+            party: vec![m("Pikachu", "SPARKY", 25, 25, 52, 58, "", false, ""), m("Charmeleon", "", 24, 5, 31, 71, "PSN", false, ""), m("Pidgeotto", "", 22, 17, 60, 64, "", true, ""), m("Geodude", "ROCKY", 18, 74, 0, 45, "", false, ""), m("Butterfree", "", 16, 12, 40, 49, "", false, "")],
             events: vec!["Caught Geodude".into(), "Badge 3 earned".into(), "Pikachu reached level 25".into()], ..Data::default() }
     }
     pub fn played(&self) -> String { format!("{}h {:02}m", self.hours, self.minutes) }
@@ -214,18 +316,32 @@ impl Data {
     pub fn dex_text(&self) -> String {
         match (self.caught >= 0, self.seen >= 0) { (true, true) => format!("Caught {}, seen {}", self.caught, self.seen), (true, false) => format!("Caught {}", self.caught), _ => "-".into() }
     }
+    /// The badge case: how many badges the game has (8, 16 with Kanto's, 0 where there are none), and which are earned.
+    pub fn badge_case(&self) -> (i32, i64) {
+        let slots = if self.badge_slots >= 0 { self.badge_slots } else {
+            match (self.console.as_str(), self.game_id.as_str()) {
+                ("Game Boy Color", _) | (_, "heartgold" | "soulsilver") => 16,
+                (_, "sun" | "moon" | "ultrasun" | "ultramoon") => 0,
+                _ => 8,
+            }
+        };
+        let mask = if self.badge_mask >= 0 { self.badge_mask } else if self.badges > 0 { (1i64 << self.badges.min(16)) - 1 } else { 0 };
+        (slots, mask)
+    }
     /// A save read: its numbers, party and Pokedex, and what changed since the last read as events.
-    pub fn apply(&mut self, info: &SaveInfo, dex: Option<&DexGame>, id_of: &dyn Fn(&str) -> i32, name_of: &dyn Fn(i32) -> String) {
+    pub fn apply(&mut self, r: &SaveRead, dex: Option<&DexGame>, id_of: &dyn Fn(&str) -> i32, name_of: &dyn Fn(i32) -> String) {
         let mut new = self.clone();
         new.read = true;
-        new.trainer = info.trainer.clone();
-        new.hours = info.hours;
-        new.minutes = info.minutes;
-        new.badges = info.badges;
-        new.party = parse_party(&info.party, id_of);
+        new.trainer = r.trainer.clone();
+        new.hours = r.hours;
+        new.minutes = r.minutes;
+        new.badges = r.badges;
+        new.badge_mask = r.badge_mask;
+        new.badge_slots = r.badge_slots;
+        new.party = r.party.iter().take(6).map(|m| { let mut m = m.clone(); if m.id <= 0 && m.name != "Egg" { m.id = id_of(&m.name); } m }).collect();
         match dex {
             Some(d) => { new.caught = d.caught.len() as i32; new.seen = d.seen.len() as i32; new.caught_ids = d.caught.clone(); new.shiny_ids = d.shiny.clone(); }
-            None => { new.caught = info.caught; new.seen = -1; }
+            None => { new.caught = r.caught; new.seen = -1; }
         }
         let mut ev = events_between(self, &new, name_of);
         ev.extend(self.events.iter().cloned());
@@ -240,8 +356,8 @@ pub fn parse_party(s: &str, id_of: &dyn Fn(&str) -> i32) -> Vec<Mon> {
     s.split(", ").filter(|x| !x.trim().is_empty()).map(|one| {
         let one = one.trim();
         match one.rsplit_once(' ').and_then(|(n, l)| l.parse::<i32>().ok().map(|l| (n, l))) {
-            Some((n, l)) => Mon { name: n.to_string(), level: l, id: id_of(n) },
-            None => Mon { name: one.to_string(), level: 0, id: id_of(one) },
+            Some((n, l)) => Mon { name: n.to_string(), level: l, id: id_of(n), ..Mon::default() },
+            None => Mon { name: one.to_string(), id: id_of(one), ..Mon::default() },
         }
     }).take(6).collect()
 }
@@ -258,8 +374,8 @@ pub fn events_between(old: &Data, new: &Data, name_of: &dyn Fn(i32) -> String) -
     let mut lvl = Vec::new();
     let mut left: Vec<&Mon> = old.party.iter().collect();
     for m in &new.party {
-        if let Some(i) = left.iter().position(|o| o.name == m.name) {
-            if m.level > left[i].level { lvl.push(format!("{} reached level {}", m.name, m.level)); }
+        if let Some(i) = left.iter().position(|o| o.name == m.name && o.nick == m.nick) {
+            if m.level > left[i].level { lvl.push(format!("{} reached level {}", m.shown_name(), m.level)); }
             left.remove(i);
         }
     }
@@ -286,16 +402,25 @@ pub fn save_file(g: &GameEntry) -> Option<PathBuf> {
     None
 }
 
+/// mon-bridge `overlay` on a save; None when it can't (an older mon-bridge, a save it can't read, nothing saved yet).
+pub fn bridge_read(file: &Path) -> Option<SaveRead> {
+    if !crate::config::mon_bridge().is_file() || crate::save_guard::is_blank(file) { return None; }
+    let (o, code) = crate::save_guard::bridge(&format!("overlay \"{}\"", file.display()));
+    if code != 0 { return None; }
+    SaveRead::from_bridge(&o)
+}
+
 /// Reads a save for the overlay from a copy in `work`, deleted after. None when it doesn't read (half written, empty).
-pub fn read_save(file: &Path, work: &Path) -> Option<(SaveInfo, Option<DexGame>)> {
+pub fn read_save(file: &Path, work: &Path) -> Option<(SaveRead, Option<DexGame>)> {
     std::fs::create_dir_all(work).ok()?;
     let ext = file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|| "sav".into());
+    let lua = ext.eq_ignore_ascii_case("lua");
     let copy = work.join(format!("{}.{}", crate::proc::new_guid(), ext));
     std::fs::copy(file, &copy).ok()?;
-    let info = crate::save_info::read_save_info(&copy);
-    let dex = if info.is_some() && !ext.eq_ignore_ascii_case("lua") { crate::saves::dex_of(&copy) } else { None };
+    let read = if lua { None } else { bridge_read(&copy) }.or_else(|| crate::save_info::read_save_info(&copy).map(|i| SaveRead::from_info(&i)));
+    let dex = if read.is_some() && !lua { crate::saves::dex_of(&copy) } else { None };
     let _ = std::fs::remove_file(&copy);
-    info.map(|i| (i, dex))
+    read.map(|r| (r, dex))
 }
 
 /// Species names from mon-bridge (`names`), by dex number; empty without mon-bridge.
@@ -334,31 +459,35 @@ pub fn write_if_changed(f: &Path, bytes: &[u8]) -> std::io::Result<()> {
 pub const EMPTY_PNG: [u8; 67] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
 
 pub fn to_json(d: &Data, layout: &str) -> Value {
+    let (slots, mask) = d.badge_case();
     json!({
-        "game": d.game, "gameId": d.game_id, "playing": d.playing, "saveRead": d.read, "trainer": d.trainer,
+        "game": d.game, "gameId": d.game_id, "console": d.console, "playing": d.playing, "saveRead": d.read, "trainer": d.trainer,
         "playTime": { "hours": d.hours, "minutes": d.minutes }, "sessionMinutes": d.session,
-        "badges": d.badges, "caught": d.caught, "seen": d.seen,
-        "party": d.party.iter().enumerate().map(|(i, m)| json!({ "name": m.name, "level": m.level, "dex": m.id, "sprite": format!("party-{}.png", i + 1) })).collect::<Vec<_>>(),
+        "badges": d.badges, "badgeSlots": slots, "badgesEarned": (0..slots).map(|i| mask >> i & 1 == 1).collect::<Vec<_>>(), "badgeMask": d.badge_mask, "caught": d.caught, "seen": d.seen,
+        "party": d.party.iter().enumerate().map(|(i, m)| json!({ "name": m.name, "nickname": m.nick, "level": m.level, "dex": m.id, "shiny": m.shiny, "item": m.item,
+            "hp": if m.max_hp > 0 { json!(m.hp) } else { Value::Null }, "maxHp": if m.max_hp > 0 { json!(m.max_hp) } else { Value::Null }, "status": m.status, "sprite": format!("party-{}.png", i + 1) })).collect::<Vec<_>>(),
         "events": d.events, "layout": layout,
     })
 }
 /// Reads the last overlay.json back (the editor's preview when no game runs).
 pub fn from_json(v: &Value) -> Option<Data> {
-    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let s = |o: &Value, k: &str| o.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
     let n = |o: &Value, k: &str, def: i64| o.get(k).and_then(|x| x.as_i64()).unwrap_or(def);
-    let game = s("game");
+    let game = s(v, "game");
     if game.is_empty() { return None; }
-    let party = v.get("party").and_then(|x| x.as_array()).map(|a| a.iter().map(|m| Mon { name: m.get("name").and_then(|x| x.as_str()).unwrap_or("").into(), level: n(m, "level", 0) as i32, id: n(m, "dex", 0) as i32 }).collect()).unwrap_or_default();
+    let party = v.get("party").and_then(|x| x.as_array()).map(|a| a.iter().map(|m| Mon { name: s(m, "name"), nick: s(m, "nickname"), level: n(m, "level", 0) as i32, id: n(m, "dex", 0) as i32,
+        shiny: m.get("shiny").and_then(|x| x.as_bool()).unwrap_or(false), item: s(m, "item"), hp: n(m, "hp", 0) as i32, max_hp: n(m, "maxHp", 0) as i32, status: s(m, "status") }).collect()).unwrap_or_default();
     let pt = v.get("playTime").cloned().unwrap_or(Value::Null);
-    Some(Data { game, game_id: s("gameId"), playing: v.get("playing").and_then(|x| x.as_bool()).unwrap_or(false), read: v.get("saveRead").and_then(|x| x.as_bool()).unwrap_or(false), trainer: s("trainer"),
-        hours: n(&pt, "hours", 0) as i32, minutes: n(&pt, "minutes", 0) as i32, session: n(v, "sessionMinutes", 0), badges: n(v, "badges", -1) as i32, caught: n(v, "caught", -1) as i32, seen: n(v, "seen", -1) as i32,
+    Some(Data { game, game_id: s(v, "gameId"), console: s(v, "console"), playing: v.get("playing").and_then(|x| x.as_bool()).unwrap_or(false), read: v.get("saveRead").and_then(|x| x.as_bool()).unwrap_or(false), trainer: s(v, "trainer"),
+        hours: n(&pt, "hours", 0) as i32, minutes: n(&pt, "minutes", 0) as i32, session: n(v, "sessionMinutes", 0), badges: n(v, "badges", -1) as i32, badge_mask: n(v, "badgeMask", -1), badge_slots: n(v, "badgeSlots", -1) as i32,
+        caught: n(v, "caught", -1) as i32, seen: n(v, "seen", -1) as i32,
         party, events: v.get("events").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|e| e.as_str().map(String::from)).collect()).unwrap_or_default(), ..Data::default() })
 }
 pub fn last_written() -> Option<Data> { std::fs::read_to_string(folder().join("overlay.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| from_json(&v)) }
 
 /// The text files, one value each, for OBS text sources.
 pub fn text_files(d: &Data) -> Vec<(&'static str, String)> {
-    let party = d.party.iter().map(|m| if m.level > 0 { format!("{} Lv. {}", m.name, m.level) } else { m.name.clone() }).collect::<Vec<_>>().join("\n");
+    let party = d.party.iter().map(|m| if m.level > 0 { format!("{} Lv. {}", m.shown_name(), m.level) } else { m.shown_name().to_string() }).collect::<Vec<_>>().join("\n");
     vec![("game.txt", d.game.clone()), ("trainer.txt", d.trainer.clone()), ("play-time.txt", if d.read { d.played() } else { String::new() }), ("session.txt", d.session_text()),
         ("badges.txt", if d.read { d.badges_text() } else { String::new() }), ("pokedex.txt", if d.read { d.dex_text() } else { String::new() }), ("party.txt", party), ("events.txt", d.events.join("\n"))]
 }
@@ -370,12 +499,12 @@ pub fn html(width: i32, height: i32) -> String {
 
 /// Every file but overlay.png: the JSON, the text files, party-1.png to party-6.png (copies from the sprite cache, an
 /// empty picture where nobody is), and overlay.html.
-pub fn write_files(dir: &Path, d: &Data, layout: &Layout, sprite: &dyn Fn(i32) -> Option<PathBuf>) -> std::io::Result<()> {
+pub fn write_files(dir: &Path, d: &Data, layout: &Layout, sprite: &dyn Fn(&Mon) -> Option<PathBuf>) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     write_if_changed(&dir.join("overlay.json"), serde_json::to_string_pretty(&to_json(d, &layout.name)).unwrap_or_default().as_bytes())?;
     for (name, text) in text_files(d) { write_if_changed(&dir.join(name), text.as_bytes())?; }
     for i in 0..6 {
-        let pic = d.party.get(i).filter(|m| m.id > 0).and_then(|m| sprite(m.id)).and_then(|f| std::fs::read(f).ok());
+        let pic = d.party.get(i).filter(|m| m.id > 0).and_then(sprite).and_then(|f| std::fs::read(f).ok());
         write_if_changed(&dir.join(format!("party-{}.png", i + 1)), pic.as_deref().unwrap_or(&EMPTY_PNG))?;
     }
     write_if_changed(&dir.join("overlay.html"), html(layout.width, layout.height).as_bytes())
@@ -389,41 +518,82 @@ mod tests {
     #[test]
     fn layouts_round_trip_and_fill_in() {
         let mut ls = Layouts::defaults();
+        assert_eq!(ls.all.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), vec!["Bottom bar", "Side column", "Dual screen"]);
         ls.add_copy();
-        assert_eq!(ls.cur().name, "Standard copy");
+        assert_eq!(ls.cur().name, "Bottom bar copy");
         assert!(ls.rename("Nuzlocke run"));
-        assert!(!ls.rename("standard"), "a name another layout has");
+        assert!(!ls.rename("bottom bar"), "a name another layout has");
         nudge(ls.cur_mut().panel_mut("party").unwrap(), 'w', 50);
-        assert_eq!(ls.cur().panel("party").unwrap().w, 100);
-        assert_eq!(ls.cur().panel("party").unwrap().x, 0, "kept on the canvas");
+        assert_eq!(ls.cur().panel("party").unwrap().w, 100.0);
+        assert_eq!(ls.cur().panel("party").unwrap().x, 0.0, "kept on the canvas");
         let back = Layouts::parse(&ls.to_text());
-        assert_eq!(back, ls);
-        // Bad values clamp, unknown panels drop, missing ones come back hidden, a bad color falls back.
-        let odd = Layouts::parse(r#"{"current":"x","layouts":[{"name":"x","opacity":400,"panel":"red","panels":[{"kind":"party","x":90,"w":30},{"kind":"radio"}]}]}"#);
+        assert_eq!(back.to_text(), ls.to_text());
+        assert_eq!((back.current, back.dual.as_str()), (3, "Dual screen"));
+        // Bad values clamp, unknown panels drop, missing ones come back hidden, a bad color falls back, and an old
+        // layout gets no backdrop.
+        let odd = Layouts::parse(r#"{"current":"x","layouts":[{"name":"x","opacity":400,"panel":"red","theme":"neon","panels":[{"kind":"party","x":90,"w":30},{"kind":"radio"}]}]}"#);
         let l = odd.cur();
-        assert_eq!((l.opacity, l.panel.as_str(), l.panels.len()), (100, "#1C1C1E", 7));
-        assert_eq!((l.panels[0].kind.as_str(), l.panels[0].x, l.panels[0].w), ("party", 70, 30));
-        assert!(!l.panel("game").unwrap().show);
+        assert_eq!((l.opacity, l.panel.as_str(), l.panels.len(), l.theme.as_str(), l.backdrop, odd.dual.as_str()), (100, "#1C1C1E", KINDS.len(), "dark", false, ""));
+        assert_eq!((l.panels[0].kind.as_str(), l.panels[0].x, l.panels[0].w), ("party", 70.0, 30.0));
+        assert!(!l.panel("capture").unwrap().show);
         assert_eq!(Layouts::parse("not json"), Layouts::defaults());
-        assert!(ls.delete_current() && ls.delete_current());
+        assert!(ls.delete_current() && ls.delete_current() && ls.delete_current());
         assert!(!ls.delete_current(), "the last one stays");
     }
 
     #[test]
+    fn ds_games_use_their_own_layout() {
+        let mut ls = Layouts::defaults();
+        assert_eq!(ls.for_console("Game Boy Advance").name, "Bottom bar");
+        assert_eq!(ls.for_console("Nintendo 3DS").name, "Dual screen");
+        ls.current = 2;
+        assert!(ls.rename("Two screens"));
+        assert_eq!(ls.dual, "Two screens", "follows a rename");
+        ls.next_dual();
+        assert_eq!(ls.dual, "");
+        assert_eq!(ls.for_console("Nintendo DS").name, "Two screens", "the one in use");
+        ls.next_dual();
+        assert_eq!(ls.dual, "Bottom bar");
+        ls.current = 0;
+        ls.delete_current();
+        assert_eq!(ls.dual, "", "deleted with its layout");
+        assert!((aspect("auto", "Game Boy") - 10.0 / 9.0).abs() < 1e-6 && aspect("auto", "Nintendo 3DS") == 5.0 / 3.0 && aspect("gba", "Nintendo 3DS") == 1.5);
+    }
+
+    #[test]
     fn panels_move_corner_and_order() {
-        let mut l = Layout::standard();
+        let mut l = Layout::bottom_bar();
         let pn = l.panel_mut("dex").unwrap();
         to_corner(pn, 0);
-        assert_eq!((pn.x, pn.y, corner_of(pn)), (2, 2, Some(0)));
+        assert_eq!((pn.x, pn.y, corner_of(pn)), (2.0, 2.0, Some(0)));
         to_corner(pn, 3);
-        assert_eq!((pn.x, pn.y), (80, 83));
+        assert_eq!(corner_of(pn), Some(3));
         nudge(pn, 'x', -5);
         assert_eq!(corner_of(pn), None);
-        assert!(reorder(&mut l, "game", 1));
-        assert_eq!(l.panels[1].kind, "game");
-        assert!(!reorder(&mut l, "time", -1), "already first");
+        assert!(reorder(&mut l, "capture", 1));
+        assert_eq!(l.panels[1].kind, "capture");
+        assert!(!reorder(&mut l, "capture2", -1), "already first");
         assert_eq!(parse_hex("#a0B1c2"), Some((160, 177, 194)));
         assert_eq!(parse_hex("12345"), None);
+    }
+
+    #[test]
+    fn bridge_output_reads() {
+        let out = "MAY\t12\t5\t5\t8\t40\r\n25\tPikachu\tSPARKY\t25\t1\tLight Ball\t52\t58\tPAR\n0\tEgg\t\t0\t0\t\t\t\t\n6\tCharizard\t\t50\t0\t\t\t\t\n";
+        let r = SaveRead::from_bridge(out).unwrap();
+        assert_eq!((r.trainer.as_str(), r.hours, r.minutes, r.badges, r.badge_mask, r.badge_slots, r.caught), ("MAY", 12, 5, 2, 5, 8, 40));
+        assert_eq!(r.party[0], Mon { name: "Pikachu".into(), nick: "SPARKY".into(), level: 25, id: 25, shiny: true, item: "Light Ball".into(), hp: 52, max_hp: 58, status: "PAR".into() });
+        assert_eq!((r.party[1].name.as_str(), r.party[1].id), ("Egg", 0));
+        assert_eq!((r.party[2].max_hp, r.party[2].status.as_str()), (0, ""), "no party stats");
+        assert!(SaveRead::from_bridge("usage: mon-bridge list").is_none());
+        let mut d = Data { game_id: "crystal".into(), console: "Game Boy Color".into(), ..Data::default() };
+        assert_eq!(d.badge_case(), (16, 0));
+        d.apply(&r, None, &|_| 0, &|i| i.to_string());
+        assert_eq!(d.badge_case(), (8, 5), "the save's own count wins");
+        d.badge_slots = -1;
+        d.badge_mask = -1;
+        d.badges = 3;
+        assert_eq!(d.badge_case(), (16, 7), "only a count: the first ones");
     }
 
     #[test]
@@ -436,11 +606,11 @@ mod tests {
         let names: HashMap<i32, &str> = [(16, "Pidgey"), (19, "Rattata"), (25, "Pikachu")].into_iter().collect();
         let name_of = |i: i32| names.get(&i).map_or(format!("#{}", i), |n| n.to_string());
         let mut d = Data { game_id: "red".into(), ..Data::default() };
-        let info = |badges: i32, party: &str| SaveInfo { trainer: "RED".into(), party: party.into(), hours: 1, minutes: 5, badges, caught: 9 };
+        let info = |badges: i32, party: &str| SaveRead::from_info(&SaveInfo { trainer: "RED".into(), party: party.into(), hours: 1, minutes: 5, badges, caught: 9 });
         let dex = |c: &[i32], s: &[i32]| DexGame { caught: c.iter().copied().collect(), seen: c.iter().copied().collect(), shiny: s.iter().copied().collect(), ..DexGame::default() };
         d.apply(&info(0, "Pikachu 12"), Some(&dex(&[1, 4, 7, 10, 13, 16, 19, 21, 23], &[])), &id_of, &name_of);
         assert!(d.events.is_empty(), "the first read is the start, not news");
-        assert_eq!((d.caught, d.seen, d.party.len()), (9, 9, 1));
+        assert_eq!((d.caught, d.seen, d.party.len(), d.party[0].id), (9, 9, 1, 25));
         d.apply(&info(2, "Pikachu 14, Pidgey 3"), Some(&dex(&[1, 4, 7, 10, 13, 16, 19, 21, 23, 25], &[25])), &id_of, &name_of);
         assert_eq!(d.events, vec!["Shiny Pikachu!", "Caught Pikachu", "10 Pokemon caught", "Badge 2 earned", "Badge 1 earned", "Pikachu reached level 14"]);
         d.apply(&info(2, "Pikachu 15"), None, &id_of, &name_of);
@@ -460,19 +630,20 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(&sprite_src, b"pic").unwrap();
         let s = sprite_src.clone();
-        write_files(&dir, &d, &Layout::standard(), &move |id| if id == 25 { Some(s.clone()) } else { None }).unwrap();
+        write_files(&dir, &d, &Layout::bottom_bar(), &move |m| if m.sprite_key() == "25" { Some(s.clone()) } else { None }).unwrap();
         assert_eq!(std::fs::read(dir.join("party-1.png")).unwrap(), b"pic");
         assert_eq!(std::fs::read(dir.join("party-6.png")).unwrap(), EMPTY_PNG);
-        assert_eq!(std::fs::read_to_string(dir.join("party.txt")).unwrap().lines().next(), Some("Pikachu Lv. 25"));
+        assert_eq!(std::fs::read_to_string(dir.join("party.txt")).unwrap().lines().next(), Some("SPARKY Lv. 25"));
         assert_eq!(std::fs::read_to_string(dir.join("badges.txt")).unwrap(), "3 badges");
         assert!(std::fs::read_to_string(dir.join("overlay.html")).unwrap().contains("width:1920px"));
         let v: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("overlay.json")).unwrap()).unwrap();
+        assert_eq!(v["badgesEarned"].as_array().unwrap().len(), 8);
         let back = from_json(&v).unwrap();
-        assert_eq!((back.party, back.events, back.caught, back.session), (d.party.clone(), d.events.clone(), 42, 47));
+        assert_eq!((back.party, back.events, back.caught, back.session, back.badge_mask), (d.party.clone(), d.events.clone(), 42, 47, 0b111));
         // Unchanged: not rewritten.
         let t = std::fs::metadata(dir.join("game.txt")).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(30));
-        write_files(&dir, &d, &Layout::standard(), &|_| None).unwrap();
+        write_files(&dir, &d, &Layout::bottom_bar(), &|_| None).unwrap();
         assert_eq!(std::fs::metadata(dir.join("game.txt")).unwrap().modified().unwrap(), t);
         assert!(!std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
         std::fs::remove_dir_all(&dir).unwrap();

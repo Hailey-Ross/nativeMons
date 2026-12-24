@@ -48,8 +48,10 @@ fn version() -> HashMap<String, String> {
     d
 }
 pub fn build() -> i32 { version().get("build").and_then(|v| v.trim().parse().ok()).unwrap_or(0) }
-fn installed() -> Option<String> { version().get("channel").cloned() }
-fn revision() -> String { version().get("revision").cloned().unwrap_or_default() }
+pub fn installed() -> Option<String> { version().get("channel").cloned() }
+pub fn revision() -> String { version().get("revision").cloned().unwrap_or_default() }
+/// version.txt's version= (as "0.0.9l").
+pub fn version_name() -> Option<String> { version().get("version").cloned().filter(|v| !v.is_empty()) }
 pub fn installed_label() -> String { label(&installed().unwrap_or_default(), build(), version().get("version").map(|s| s.as_str())) }
 pub fn channel() -> String {
     let c = config::read("update-channel.txt", "").trim().to_string();

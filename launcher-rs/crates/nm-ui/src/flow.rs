@@ -81,9 +81,19 @@ impl Launcher {
         let p = f(self.ctx(), self.dex.as_ref().unwrap());
         self.push(p);
     }
+    /// The top Pokedex page again (its filter or counting changed), the selection kept.
+    pub fn rebuild_dex_top(&mut self, f: impl FnOnce(&Ctx, &crate::dex::Dex) -> Page) {
+        let Some(d) = self.dex.as_ref() else { return };
+        let mut p = f(self.ctx(), d);
+        let sel = self.pages.last().map_or(0, |x| x.sel);
+        p.sel = sel.min(p.items.len() as i32 - 1).max(0);
+        self.pages.pop();
+        self.push(p);
+    }
     /// OpenCollection (the Pokedex is read at once here; the C# waits on a Busy card when it isn't ready).
     pub fn open_collection(&mut self) {
         if self.after_capture(|l| l.open_collection()) { return; }
+        nm_core::report::count("dex.open");
         self.push_dex(crate::dex::dex_home_page);
     }
     pub fn dex_shiny_of(&self, id: i32, only: Option<&str>) -> bool { self.dex.as_ref().is_some_and(|d| d.shiny(self.ctx(), id, only)) }
