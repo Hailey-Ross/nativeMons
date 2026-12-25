@@ -881,10 +881,15 @@ if (On 'window') {
     if ($wa.Width -ge 1000 -and $wa.Width -gt $wa.Height * 1.2) { $rows = $rows[0..11] + @($null) + $rows[12..($rows.Count - 1)] }
     # The Rust launcher has a Light mode row after Quick start (it logs each page's rows; the C# doesn't).
     if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Light mode:' -Quiet) { $rows = $rows[0..11] + @($null) + $rows[12..($rows.Count - 1)] }
-    # The Rust launcher's Button layout row (after Controls) and Pokedex while you play row (before Updates) flip settings.
-    function RowAt([string]$name) { for ($j = 0; $j -lt $rows.Count; $j++) { if ($rows[$j] -and $rows[$j][0] -eq $name) { return $j } }; -1 }
-    if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Button layout:' -Quiet) { $j = RowAt 'Controls'; $rows = $rows[0..$j] + @($null) + $rows[($j + 1)..($rows.Count - 1)] }
-    if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Pokedex while you play:' -Quiet) { $j = RowAt 'Updates'; $rows = $rows[0..($j - 1)] + @($null) + $rows[$j..($rows.Count - 1)] }
+    # The Rust launcher logs each page's rows: there each row is found by name, so new rows can't shift the walk.
+    $logged = @(Select-String -LiteralPath $pagesLog -Pattern '^\d+ items 0: Fulldex \| ' -ErrorAction SilentlyContinue) | Select-Object -Last 1
+    if ($logged) {
+      $visit = @{ 'Fulldex' = @('Fulldex settings','Fulldex$'); 'Gen1Recomp' = @('Gen1Recomp settings','Gen1Recomp$'); 'Export saves' = @('Export saves','Export saves'); 'Game options' = @('Game options','Game options$'); 'Wallpapers' = @('Wallpapers','Wallpapers$'); 'Controls' = @('Controls','Controls$'); 'Screenshots' = @('Screenshots','Screenshots$'); 'Updates' = @('Updates','Updates$'); 'Credits' = @('Credits','Credits$'); 'Last session' = @('Last session','Last session$') }
+      $names = @(($logged.Line -replace '^\d+ items ', '') -split ' \| ' | ForEach-Object { ($_ -replace '^\d+: ', '') -replace ':.*$', '' })
+      $rows = @($names | ForEach-Object { if ($visit.ContainsKey($_)) { ,$visit[$_] } else { $null } })
+      $missing = @($visit.Keys | Where-Object { $names -notcontains $_ })
+      if ($missing.Count) { T window 'Settings has every row it should' $false "missing: $($missing -join ', ')"; $script:lost = $true }
+    }
     # Once a step has gone wrong, no more keys: a press on the wrong screen could start a game.
     for ($i = 0; $i -lt $rows.Count -and -not $script:lost; $i++) { if ($rows[$i]) { Visit $rows[$i][0] $rows[$i][1] 3 }; if ($i -lt $rows.Count - 1 -and -not $script:lost) { [StableWin]::Key($h,$D) } }
     [StableWin]::Key($h,$B); T window 'back on the home screen' (WaitPage '^1\|nativeMons' 10) "$(Now)"
