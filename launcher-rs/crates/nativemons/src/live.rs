@@ -633,7 +633,27 @@ pub fn run_headless(seconds: f32) -> i32 {
     impl nm_core::proc::Spawner for Refuse {
         fn start(&mut self, psi: &nm_core::proc::StartInfo) -> std::io::Result<Box<dyn nm_core::proc::RunningJob>> { Err(std::io::Error::other(format!("headless: {} not started", psi.program.display()))) }
     }
-    struct Headless { t0: Instant, limit: f32, shown: bool, pos: (i32, i32), quit: bool }
+    /// NATIVEMONS_TEST_RECORD=<folder>: the window's picture at 30 frames a second as numbered PNGs, for the README's GIFs.
+    struct Recorder { last: Vec<u32>, size: (i32, i32), n: u32, tx: Option<std::sync::mpsc::Sender<(u32, nm_draw::Bitmap)>>, done: Option<std::thread::JoinHandle<()>> }
+    impl Recorder {
+        fn from_env() -> Option<Recorder> {
+            let dir = std::path::PathBuf::from(std::env::var("NATIVEMONS_TEST_RECORD").ok()?);
+            std::fs::create_dir_all(&dir).ok()?;
+            let (tx, rx) = std::sync::mpsc::channel::<(u32, nm_draw::Bitmap)>();
+            let done = std::thread::spawn(move || { for (n, b) in rx { let _ = b.save_png(&dir.join(format!("{:05}.png", n))); } });
+            Some(Recorder { last: Vec::new(), size: (0, 0), n: 0, tx: Some(tx), done: Some(done) })
+        }
+        fn tick(&mut self, since: f32) {
+            if self.last.is_empty() { return; }
+            while (self.n as f32) / 30.0 <= since {
+                let b = nm_draw::Bitmap { width: self.size.0, height: self.size.1, data: self.last.clone() };
+                if let Some(tx) = &self.tx { let _ = tx.send((self.n, b)); }
+                self.n += 1;
+            }
+        }
+        fn finish(&mut self) { self.tx = None; if let Some(d) = self.done.take() { let _ = d.join(); } }
+    }
+    struct Headless { t0: Instant, limit: f32, shown: bool, pos: (i32, i32), quit: bool, rec: Option<Recorder>, rec_t0: Option<Instant> }
     impl Surface for Headless {
         fn events(&mut self) -> Vec<nm_platform::input::Event> { if !self.quit && self.t0.elapsed().as_secs_f32() >= self.limit { self.quit = true; return vec![nm_platform::input::Event::Quit]; } Vec::new() }
         fn pad(&self) -> u16 { 0 }
@@ -644,14 +664,19 @@ pub fn run_headless(seconds: f32) -> i32 {
         fn set_position(&mut self, x: i32, y: i32) { self.pos = (x, y); }
         fn set_bounds(&mut self, x: i32, y: i32, _w: i32, _h: i32) { self.pos = (x, y); }
         fn set_outline(&mut self, _x: i32, _w: i32, _h: i32, _r: f32) {}
-        fn present(&mut self, _p: &[u32], _w: i32, _h: i32) {}
+        fn present(&mut self, p: &[u32], w: i32, h: i32) {
+            if let Some(r) = self.rec.as_mut() { r.last = p.to_vec(); r.size = (w, h); self.rec_t0.get_or_insert_with(Instant::now); }
+        }
         fn show(&mut self) { self.shown = true; }
         fn hide(&mut self) { self.shown = false; }
         fn minimize(&mut self) {}
         fn begin_drag(&mut self) {}
         fn set_hand(&mut self, _on: bool) {}
         fn open_url(&mut self, _u: &str) {}
-        fn delay(&mut self, s: f32) { std::thread::sleep(Duration::from_secs_f32(s.max(0.0))); }
+        fn delay(&mut self, s: f32) {
+            std::thread::sleep(Duration::from_secs_f32(s.max(0.0)));
+            if let (Some(r), Some(t0)) = (self.rec.as_mut(), self.rec_t0) { r.tick(t0.elapsed().as_secs_f32()); }
+        }
     }
     // Monitor 3's place as the window test uses it (1920x1080 right of the primary, taskbar below).
     let (area, screen) = (Rect { x: 1920, y: 0, w: 1920, h: 1040 }, Rect { x: 1920, y: 0, w: 1920, h: 1080 });
@@ -664,11 +689,12 @@ pub fn run_headless(seconds: f32) -> i32 {
     nm_ui::sprites::set_live(true);
     l.light = nm_ui::light::effective(nm_ui::light::read(), false);
     l.start_up();
-    let mut win = Headless { t0: Instant::now(), limit: seconds, shown: false, pos, quit: false };
+    let mut win = Headless { t0: Instant::now(), limit: seconds, shown: false, pos, quit: false, rec: Recorder::from_env(), rec_t0: None };
     let mut tlog = LiveLog::from_env();
     tlog.line(&format!("headless window {} {} {} {}", pos.0, pos.1, w, h));
     let place = Place { area, screen, light_auto: false, headless: true };
     let exit = run_loop(&mut l, &mut win, &place, &mut tlog, None, (w, h), ScriptedInput::from_env());
+    if let Some(r) = win.rec.as_mut() { r.finish(); }
     tlog.line(&format!("exit {:?}", exit));
     0
 }

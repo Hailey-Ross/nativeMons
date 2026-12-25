@@ -8,7 +8,7 @@ $env:MSBUILDDISABLENODEREUSE = '1'
 
 $loveVersion = '11.5'
 $fulldexRelease = 'v1.9.3'
-$platinumRelease = 'v0.2.9'
+$platinumRelease = 'v0.3.1'
 $nativeplatRelease = 'windows-f46edf396'
 $zakuroRelease = 'windows-6c52c97d3'
 

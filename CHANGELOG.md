@@ -2,6 +2,12 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## 0.1.0a
+
+- Platinum PC port v0.3.1: mods (LayeredFS) and shader packs, better shadows and transparency, and the edges of backgrounds fixed at high resolutions. Your save carries over: a DS save continues on it, and the save it writes passes the launcher's check.
+- Preparing a Game Boy game for Gen1Recomp now checks that Gen1Recomp really finished. If its window was closed partway, the launcher used to call the game prepared and then quietly stop sharing its save; now it says the game couldn't be prepared, and your ROM isn't changed.
+- New previews in the guides: Settings, Nuzlocke and randomized runs, and a Pokémon's entry in the Pokédex.
+
 ## 0.1.0
 
 - Randomized runs of the games Gen1Recomp plays (a game's page, Randomize; Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, FireRed, LeafGreen and Emerald): new wild Pokémon (each area its own, or one swap everywhere, fishing included), trainers' teams, starters and gift Pokémon, types and evolutions, picked from a seed you can type or share, legendaries kept out unless you let them in. A run is a new save of the game with a Gen1Recomp save slot of its own; your ROM and your other saves aren't changed, and you switch between them on the Saves page. Nothing in the game is rewritten: the launcher makes a small Gen1Recomp mod for the run and puts it in only while that save plays. Pokémon you meet once, TMs and abilities stay as they are, and so do Gold, Silver and Crystal's Pokémon in trees, under rocks and the roaming ones, and Ruby, Sapphire and Emerald's starter. Move Pokémon, Open in OpenHome and save sharing between engines are off for the run until you mark it finished, and the run plays only on Gen1Recomp.

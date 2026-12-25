@@ -516,7 +516,7 @@ pub fn prepare_now(g: &GameEntry, workers: i32) -> bool {
     psi.set_env("POKEPORT_IMPORT_ROM", &rom.path);
     // Below whatever the player has open, so a video or game they're running keeps its CPU.
     psi.below_normal = true;
-    matches!(proc::run(&psi, 300), Ok(f) if f.code == Some(0))
+    matches!(proc::run(&psi, 300), Ok(f) if f.code == Some(0)) && engines::gen1_ready(g.gen1.as_deref().unwrap_or(""))
 }
 /// Copies byte for byte: the file is already in cartridge format. (message, ok)
 pub fn export_save(g: &GameEntry, checkpoint: bool, out_folder: &str, backup: Option<&str>) -> (String, bool) {

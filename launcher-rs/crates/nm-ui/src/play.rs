@@ -370,12 +370,15 @@ impl Launcher {
         if !self.jobs.dry_run && self.hooks.replay { self.todo("Import"); return; }
         let rom = match nm_core::engines::PlainPath::new(g.gen1_rom.as_deref().unwrap_or("")) { Ok(r) => r, Err(e) => { self.show_text_back("Could not prepare", &e.to_string(), None, None); return; } };
         let psi = pp::gen1_import_start(&rom.path);
-        let (id, title) = (g.id.clone(), g.title.clone());
+        let (id, title, version) = (g.id.clone(), g.title.clone(), g.gen1.clone().unwrap_or_default());
         self.run_job(&format!("Preparing {}", g.title), psi, false, Box::new(move |l, code| {
             drop(rom);
             if code != 0 { l.show_log(&format!("Could not prepare {}", title), "Your ROM was not changed.", None); return; }
-            if let Some(i) = l.game_index(&id) { if let Some(c) = l.ctx.as_mut() { c.lib.games[i].imported = true; } }
-            match then { Some(t) => t(l), None => l.show_text_back("Ready", &format!("{} is prepared.", title), None, None) }
+            l.busy(&format!("Preparing {}", title.clone()), move || Ok(nm_core::engines::gen1_ready(&version)), move |l, r| {
+                if !matches!(r, Ok(true)) { l.show_log(&format!("Could not prepare {}", title), "Gen1Recomp stopped before it finished. Your ROM was not changed.", None); return; }
+                if let Some(i) = l.game_index(&id) { if let Some(c) = l.ctx.as_mut() { c.lib.games[i].imported = true; } }
+                match then { Some(t) => t(l), None => l.show_text_back("Ready", &format!("{} is prepared.", title), None, None) }
+            });
         }));
     }
     fn quick_start(&self) -> bool { config::read("quick-start.txt", "on").trim() != "off" }

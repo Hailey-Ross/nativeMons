@@ -4,6 +4,9 @@
 
 Tracking a Nuzlocke run, and playing a game randomized from a seed.
 
+<p align="center"><img src="../assets/runs-preview.gif" alt="Platinum's page in the launcher, its Nuzlocke page with the Classic and Hardcore presets, and its Randomize page with a seed and the wild Pokémon, trainers, types, abilities and evolutions options." width="360"></p>
+
+
 ## Nuzlocke runs
 
 **Nuzlocke** on a game's page tracks a run with rules you keep: catch only the first Pokémon in each area, and a

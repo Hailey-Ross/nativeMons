@@ -5,6 +5,9 @@
 Game options, quick start, Discord status, updates, controls and button layout, the Pokédex while you play, the
 streamer overlay, the companion, crash reports, and everything else on the Settings page.
 
+<p align="center"><img src="../assets/settings-preview.gif" alt="The Settings page scrolling from the engines down to light mode, Discord status, the streamer overlay, the companion, the Pokédex while you play and crash logs." width="360"></p>
+
+
 ## Game options
 
 **Game options** set volume, music, sound effects, fullscreen, widescreen, smooth scaling, text speed, battle scene,

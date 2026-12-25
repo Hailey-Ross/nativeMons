@@ -128,6 +128,11 @@ pub fn gen1_cli(command: &str) -> Option<String> {
     }
 }
 
+/// Whether Gen1Recomp has this version prepared. An import whose window was closed still exits 0, half done.
+pub fn gen1_ready(version: &str) -> bool {
+    gen1_cli("games").is_some_and(|t| t.lines().any(|r| { let f: Vec<&str> = r.trim_end_matches('\r').split('\t').collect(); f.len() >= 3 && f[0] == version && f[2] == "yes" }))
+}
+
 /// A replay's answer for Gen1Recomp's command line (test_hooks::gen1), never run.
 fn gen1_stub(psi: &StartInfo) -> Option<(String, i32)> {
     if psi.program != config::love() { return None; }

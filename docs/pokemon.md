@@ -30,6 +30,9 @@ separately. The launcher only reads the game's species list and saves, and never
 
 **A caught Pokémon's entry** shows its picture, category, types, height, weight, base stats, abilities, and the
 description from a game you caught it in, plus every game that has it.
+
+<p align="center"><img src="../assets/dex-entry-preview.gif" alt="The Pokédex, the Kanto list, and Charmander's entry: its picture, type, size, description, base stats as in Crystal, and the games it was caught or seen in." width="360"></p>
+
 - Types, base stats and abilities are shown as that game's generation had them (from PKHeX's tables): Clefairy is
   Normal in Crystal, Generation 1 has one Special stat, and abilities start with Generation 3.
 - A badge for each game you have it in, in that game's colors, with a star where it's shiny.

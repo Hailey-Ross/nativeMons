@@ -179,6 +179,8 @@ public static class StableWin {
   public static Win[] Windows(int[] ids) {
     var r = new System.Collections.Generic.List<Win>();
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (Array.IndexOf(ids, (int)p) < 0 || !IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+      // Background jobs (Gen1Recomp's imports, picture captures) open far off-screen and hide: never a game window.
+      RECT wr; if (GetWindowRect(h, out wr) && wr.L <= -20000) return true;
       var s = new System.Text.StringBuilder(512); GetWindowText(h, s, 512); if (s.Length > 0) r.Add(new Win { Id = (int)p, MainWindowHandle = h, MainWindowTitle = s.ToString() }); return true; }, IntPtr.Zero);
     return r.ToArray();
   }
@@ -769,7 +771,7 @@ if (On 'sync') {
       try { $q.PriorityClass = $Priority } catch { }
       while (((Get-Date) - $w).TotalSeconds -lt 420 -and -not $q.HasExited -and -not $shown) { Start-Sleep 1; $gp = @(GameProcs | ForEach-Object { $_.Id }); Lower $gp; ToTestScreen $gp 0; $shown = @([StableWin]::Windows([int[]]$gp)) | Select-Object -First 1 }
       T sync "${g}: prepared for Gen1Recomp" ([bool]$shown)
-      Start-Sleep 5; if ($shown) { [void]$shown.CloseMainWindow() }; if (-not $q.WaitForExit(40000)) { try { $q.Kill() } catch { } }; ClearGames
+      Start-Sleep 5; if ($shown) { [void]$shown.CloseMainWindow() }; if (-not $q.WaitForExit(40000)) { $script:prepKilled = $true; try { $q.Kill() } catch { } }; ClearGames
     }
     # A fresh result each time: a run that is killed or writes nothing must not read as the last run's answer.
     # Each run's test events too, so the checks below can see what it did in which order.
@@ -782,6 +784,19 @@ if (On 'sync') {
     }
     $one = Sync1
     T sync "${g}: first sync completes" ($one -in 'level','changed') "$one"
+    # A sync that wrote no events never looked at the saves. Record why, so a skipped sync explains itself.
+    if (-not $script:syncRuns[-1].Events.Count) {
+      $gd = "$st\gen1recomp"; $diag = "$Report\sync-diag.txt"
+      $psi = New-Object Diagnostics.ProcessStartInfo "$app\love\love.exe", "`"$app\engines\gen1recomp`""; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.WorkingDirectory = "$app\engines\gen1recomp"; $psi.RedirectStandardOutput = $true
+      foreach ($kv in @{ NATIVEMONS_CLI = 'games'; POKEPORT_IDENTITY = 'nativemons-portable'; NATIVEMONS_DATA_DIR = $gd; POKEPORT_NO_DISCORD = '1' }.GetEnumerator()) { $psi.EnvironmentVariables[$kv.Key] = $kv.Value }
+      $gp = [Diagnostics.Process]::Start($psi); $rows = $gp.StandardOutput.ReadToEnd(); [void]$gp.WaitForExit(60000)
+      $row = @($rows -split "`n" | Where-Object { $_ -match "^$g`t" }) | Select-Object -First 1
+      $lines = @("time $(Get-Date -Format 'HH:mm:ss')", "setup launcher killed: $([bool]$script:prepKilled)", "games row: $row", "marker: $(Test-Path "$gd\$g\rom-cache.complete")",
+        "data folder: $(Test-Path $gd); part folder: $(Test-Path "$gd.part")", "runs: $((Get-ChildItem "$st\runs", "$st\gb-runs" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')",
+        "still running: $((@(GameProcs) | ForEach-Object { "$($_.ProcessName) $($_.Id)" }) -join ', ')", "files:") + @(Get-ChildItem "$gd\$g" -Force -ErrorAction SilentlyContinue | ForEach-Object { "  $($_.Name) $($_.LastWriteTime.ToString('HH:mm:ss'))" })
+      Set-Content $diag $lines
+      T sync "${g}: the first sync looked at the saves (it wrote its events)" $false ("skipped; " + (($lines[1..4]) -join '; '))
+    }
     # Without this, a game that isn't sharing at all would pass every check below.
     T sync "${g}: its save really is shared between the engines" (Test-Path $record) $(if (-not (Test-Path $record)) { 'no sync record: the checks below would prove nothing' })
     $two = Sync1
