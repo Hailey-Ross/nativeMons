@@ -26,8 +26,9 @@ chmod +x "$work/appimagetool"
 
 app="$work/AppDir"
 mkdir -p "$app"
+# The package at the top, laid out as in the zips (recomplauncher.json beside the launcher).
 # Hard links when the package is on the same disk, a copy otherwise.
-cp -al "$pkg" "$app/nativeMons" 2>/dev/null || { rm -rf "$app/nativeMons"; cp -a "$pkg" "$app/nativeMons"; }
+cp -al "$pkg/." "$app/" 2>/dev/null || { rm -rf "$app"; mkdir -p "$app"; cp -a "$pkg/." "$app/"; }
 cp "$here/AppRun" "$app/AppRun" && chmod +x "$app/AppRun"
 cp "$here/nativemons.desktop" "$app/nativemons.desktop"
 cp "$repo/assets/logo.png" "$app/nativemons.png"

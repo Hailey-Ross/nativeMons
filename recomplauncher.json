@@ -1,0 +1,25 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "nativeMons",
+  "repo": "Hailey-Ross/nativeMons",
+  "start": {
+    "program": ["NativeMonsLauncher.exe", "nativeMons-linux-x64.AppImage", "NativeMonsLauncher"],
+    "opens": "launcher"
+  },
+  "saves": [
+    "{install}/engines/fulldex/saves",
+    "{install}/state/gen1recomp/saves",
+    "{install}/state/3ds/saves",
+    "{install}/engines/nativeplat/userdata/saves",
+    "{install}/engines/pokeplatinum/save.bin",
+    "{install}/state/saves"
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "minimum": {
+      "os": "Windows 10 or 11 (64-bit), or Linux (64-bit)"
+    },
+    "notes": "nativeMons asks for the folders that hold your own game dumps the first time it starts, and finds your games there. Play with a controller, keyboard or mouse."
+  }
+}

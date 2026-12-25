@@ -2,6 +2,11 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- RecompLauncher and Quiver can install nativeMons: each release carries a `recomplauncher.json` beside the launcher. They install and update it from its releases, start it, and back up its saves. Started by them, or installed by winget, nativeMons leaves updates to them.
+- Linux: the AppImage's files sit at its top, as in the zips. Unpacked into a folder you can write to, it runs from there and copies nothing to `~/.local/share`.
+
 ## 0.1.0b
 
 - Streamer overlay: a much larger preview on the overlay pages, with a small description box that scrolls slowly when its text is long.

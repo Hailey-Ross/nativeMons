@@ -42,6 +42,9 @@ alone. Back up that folder to keep your saves.
 The launcher's own updates (the Updates page) update the copy; the AppImage file stays as it was, and starting the
 same AppImage again doesn't undo the update.
 
+Unpacked into a folder you can write to (`--appimage-extract`, or by RecompLauncher), it copies nothing and keeps
+everything in that folder instead.
+
 ### Adding it to Steam
 
 To start it from Game Mode, add it to Steam as a non-Steam game:

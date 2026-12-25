@@ -87,8 +87,16 @@ fn parse(text: &str) -> Result<Release, String> {
     };
     Ok(Release { channel: s("channel"), revision: s("revision"), version: s("version"), package, sha256, build })
 }
+/// Installed by RecompLauncher, Quiver or winget, which install every release themselves.
+pub fn managed() -> bool { std::env::var("RECOMPLAUNCHER").is_ok_and(|v| v.trim() == "1") || winget_folder(&config::here()) }
+/// winget's portable packages: <root>\WinGet\Packages\<package id>_<source>.
+fn winget_folder(here: &Path) -> bool {
+    let parts: Vec<String> = here.components().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect();
+    parts.iter().any(|p| p.starts_with("haileyross.nativemons_")) || parts.windows(2).any(|w| w[0] == "winget" && w[1] == "packages")
+}
 /// None when all is well, or why it couldn't look.
 pub fn check() -> Option<String> {
+    if managed() { set_latest(None); return None; }
     let r = net::download_string(&format!("{}{}/release.json", base(), channel()), None).and_then(|t| parse(&t));
     let mut l = LATEST.lock().unwrap();
     match r {
@@ -187,6 +195,13 @@ pub fn apply(report: &mut dyn FnMut(&str, f32)) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn winget_installs_are_left_to_winget() {
+        use std::path::Path;
+        assert!(super::winget_folder(Path::new("C:/Users/a/AppData/Local/Microsoft/WinGet/Packages/HaileyRoss.nativeMons_Microsoft.Winget.Source_8wekyb3d8bbwe/nativeMons")));
+        assert!(super::winget_folder(Path::new("D:/Apps/HaileyRoss.nativeMons_Microsoft.Winget.Source_8wekyb3d8bbwe/nativeMons")));
+        assert!(!super::winget_folder(Path::new("K:/Games/nativeMons")));
+    }
     #[test]
     fn labels_as_the_csharp() {
         // A bare dev exe (no version.txt): "nativeMons build 0", as Updater.InstalledLabel gives.

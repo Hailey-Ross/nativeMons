@@ -401,6 +401,10 @@ impl Launcher {
             let channel = Item::new(&format!("Get updates from: {}", chosen), "", true).icon('\u{E895}').info(&format!("Stable is the tested build. Dev gets every change first, and may have more problems. Select to switch to {}.", u::name(other)))
                 .run(move |l| { u::choose(other); l.pages.pop(); l.open_updates(); });
             let mut p = Page::new("Updates");
+            if u::managed() {
+                p.body = Some(format!("This copy is {}.\n\nThe program that installed nativeMons (RecompLauncher, Quiver or winget) installs its updates, so the launcher doesn't look for them itself.", here));
+                l.push(p); return;
+            }
             if problem.is_some() || e.is_some() {
                 p.body = Some(format!("This copy is {}.\n\nCouldn't look for updates on {}. {}", here, chosen, e.or(problem).unwrap_or_default()));
                 p.items.push(channel); l.push(p); return;

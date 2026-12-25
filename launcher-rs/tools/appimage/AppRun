@@ -1,8 +1,16 @@
 #!/bin/sh
-# The AppImage's mount is read only, and the launcher keeps state/, emulators/ and games/ beside itself while the
-# engines save in their own folders. So it runs from a copy in the user's data folder, refreshed when the AppImage is new.
+# The launcher keeps state/, emulators/ and games/ beside itself while the engines save in their own folders.
+# Unpacked into a folder it can write (RecompLauncher unpacks it that way, without APPIMAGE), it runs where it is.
+# From the AppImage's read-only mount it runs from a copy in the user's data folder, refreshed when the AppImage is new.
 set -eu
-src="$(dirname "$(readlink -f "$0")")/nativeMons"
+src="$(dirname "$(readlink -f "$0")")"
+
+# LOVE's own AppRun (love/AppRun) would take the AppImage's APPDIR as its folder.
+if [ -z "${APPIMAGE:-}" ] && [ -w "$src" ]; then
+    unset APPDIR ARGV0
+    exec "$src/NativeMonsLauncher" "$@"
+fi
+
 dest="${NATIVEMONS_APPIMAGE_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/nativeMons}"
 mark="$dest/.appimage-version"
 
@@ -23,6 +31,5 @@ if ! refresh; then
 fi
 exec 9>&-
 
-# LOVE's own AppRun (love/AppRun) would take the AppImage's APPDIR as its folder.
 unset APPDIR APPIMAGE ARGV0
 exec "$dest/NativeMonsLauncher" "$@"

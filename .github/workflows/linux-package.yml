@@ -70,7 +70,7 @@ jobs:
       - name: The launcher
         run: |
           mkdir -p "$PKG/fonts" "$PKG/licenses"
-          cp launcher/games.json "$PKG/"
+          cp launcher/games.json recomplauncher.json "$PKG/"
           cp launcher/fonts/* "$PKG/fonts/"
           cargo build --release --locked --manifest-path launcher-rs/Cargo.toml -p nativemons --features shipped
           cp launcher-rs/target/release/nativemons "$PKG/NativeMonsLauncher"
@@ -228,7 +228,7 @@ jobs:
           for p in assets/launcher assets/labels src/import/LauncherView.lua src/import/RomImporter.lua src/mods/LauncherMods.lua; do
             [ ! -e "engines/gen1recomp/$p" ] || { echo "Removed launcher file in the package: $p"; exit 1; }
           done
-          for p in NativeMonsLauncher games.json love/AppRun engines/gen1recomp/main.lua engines/fulldex/pokemon-ds-wide \
+          for p in NativeMonsLauncher games.json recomplauncher.json love/AppRun engines/gen1recomp/main.lua engines/fulldex/pokemon-ds-wide \
             engines/pokeplatinum/main engines/nativeplat/nativeplat engines/gbawide/gbawide tools/mon-bridge/mon-bridge \
             tools/openhome/node tools/openhome/convert.cjs tools/openhome/pkm_rs_bg.wasm tools/mgba/mgba_libretro.so \
             fonts/NotoSansSymbols2-Regular.ttf fonts/DejaVuSans.ttf licenses/rust-crates.txt; do
@@ -269,7 +269,13 @@ jobs:
           copy="$HOME/.local/share/nativeMons"
           [ -x "$copy/NativeMonsLauncher" ] && [ -d "$copy/state" ] && cmp "$copy/.appimage-version" nativeMons/version.txt
           ls "$copy" "$copy/state"
-          rm -rf "$HOME" nativeMons-linux-x64.AppImage
+          rm -rf "$copy"
+          # Unpacked as RecompLauncher unpacks it (no APPIMAGE), it runs where it is and copies nothing.
+          ./nativeMons-linux-x64.AppImage --appimage-extract >/dev/null
+          [ -f squashfs-root/recomplauncher.json ] && [ -x squashfs-root/NativeMonsLauncher ]
+          (cd "$RUNNER_TEMP" && env -u APPIMAGE RECOMPLAUNCHER=1 timeout 300 "$GITHUB_WORKSPACE/squashfs-root/AppRun" --live-headless 5)
+          [ -d squashfs-root/state ] && [ ! -e "$copy" ]
+          rm -rf "$HOME" nativeMons-linux-x64.AppImage squashfs-root
 
       # The launcher installs Azahar's pinned AppImage as a player's would (download, checksum, unpack), then removes it.
       - name: 3DS emulator install

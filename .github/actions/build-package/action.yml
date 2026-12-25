@@ -18,6 +18,7 @@ runs:
       run: |
         New-Item -ItemType Directory -Force dist\nativeMons\fonts | Out-Null
         Copy-Item launcher\games.json dist\nativeMons
+        Copy-Item recomplauncher.json dist\nativeMons
         Copy-Item launcher\fonts\* dist\nativeMons\fonts
 
     - name: Rust toolchain
