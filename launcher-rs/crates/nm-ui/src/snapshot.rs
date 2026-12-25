@@ -101,10 +101,12 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
             push.push(p);
         }
         "controls" => push.push(controls_page()),
-        // The streamer overlay's pages; overlaypanel:<panel> (party, game, ...) is one panel's page.
+        // The streamer overlay's pages; overlaypanel:<panel> (party, game, ...) is one panel's page, overlay:<row> a row chosen.
         "overlay" | "overlaypanels" | "overlaypanel" | "overlaycolors" => {
             use crate::stream_overlay::*;
-            push.push(overlay_page(c));
+            let mut p = overlay_page(c);
+            if s == "overlay" { if let Some(i) = preview_id.as_deref().and_then(|v| v.parse::<i32>().ok()) { p.sel = i; } }
+            push.push(p);
             match s {
                 "overlaypanels" => push.push(panels_page(c)),
                 "overlaypanel" => { push.push(panels_page(c)); push.push(panel_page(c, preview_id.as_deref().unwrap_or("party"))); }

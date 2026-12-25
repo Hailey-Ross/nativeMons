@@ -107,6 +107,9 @@ pub struct Launcher {
     pub spinning: bool,
     /// The side panel plays a game's intro: Poll keeps redrawing at its rate.
     pub panel_intro: bool,
+    /// The overlay editor's description box: what it shows and when that started, for its slow scroll.
+    pub note_key: String,
+    pub note_t0: f32,
     pub current_theme: Option<Theme>,
     pub ctx: Option<crate::pages::Ctx>,
     pub bounce_arm: bool,
@@ -295,6 +298,8 @@ impl Launcher {
             scrolling: false,
             spinning: false,
             panel_intro: false,
+            note_key: String::new(),
+            note_t0: 0.0,
             current_theme: None,
             ctx: None,
             bounce_arm: false,
@@ -1163,11 +1168,28 @@ impl Launcher {
         self.w(g, &p.title, &tf, PHONE_TEXT, RectangleF::new(m, y, title_area.width, title_area.height), Near, Center, false);
         y += title_area.height + hf * 0.012;
         if p.dex_id > 0 { self.render_dex_entry(g, p, w, h, m, y, bottom, t, th); return; }
+        // The streamer overlay editor: a large preview, the rows, and a small description box that scrolls by itself.
+        let mut ov_note: Option<RectangleF> = None;
+        let mut ov_list_w: Option<f32> = None;
         if let Some(pic) = p.wall.overlay.clone() {
             // The streamer overlay over a dark stand-in for the game, as OBS lays it over the real one.
             let aspect = pic.height as f32 / pic.width.max(1) as f32;
-            let ph = ((wf - 2.0 * m) * aspect).min((bottom - y) * 0.4);
-            let c = RectangleF::new((wf - ph / aspect) / 2.0, y, ph / aspect, ph);
+            let note_h = self.fonts.small.height() as f32 * if wf > hf * 1.25 { 5.2 } else { 4.2 } + hf * 0.03;
+            let gap_y = hf * 0.016;
+            let c = if wf > hf * 1.25 {
+                let gap_x = wf * 0.025;
+                let lw = (wf - 2.0 * m) * 0.36;
+                let (rx, rw) = (m + lw + gap_x, wf - 2.0 * m - lw - gap_x);
+                let ph = (rw * aspect).min(bottom - y - note_h - gap_y);
+                let c = RectangleF::new(rx + (rw - ph / aspect) / 2.0, y, ph / aspect, ph);
+                ov_note = Some(RectangleF::new(rx, c.bottom() + gap_y, rw, bottom - c.bottom() - gap_y));
+                ov_list_w = Some(lw);
+                c
+            } else {
+                let ph = ((wf - 2.0 * m) * aspect).min((bottom - y - note_h) * 0.5);
+                ov_note = Some(RectangleF::new(m, bottom - note_h, wf - 2.0 * m, note_h));
+                RectangleF::new((wf - ph / aspect) / 2.0, y, ph / aspect, ph)
+            };
             let path = round(c, wf * 0.02);
             g.fill_path(&lin(c, Color::rgb(58, 66, 84), Color::rgb(24, 28, 38), 90.0), &path);
             let st = g.save();
@@ -1175,7 +1197,7 @@ impl Launcher {
             g.draw_image_hq_bilinear_shared(&pic, c);
             g.restore(st);
             g.draw_path(&Pen::new(PHONE_LINE, 2.0), &path);
-            y = c.bottom() + hf * 0.016;
+            if ov_list_w.is_none() { y = c.bottom() + gap_y; }
         }
         let rad = wf * 0.04;
         let body_f = self.fonts.body.clone();
@@ -1227,14 +1249,16 @@ impl Launcher {
         let note_x = m + wf * 0.02;
         let note_w = width - wf * 0.04;
         // Wide: the list a column on the left, the chosen option shown large on the right.
-        let side = p.body.is_none() && wf > hf * 1.25;
+        let side = p.body.is_none() && wf > hf * 1.25 && ov_note.is_none();
         let mut panel = RectangleF::EMPTY;
         if side {
             let gap_x = wf * 0.025;
             width = (wf - 2.0 * m) * 0.46;
             panel = RectangleF::new(m + width + gap_x, y + row_h_for(h) * 0.06, wf - 2.0 * m - width - gap_x, bottom - y - row_h_for(h) * 0.12);
         }
-        if p.body.is_none() && !side {
+        if let Some(lw) = ov_list_w { width = lw; }
+        if let Some(nb) = ov_note { if ov_list_w.is_none() { foot_h = bottom - nb.y + hf * 0.016; } }
+        if p.body.is_none() && !side && ov_note.is_none() {
             if !note.is_empty() { foot_h += g.measure_string_w(&note, &small, note_w as i32).height + hf * 0.006; }
             for rec in &chosen.records { foot_h += g.measure_string_w(&rec.replace(": ", ":  "), &small, note_w as i32).height + hf * 0.002; }
             foot_h = (foot_h + hf * 0.012).min((bottom - y) * 0.34);
@@ -1282,6 +1306,7 @@ impl Launcher {
             let bar_y = group.y + (group.height - bar_h) * p.scroll_row / (p.items.len() as i32 - fit) as f32;
             g.fill_path(&solid(Color::from_argb(120, 120, 120, 128)), &round(RectangleF::new(group.right() - bar_w * 1.2, bar_y, bar_w, bar_h), bar_w / 2.0));
         }
+        if let Some(nb) = ov_note { self.note_box(g, &chosen, nb, h, accent_c, t); return; }
         if side { let gid = chosen.game_id.clone().or_else(|| p.game_id.clone()); self.detail_panel(g, &chosen, gid.as_deref(), panel, h, accent_c, t); return; }
         if p.body.is_some() { return; }
         let mut fy = list_bottom + hf * 0.01;
@@ -1297,6 +1322,39 @@ impl Launcher {
             self.w(g, &rec, &small, PHONE_SUB, RectangleF::new(note_x, fy, note_w, rh + 1.0), Near, Near, true);
             fy += rh + hf * 0.002;
         }
+    }
+
+    /// A small box with the chosen row's name and description. Text that doesn't fit scrolls up slowly, waits, and starts over.
+    fn note_box(&mut self, g: &mut Graphics, it: &Item, r: RectangleF, h: i32, accent_c: Color, t: f32) {
+        let hf = h as f32;
+        g.fill_path(&solid(PHONE_ROW), &round(r, hf * 0.022));
+        let pad = hf * 0.02;
+        let (name, value) = it.text.split_once(": ").unwrap_or((it.text.as_str(), ""));
+        let head = self.fonts.small_bold.clone();
+        let hh = head.height() as f32 * 1.2;
+        let inner_w = r.width - 2.0 * pad;
+        self.w(g, name, &head, PHONE_TEXT, RectangleF::new(r.x + pad, r.y + pad, inner_w, hh), Near, Center, false);
+        if !value.is_empty() { self.w(g, value, &head, accent_c, RectangleF::new(r.x + pad, r.y + pad, inner_w, hh), Far, Center, false); }
+        let text = if it.info.is_empty() { it.hint.clone() } else { it.info.clone() };
+        let small = self.fonts.small.clone();
+        let area = RectangleF::new(r.x + pad, r.y + pad + hh + hf * 0.006, inner_w, r.height - 2.0 * pad - hh - hf * 0.006);
+        if area.height <= 1.0 || text.is_empty() { return; }
+        let whole = g.measure_string_w(&text, &small, area.width as i32).height + 2.0;
+        let key = format!("{}\u{1}{}", it.text, text);
+        if key != self.note_key { self.note_key = key; self.note_t0 = t; }
+        let over = whole - area.height;
+        let mut off = 0.0;
+        if over > 0.5 {
+            let speed = small.height() as f32 * 0.5;
+            let (wait, run) = (2.5, over / speed);
+            let e = (t - self.note_t0).max(0.0) % (wait + run + wait);
+            off = ((e - wait) / run).clamp(0.0, 1.0) * over;
+            self.spinning = true;
+        }
+        let st = g.save();
+        g.set_clip_rect(area);
+        self.w(g, &text, &small, PHONE_SUB, RectangleF::new(area.x, area.y - off, area.width, whole), Near, Near, true);
+        g.restore(st);
     }
 
     fn list_row(&mut self, g: &mut Graphics, it: &Item, sel: bool, r: RectangleF, line: bool, h: i32, accent_c: Color, _th: &Theme) {

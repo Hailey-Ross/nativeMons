@@ -158,12 +158,7 @@ pub fn render(l: &Layout, d: &Data, th: &Theme, out: (i32, i32), mark: Option<&s
     let mut waiting = false;
     for pn in &l.panels {
         let r = rect_of(pn, w, h);
-        if pn.show {
-            match cut.iter().find(|c| c.0 == pn.kind) {
-                Some((_, hole)) => frame(&mut g, &p, &pn.kind, *hole, hint),
-                None => waiting |= draw_panel(&mut g, &pn.kind, d, r, &p),
-            }
-        }
+        if pn.show { waiting |= draw_one(&mut g, &p, &pn.kind, d, r, cut.iter().find(|c| c.0 == pn.kind).map(|c| c.1), hint); }
         if mark == Some(pn.kind.as_str()) {
             let mut pen = Pen::new(p.accent, (4.0 * p.k).max(2.0));
             if !pn.show { pen.dash_style = DashStyle::Dot; }
@@ -171,6 +166,35 @@ pub fn render(l: &Layout, d: &Data, th: &Theme, out: (i32, i32), mark: Option<&s
         }
     }
     (g.bmp, waiting)
+}
+/// One panel at `r`: a cut-out's frame around its hole, else the panel itself.
+fn draw_one(g: &mut Graphics, p: &Pal, kind: &str, d: &Data, r: RectangleF, hole: Option<RectangleF>, hint: bool) -> bool {
+    match hole { Some(h) => { frame(g, p, kind, h, hint); false } None => draw_panel(g, kind, d, r, p) }
+}
+
+/// A panel's own picture on the canvas in whole pixels (x, y, width, height): its box, with room around it for what's
+/// drawn past its edges (a cut-out's frame, party sprites over the cards' tops).
+pub fn panel_box(l: &Layout, pn: &ov::Panel) -> (i32, i32, i32, i32) {
+    let r = rect_of(pn, l.width as f32, l.height as f32);
+    let k = l.width as f32 / 1920.0;
+    let reach = if pn.kind == "party" { party_grid(r, k).3 * 0.15 } else { 0.0 };
+    let m = (12.0 * k).max(reach).ceil();
+    let (x0, y0) = ((r.x - m).floor(), (r.y - m).floor());
+    (x0 as i32, y0 as i32, ((r.right() + m).ceil() - x0) as i32, ((r.bottom() + m).ceil() - y0) as i32)
+}
+/// One panel drawn as in the whole layout at its canvas size, on its own and see-through around it (a cut-out: its
+/// frame only). The bool: a sprite is still on its way.
+pub fn render_panel(l: &Layout, d: &Data, th: &Theme, kind: &str) -> Option<(Bitmap, bool)> {
+    let pn = l.panel(kind)?;
+    let (w, h) = (l.width as f32, l.height as f32);
+    let p = Pal::new(l, th, &d.console, w);
+    let (x0, y0, bw, bh) = panel_box(l, pn);
+    let at = |r: RectangleF| rr(r.x - x0 as f32, r.y - y0 as f32, r.width, r.height);
+    let hole = holes(l, d, w, h).into_iter().find(|c| c.0 == kind).map(|c| at(c.1));
+    let mut g = Graphics::new(Bitmap::new(bw, bh));
+    g.smoothing_mode = SmoothingMode::AntiAlias;
+    let waiting = draw_one(&mut g, &p, kind, d, at(rect_of(pn, w, h)), hole, false);
+    Some((g.bmp, waiting))
 }
 
 /// A cut-out's border, just outside the see-through part, with corner marks.
@@ -279,12 +303,15 @@ fn egg(g: &mut Graphics, r: RectangleF) {
     }
 }
 
-/// Six cards: a row when wide, a column when tall, else two by three.
-fn draw_party(g: &mut Graphics, d: &Data, b: RectangleF, p: &Pal) -> bool {
+/// Six cards: a row when wide, a column when tall, else two by three. (columns, gap, card width, card height)
+fn party_grid(b: RectangleF, k: f32) -> (usize, f32, f32, f32) {
     let aspect = b.width / b.height.max(1.0);
     let (cols, rows) = if aspect > 4.0 { (6, 1) } else if aspect < 0.45 { (1, 6) } else if aspect > 1.8 { (3, 2) } else { (2, 3) };
-    let gap = (if rows == 1 { 14.0 } else { 12.0 }) * p.k;
-    let (cw, ch) = ((b.width - gap * (cols - 1) as f32) / cols as f32, (b.height - gap * (rows - 1) as f32) / rows as f32);
+    let gap = (if rows == 1 { 14.0 } else { 12.0 }) * k;
+    (cols, gap, (b.width - gap * (cols - 1) as f32) / cols as f32, (b.height - gap * (rows - 1) as f32) / rows as f32)
+}
+fn draw_party(g: &mut Graphics, d: &Data, b: RectangleF, p: &Pal) -> bool {
+    let (cols, gap, cw, ch) = party_grid(b, p.k);
     let mut waiting = false;
     for i in 0..6 {
         let c = rr(b.x + (i % cols) as f32 * (cw + gap), b.y + (i / cols) as f32 * (ch + gap), cw, ch);
@@ -593,13 +620,18 @@ fn write_run(r: &mut Run) {
     let _ = ov::write_files(&dir, &r.data, &layout, &|m| crate::sprites::cached(&m.sprite_key()));
     // A Nuzlocke run's counts, graveyard and encounters, for OBS text sources (empty without a run).
     for (name, text) in nm_core::runs::overlay_files(&r.game_id) { let _ = ov::write_if_changed(&dir.join(name), text.as_bytes()); }
-    let (bmp, waiting) = render(&layout, &r.data, &r.theme, (layout.width, layout.height), None, false);
-    r.waiting = waiting;
+    let (bmp, mut waiting) = render(&layout, &r.data, &r.theme, (layout.width, layout.height), None, false);
     let tmp = dir.join("overlay.png.part");
     if bmp.save_png(&tmp).is_ok() && std::fs::rename(&tmp, dir.join("overlay.png")).is_err() {
         let _ = std::fs::copy(&tmp, dir.join("overlay.png"));
         let _ = std::fs::remove_file(&tmp);
     }
+    let _ = ov::write_panels(&dir, &layout, &mut |pn| {
+        let (b, w) = render_panel(&layout, &r.data, &r.theme, &pn.kind)?;
+        waiting |= w;
+        Some((b.encode_png().ok()?, b.width, b.height))
+    });
+    r.waiting = waiting;
     r.written = key;
 }
 
@@ -649,7 +681,7 @@ pub fn overlay_page(_c: &Ctx) -> Page {
         .run(|l| edit(l, |ls| { let c = ls.cur_mut(); c.backdrop = !c.backdrop; }, overlay_page)));
     p.items.push(Item::new(&format!("Game screen: {}", name_in(&ov::SHAPES, &shape.as_str())), "", true).icon('\u{E740}').info("The game screen's shape, fitted into its box. Auto follows the console of the game you play. Select for the next one.")
         .run(move |l| edit(l, |ls| { let i = cycle(&ov::SHAPES, &shape.as_str()); ls.cur_mut().shape = ov::SHAPES[i].1.into(); }, overlay_page)));
-    p.items.push(Item::new(&format!("DS and 3DS games: {}", if ls.dual.is_empty() { "Same layout" } else { ls.dual.as_str() }), "", true).icon('\u{E8A9}').info("The layout used while a DS or 3DS game runs, with room for both screens. Select for the next one.")
+    p.items.push(Item::new(&format!("DS and 3DS: {}", if ls.dual.is_empty() { "Same layout" } else { ls.dual.as_str() }), "", true).icon('\u{E8A9}').info("The layout used while a DS or 3DS game runs, with room for both screens. Select for the next one.")
         .run(|l| edit(l, Layouts::next_dual, overlay_page)));
     p.items.push(Item::new(&format!("Colors: {}", name_in(&ov::PANEL_COLORS, &l.panel.as_str())), "", true).icon('\u{E790}').info("Panel and text colors for the Plain dark theme, the accent color, how see-through the overlay is, and the text size.").run(|l| l.push_with(style_page)));
     let (cw, ch) = (l.width, l.height);
@@ -666,14 +698,14 @@ pub fn overlay_page(_c: &Ctx) -> Page {
     }));
     p.items.push(Item::new("Delete layout", if n > 1 { "" } else { "Your only layout stays." }, n > 1).icon('\u{E74D}').info(&format!("Removes \"{}\". The others stay.", l.name)).run(|l| edit(l, |ls| { ls.delete_current(); }, overlay_page)));
     let dir = ov::folder();
-    p.items.push(Item::new("Open the overlay folder", "", true).icon('\u{E8B7}').info(&format!("{}\n\noverlay.png is the whole layout, see-through where nothing is drawn. overlay.html shows it and picks up each change. There's a text file for each value, and party-1.png to party-6.png.", dir.display())).run(move |l| {
+    p.items.push(Item::new("Open the overlay folder", "", true).icon('\u{E8B7}').info(&format!("{}\n\noverlay.png is the whole layout, see-through where nothing is drawn. overlay.html shows it and picks up each change.\n\nThe panels folder has each shown panel on its own, to place and size as its own OBS source: party.png and party.html, badges.png and badges.html, and so on. Each panel's page in Panels gives its size.\n\nThere's a text file for each value, and party-1.png to party-6.png.", dir.display())).run(move |l| {
         let _ = std::fs::create_dir_all(&dir);
         l.effects.push(crate::input::Effect::OpenFolder(dir.to_string_lossy().into_owned()));
     }));
     p.items.push(Item::new("How to show it in OBS", "", true).icon('\u{E946}').info("Steps for adding the overlay to OBS.").run(|l| l.show_text("Show it in OBS", OBS_STEPS)));
     p
 }
-pub const OBS_STEPS: &str = "1. Turn on Streamer overlay in Settings, then play a game. The files appear in the overlay folder (Open the overlay folder).\n\n2. In OBS, add a Browser source, check Local file, and choose overlay.html. Set its width and height to the size on the Streamer overlay page.\n\nOr add an Image source and choose overlay.png.\n\nPut it above your game capture and webcam, and place those in the see-through boxes: the game screen box takes the shape set on the Streamer overlay page.\n\n3. To build your own design instead, use Text sources that read game.txt, party.txt, badges.txt and the others, and Image sources for party-1.png to party-6.png.\n\nThe party, badges and Pokedex change after each save in the game. Play time counts this session as you play. Nothing is sent anywhere: the overlay is only files on this PC.";
+pub const OBS_STEPS: &str = "1. Turn on Streamer overlay in Settings, then play a game. The files appear in the overlay folder (Open the overlay folder).\n\n2. The whole layout as one source: in OBS, add a Browser source, check Local file, and choose overlay.html. Set its width and height to the size on the Streamer overlay page.\n\nOr add an Image source and choose overlay.png.\n\nPut it above your game capture and webcam, and place those in the see-through boxes: the game screen box takes the shape set on the Streamer overlay page.\n\n3. Or each panel as its own source, placed and sized as you like: in the panels folder inside the overlay folder, add a Browser source for each panel you want (party.html, badges.html, ...), check Local file, and set its width and height to the size on that panel's page in Panels. An Image source with the panel's .png works too.\n\nThe Game screen, Second screen and Webcam panels are frames, see-through inside: put them above your game capture or webcam.\n\n4. To build your own design instead, use Text sources that read game.txt, party.txt, badges.txt and the others, and Image sources for party-1.png to party-6.png.\n\nThe party, badges and Pokedex change after each save in the game. Play time counts this session as you play. Nothing is sent anywhere: the overlay is only files on this PC.";
 
 pub fn panels_page(_c: &Ctx) -> Page {
     let l = Layouts::load().cur().clone();
@@ -710,7 +742,9 @@ pub fn panel_page(_c: &Ctx, kind: &str) -> Page {
     let k = kind.to_string();
     let again = move |k: String| move |c: &Ctx| panel_page(c, &k);
     let k1 = k.clone();
-    p.items.push(Item::new(&format!("Show: {}", if pn.show { "On" } else { "Off" }), "", true).icon('\u{E7B3}').info("Whether this part is on the overlay.")
+    let (_, _, pw, ph) = panel_box(&l, &pn);
+    p.items.push(Item::new(&format!("Show: {}", if pn.show { "On" } else { "Off" }), "", true).icon('\u{E7B3}')
+        .info(&format!("Whether this part is on the overlay.\n\nOn its own it's {k}.png and {k}.html in the panels folder, {} x {} pixels: give its OBS source that size.", pw, ph, k = kind))
         .run(move |l| edit(l, |ls| if let Some(x) = ls.cur_mut().panel_mut(&k1) { x.show = !x.show; }, again(k1.clone()))));
     p.items.push(slider("Left", pn.x, kind, 'x'));
     p.items.push(slider("Top", pn.y, kind, 'y'));
@@ -835,5 +869,39 @@ mod tests {
         let gb = Data { console: "Game Boy".into(), ..d.clone() };
         let r = holes(&l, &gb, 1920.0, 1080.0)[0].1;
         assert!((r.width / r.height - 10.0 / 9.0).abs() < 0.01 && (r.height - 900.0).abs() < 0.5, "{:?}", r);
+    }
+    #[test]
+    fn panels_draw_on_their_own() {
+        let l = Layout { width: 960, height: 540, backdrop: false, ..Layout::bottom_bar() };
+        // The box: the panel's pixels with room around it, more for the party's sprites.
+        let bx = |kind: &str| panel_box(&l, l.panel(kind).unwrap());
+        let (bx0, by0, bw, bh) = bx("badges");
+        assert!((617..=618).contains(&bx0) && (195..=196).contains(&by0) && bx0 + bw >= 954 && by0 + bh >= 284 && bw <= 338 && bh <= 90, "624,202.5 324x75 plus 6: {:?}", bx("badges"));
+        let (_, py, _, ph) = bx("party");
+        assert!(py <= 470 - 9 && ph >= 58 + 18, "{} {}", py, ph);
+        if std::env::var("NATIVEMONS_FONTS_DIR").is_err() { eprintln!("skipped drawing: NATIVEMONS_FONTS_DIR not set"); return; }
+        let mut d = Data::sample();
+        for m in d.party.iter_mut() { m.id = 0; }
+        let (whole, _) = render(&l, &d, &red(), (960, 540), None, false);
+        let (x0, y0, w, h) = bx("badges");
+        let (b, waiting) = render_panel(&l, &d, &red(), "badges").unwrap();
+        assert!(!waiting);
+        assert_eq!((b.width, b.height), (w, h));
+        // As in the whole layout inside its own box (the margin can hold a neighbor), up to gradient rounding of 1.
+        let mut worst = 0;
+        for y in (203 - y0)..(277 - y0) { for x in (624 - x0)..(948 - x0) {
+            let (a, c) = (b.data[(y * w + x) as usize], whole.data[((y + y0) * 960 + x + x0) as usize]);
+            worst = (0..4).map(|i| ((a >> (i * 8)) as u8 as i32 - (c >> (i * 8)) as u8 as i32).abs()).fold(worst, i32::max);
+        } }
+        assert!(worst <= 1, "{}", worst);
+        assert_eq!(b.data[0] >> 24, 0);
+        // A cut-out: its frame, see-through inside.
+        let (_, _, w, h) = bx("cam");
+        let (b, _) = render_panel(&l, &d, &red(), "cam").unwrap();
+        assert_eq!((b.width, b.height), (w, h));
+        assert_eq!(b.data[((h / 2) * w + w / 2) as usize] >> 24, 0);
+        assert!((0..h).any(|y| b.data[(y * w + 5) as usize] >> 24 > 0), "the frame, just outside the hole's left edge");
+        assert_eq!((0..h).filter(|y| b.data[(y * w) as usize] >> 24 > 0).count(), 0, "nothing cut off at the picture's edge");
+        assert!(render_panel(&l, &d, &red(), "radio").is_none());
     }
 }

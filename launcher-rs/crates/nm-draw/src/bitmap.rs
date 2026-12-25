@@ -47,6 +47,7 @@ impl Bitmap {
     }
     /// PNG through tiny-skia.
     pub fn save_png(&self, path: &std::path::Path) -> std::io::Result<()> { self.to_pixmap().save_png(path).map_err(std::io::Error::other) }
+    pub fn encode_png(&self) -> std::io::Result<Vec<u8>> { self.to_pixmap().encode_png().map_err(std::io::Error::other) }
     pub fn load_png(path: &std::path::Path) -> std::io::Result<Bitmap> { tiny_skia::Pixmap::load_png(path).map(|p| Bitmap::from_pixmap(&p)).map_err(std::io::Error::other) }
     /// A JPEG as GDI+'s decoder gives it (libjpeg's islow IDCT and fancy upsampling, checked byte for byte).
     pub fn load_jpeg(path: &std::path::Path) -> std::io::Result<Bitmap> {

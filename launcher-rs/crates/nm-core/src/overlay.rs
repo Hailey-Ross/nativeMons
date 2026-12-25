@@ -492,12 +492,31 @@ pub fn text_files(d: &Data) -> Vec<(&'static str, String)> {
         ("badges.txt", if d.read { d.badges_text() } else { String::new() }), ("pokedex.txt", if d.read { d.dex_text() } else { String::new() }), ("party.txt", party), ("events.txt", d.events.join("\n"))]
 }
 
-/// overlay.html: the drawn overlay.png, picked up again each 2 seconds, for an OBS browser source on a local file.
-pub fn html(width: i32, height: i32) -> String {
-    format!("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>nativeMons overlay</title>\n<style>html,body{{margin:0;background:transparent;overflow:hidden}}img{{display:block;width:{w}px;height:{h}px}}</style></head>\n<body><img id=\"o\" src=\"overlay.png\" alt=\"\">\n<script>\nconst o=document.getElementById('o');\nsetInterval(()=>{{const n=new Image();n.onload=()=>{{o.src=n.src;}};n.src='overlay.png?'+Date.now();}},2000);\n</script></body></html>\n", w = width, h = height)
+/// A page showing the picture `src` beside it, picked up again each 2 seconds, for an OBS browser source on a local
+/// file: overlay.html for the whole layout, panels\<kind>.html for one panel.
+pub fn html(src: &str, width: i32, height: i32) -> String {
+    format!("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>nativeMons overlay</title>\n<style>html,body{{margin:0;background:transparent;overflow:hidden}}img{{display:block;width:{w}px;height:{h}px}}</style></head>\n<body><img id=\"o\" src=\"{src}\" alt=\"\">\n<script>\nconst o=document.getElementById('o');\nsetInterval(()=>{{const n=new Image();n.onload=()=>{{o.src=n.src;}};n.src='{src}?'+Date.now();}},2000);\n</script></body></html>\n", w = width, h = height, src = src)
 }
 
-/// Every file but overlay.png: the JSON, the text files, party-1.png to party-6.png (copies from the sprite cache, an
+pub fn panels_folder(dir: &Path) -> PathBuf { dir.join("panels") }
+/// panels\<kind>.png and <kind>.html for each shown panel, each its own OBS source; `png` gives the picture and its
+/// size. A hidden panel's files are removed.
+pub fn write_panels(dir: &Path, layout: &Layout, png: &mut dyn FnMut(&Panel) -> Option<(Vec<u8>, i32, i32)>) -> std::io::Result<()> {
+    let pd = panels_folder(dir);
+    for pn in &layout.panels {
+        let (pic, page) = (pd.join(format!("{}.png", pn.kind)), pd.join(format!("{}.html", pn.kind)));
+        match if pn.show { png(pn) } else { None } {
+            Some((bytes, w, h)) => {
+                write_if_changed(&pic, &bytes)?;
+                write_if_changed(&page, html(&format!("{}.png", pn.kind), w, h).as_bytes())?;
+            }
+            None => { for f in [&pic, &page] { if f.exists() { std::fs::remove_file(f)?; } } }
+        }
+    }
+    Ok(())
+}
+
+/// Every file but overlay.png and the panels: the JSON, the text files, party-1.png to party-6.png (copies from the sprite cache, an
 /// empty picture where nobody is), and overlay.html.
 pub fn write_files(dir: &Path, d: &Data, layout: &Layout, sprite: &dyn Fn(&Mon) -> Option<PathBuf>) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
@@ -507,7 +526,7 @@ pub fn write_files(dir: &Path, d: &Data, layout: &Layout, sprite: &dyn Fn(&Mon) 
         let pic = d.party.get(i).filter(|m| m.id > 0).and_then(sprite).and_then(|f| std::fs::read(f).ok());
         write_if_changed(&dir.join(format!("party-{}.png", i + 1)), pic.as_deref().unwrap_or(&EMPTY_PNG))?;
     }
-    write_if_changed(&dir.join("overlay.html"), html(layout.width, layout.height).as_bytes())
+    write_if_changed(&dir.join("overlay.html"), html("overlay.png", layout.width, layout.height).as_bytes())
 }
 
 #[cfg(test)]
@@ -646,6 +665,30 @@ mod tests {
         write_files(&dir, &d, &Layout::bottom_bar(), &|_| None).unwrap();
         assert_eq!(std::fs::metadata(dir.join("game.txt")).unwrap().modified().unwrap(), t);
         assert!(!std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn panels_get_their_own_files() {
+        let dir = scratch("panels");
+        let mut l = Layout::bottom_bar();
+        let mut asked = Vec::new();
+        let mut png = |p: &Panel| { asked.push(p.kind.clone()); Some((p.kind.as_bytes().to_vec(), (p.w * 19.2).round() as i32, (p.h * 10.8).round() as i32)) };
+        write_panels(&dir, &l, &mut png).unwrap();
+        let shown: Vec<String> = l.panels.iter().filter(|p| p.show).map(|p| p.kind.clone()).collect();
+        assert_eq!(asked, shown, "only shown panels are drawn");
+        let pd = panels_folder(&dir);
+        assert_eq!(std::fs::read(pd.join("party.png")).unwrap(), b"party");
+        let page = std::fs::read_to_string(pd.join("party.html")).unwrap();
+        assert!(page.contains("src=\"party.png\"") && page.contains("'party.png?'") && page.contains("width:1872px;height:116px"), "{}", page);
+        assert!(!pd.join("trainer.png").exists() && !pd.join("trainer.html").exists(), "hidden");
+        // Hidden later: its old files go, the rest stay.
+        l.panel_mut("party").unwrap().show = false;
+        write_panels(&dir, &l, &mut |p: &Panel| Some((p.kind.as_bytes().to_vec(), 10, 10))).unwrap();
+        assert!(!pd.join("party.png").exists() && !pd.join("party.html").exists());
+        assert!(pd.join("badges.png").exists() && pd.join("badges.html").exists());
+        assert!(!std::fs::read_dir(&pd).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
+        assert!(html("overlay.png", 1920, 1080).contains("src=\"overlay.png\""));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

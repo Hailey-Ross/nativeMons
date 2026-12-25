@@ -2,6 +2,11 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Streamer overlay: a much larger preview on the overlay pages, with a small description box that scrolls slowly when its text is long.
+- Streamer overlay: each shown panel is also written on its own to the `panels` folder (`party.png` and `party.html`, `badges.png`, ...), so each can be its own OBS source, placed and sized separately. Each panel's page gives its size.
+
 ## 0.1.0a
 
 - Platinum PC port v0.3.1: mods (LayeredFS) and shader packs, better shadows and transparency, and the edges of backgrounds fixed at high resolutions. Your save carries over: a DS save continues on it, and the save it writes passes the launcher's check.

@@ -87,10 +87,11 @@ modified dumps or PC games.
 **Streamer overlay** (off to start): while you play, the launcher writes your game, party, badges, Pokédex and play
 time to files in `state\overlay` for OBS to show. Files only: nothing is sent anywhere.
 - **Streamer overlay layout** picks which parts show, where, how big, the theme, colors and the picture's size, with a
-  preview. Keep several layouts and switch between them.
-- **How to show it in OBS** has the steps: `overlay.html` as a Browser source, or `overlay.png` as an Image source; or
-  build your own design from the text files (`game.txt`, `party.txt`, `badges.txt` and others) and `party-1.png` to
-  `party-6.png`.
+  large preview and a short description of the chosen row. Keep several layouts and switch between them.
+- **How to show it in OBS** has the steps: the whole layout as one source (`overlay.html` as a Browser source, or
+  `overlay.png` as an Image source); or each panel as its own source from the `panels` folder (`party.html`,
+  `badges.html` and so on), placed and sized as you like, with each panel's size on its page; or build your own design
+  from the text files (`game.txt`, `party.txt`, `badges.txt` and others) and `party-1.png` to `party-6.png`.
 - During a [Nuzlocke run](runs.md#nuzlocke-runs) the folder also gets the run's counts, graveyard and encounters.
 
 ## Companion
