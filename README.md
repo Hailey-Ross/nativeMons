@@ -3,6 +3,7 @@
 [![Engine sync](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/engine-sync.yml?label=Engine%20sync&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/actions/workflows/engine-sync.yml)
 [![Bleeding Edge](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/bleeding-edge.yml?branch=dev&label=Bleeding%20Edge&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge)
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
+<a href="https://quiverlauncher.com/apps/nativemons"><img src="https://cdn.quiverlauncher.com/v1/badges/nativemons/status.svg" alt="Quiver Launcher status" height="28"></a>
 
 > [!NOTE]
 > **The launcher is now written in Rust.** It came to everyone in 0.0.9 through the normal update: nothing to
@@ -28,8 +29,6 @@ You need your own game files (ROMs): no games come with nativeMons. Not affiliat
 Creatures Inc., GAME FREAK inc. or The Pokémon Company.
 
 <p align="center"><a href="https://assets.hails.cc/nativeMons/main-screen-preview.gif"><img src="assets/main-screen-preview.gif" alt="The nativeMons home screen: a Pokédex-style launcher showing Platinum's title screen in the Play tile over a town wallpaper, with Games, Collection, Mods, ROMs, Move, Settings and Exit. Select it for the full-size version." width="360"></a></p>
-
-<p align="center"><a href="https://quiverlauncher.com/apps/nativemons"><img src="https://cdn.quiverlauncher.com/v1/badges/nativemons/status.svg" alt="Quiver Launcher status" height="26"></a></p>
 
 ## Supported games
 
