@@ -89,3 +89,21 @@ jobs:
             [ -f notes.new.md ] && gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.new.md
             jq . release.json
           done
+
+  # Quiver reports this release fixes (named in its CHANGELOG section); never holds up the release.
+  quiver:
+    needs: [release, linux-publish]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            VERSION
+            CHANGELOG.md
+            .github/quiver
+          sparse-checkout-cone-mode: false
+      - env:
+          QUIVER_TOKEN: ${{ secrets.QUIVER_TOKEN }}
+        run: bash .github/quiver/mark-fixed.sh

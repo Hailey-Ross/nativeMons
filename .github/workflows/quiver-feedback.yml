@@ -1,0 +1,27 @@
+# Problem reports from Quiver Launcher players become issues; fixed ones get closed.
+name: Quiver feedback
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: quiver-feedback
+
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/quiver
+      - env:
+          QUIVER_TOKEN: ${{ secrets.QUIVER_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/quiver/feedback-issues.sh
