@@ -29,6 +29,8 @@ Creatures Inc., GAME FREAK inc. or The Pokémon Company.
 
 <p align="center"><a href="https://assets.hails.cc/nativeMons/main-screen-preview.gif"><img src="assets/main-screen-preview.gif" alt="The nativeMons home screen: a Pokédex-style launcher showing Platinum's title screen in the Play tile over a town wallpaper, with Games, Collection, Mods, ROMs, Move, Settings and Exit. Select it for the full-size version." width="360"></a></p>
 
+<p align="center"><a href="https://quiverlauncher.com/apps/nativemons"><img src="https://cdn.quiverlauncher.com/v1/badges/nativemons/status.svg" alt="Quiver Launcher status" height="26"></a></p>
+
 ## Supported games
 
 The first engine listed is the default; a game's page switches it to another.
