@@ -21,7 +21,6 @@ pub mod if_dex;
 pub mod library;
 pub mod mod_index;
 pub mod mods;
-pub mod nds_extract;
 pub mod nds_patch;
 pub mod overlay;
 pub mod net;

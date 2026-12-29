@@ -1,4 +1,4 @@
-﻿<#
+<#
 Decides whether a release package is fit to be the stable build. Run before moving main.
 
   stable-check.ps1 -Package <zip> -Work <empty folder> -RomFolder <folder> -Report <folder> [options]
@@ -243,7 +243,7 @@ if (On 'repo') {
   $removed = if (Test-Path $sh) { & $sh engines/gen1recomp/tools/nativemons/check-removed.sh 2>&1 | Select-Object -Last 1 } else { "no sh at $sh" }
   T repo 'Gen1Recomp proprietary launcher files are absent' ("$removed" -match '^OK') "$removed"
   $ba = Get-Content launcher\build-all.ps1 -Raw; $ay = Get-Content .github\actions\build-package\action.yml -Raw
-  foreach ($pin in @(@('fulldexRelease','FULLDEX_RELEASE'), @('nativeplatRelease','NATIVEPLAT_RELEASE'))) {
+  foreach ($pin in @(@('fulldexRelease','FULLDEX_RELEASE'), @('nativeplatRelease','NATIVEPLAT_RELEASE'), @('eidosRelease','EIDOS_RELEASE'), @('eidosSha256','EIDOS_SHA256'))) {
     $a = [regex]::Match($ba, '\$' + $pin[0] + "\s*=\s*'([^']+)'").Groups[1].Value; $b = [regex]::Match($ay, $pin[1] + ':\s*"([^"]+)"').Groups[1].Value
     T repo "$($pin[0]) pin matches in both build files" ($a -and $a -eq $b) "$a / $b"
   }
@@ -282,7 +282,7 @@ Move-Item $top.FullName $app; Remove-Item "$Work\unzipped" -Recurse -Force
 if (On 'package') {
   $side = "$Package.sha256"
   if (Test-Path -LiteralPath $side) { T package 'zip matches its published SHA-256' ((Get-Content -LiteralPath $side -Raw) -match (Get-FileHash -LiteralPath $Package -Algorithm SHA256).Hash) } else { T package 'zip matches its published SHA-256' 'skip' 'no .sha256 beside it' }
-  foreach ($f in 'NativeMonsLauncher.exe','games.json','version.txt','LICENSE','README.md','love\lovec.exe','engines\gen1recomp\main.lua','engines\gen1recomp\LICENSE.MD','engines\fulldex\Pokemon Fulldex.exe','engines\fulldex\LICENSE-mGBA.txt','engines\nativeplat\nativeplat.exe','engines\pokeplatinum\main.exe','engines\zakuro\zakuro.exe','engines\zakuro\nativemons-recomp.exe','tools\mon-bridge\mon-bridge.exe','tools\openhome\node.exe') {
+  foreach ($f in 'NativeMonsLauncher.exe','games.json','version.txt','LICENSE','README.md','love\lovec.exe','engines\gen1recomp\main.lua','engines\gen1recomp\LICENSE.MD','engines\fulldex\Pokemon Fulldex.exe','engines\fulldex\LICENSE-mGBA.txt','engines\nativeplat\nativeplat.exe','engines\eidos\eidos.exe','engines\eidos\portable.txt','engines\eidos\LICENSE','engines\eidos\LEGAL.md','engines\zakuro\zakuro.exe','engines\zakuro\nativemons-recomp.exe','tools\mon-bridge\mon-bridge.exe','tools\openhome\node.exe') {
     T package "has $f" (Test-Path (Join-Path $app $f))
   }
   $all = Get-ChildItem $app -Recurse -File -Force
@@ -376,7 +376,7 @@ if ((On 'scan') -or (On 'play') -or (On 'window') -or (On 'snapshots') -or (On '
 # ---------- snapshots: every screen draws ----------
 if (On 'snapshots') {
   $sample = if ($Full) { $found } else { @('red','crystal','firered','platinum','black') | Where-Object { $found -contains $_ } }
-  $screens = @('main','splash','games','folders','credits','sprites','updatebanner','controls-4') + @($sample | ForEach-Object { "main:$_"; "gamepage:$_"; "saves:$_" })
+  $screens = @('main','splash','games','folders','credits','sprites','updatebanner','controls-3') + @($sample | ForEach-Object { "main:$_"; "gamepage:$_"; "saves:$_" })
   $screens += @($romLines | Where-Object { $_ -match '^\S+ found=([2-9]|\d\d)' } | ForEach-Object { 'roms:' + ($_ -split ' ')[0] } | Select-Object -First $(if ($Full) { 99 } else { 1 }))
   $failed = @(); $todo = New-Object Collections.Queue; $screens | ForEach-Object { $todo.Enqueue($_) }; $busy = @(); $n = 0
   while ($todo.Count -or $busy.Count) {
@@ -451,7 +451,7 @@ if (On 'saves') {
       $port = "$Work\port.bin"; $back = "$Work\back.sav"
       [void](Launcher @('--platinum-convert','to-port',$plat,$port) 60); [void](Launcher @('--platinum-convert','to-ds',$port,$back) 60)
       $r = if (Test-Path $back) { Bridge compare $plat $back } else { [pscustomobject]@{ Code = 99 } }
-      T saves 'Platinum: to the port and back keeps the same Pokemon and trainer' ($r.Code -eq 0) "compare $($r.Code)"
+      T saves 'Platinum: to the old port format and back keeps the same Pokemon and trainer' ($r.Code -eq 0) "compare $($r.Code)"
     }
     # Several saves, on the first game with one.
     $g = @($found | Where-Object { Test-Path (Join-Path $saves "$_.sav") }) | Select-Object -First 1
@@ -955,8 +955,8 @@ if (On 'updater') {
   $sha = (Get-FileHash -LiteralPath $Package -Algorithm SHA256).Hash.ToLower()
   function Rel([string]$c, [int]$b, [string]$r, [string]$s = $sha) { Set-Content "$rel\$c\release.json" (@{ channel = $c; build = $b; revision = $r; package = $tag; sha256 = $s } | ConvertTo-Json) -Encoding Ascii }
   $env:NATIVEMONS_UPDATE_URL = 'file:///' + ($rel -replace '\\','/') + '/'
-  New-Item -ItemType Directory -Force "$old\state\save-backups","$old\engines\fulldex\saves","$old\engines\fulldex\roms","$old\engines\nativeplat\userdata\saves\diamond","$old\engines\gen1recomp\src\old","$old\engines\pokeplatinum" | Out-Null
-  $mine = @{ 'state\rom-folders.txt'='I:\none'; 'state\save-backups\keep.sav'='backup'; 'engines\fulldex\saves\platinum.sav'='SAVE'; 'engines\fulldex\roms\x.gba'='ROMCOPY'; 'engines\fulldex\settings.cfg'='volume=33'; 'engines\nativeplat\userdata\saves\diamond\nativemons.sav'='NPSAVE'; 'engines\nativeplat\userdata\options.ini'='volume = 7'; 'engines\pokeplatinum\save.bin'='PORTSAVE' }
+  New-Item -ItemType Directory -Force "$old\state\save-backups","$old\engines\fulldex\saves","$old\engines\fulldex\roms","$old\engines\nativeplat\userdata\saves\diamond","$old\engines\eidos\userdata\profiles\black\saves","$old\engines\gen1recomp\src\old","$old\engines\pokeplatinum" | Out-Null
+  $mine = @{ 'state\rom-folders.txt'='I:\none'; 'state\save-backups\keep.sav'='backup'; 'engines\fulldex\saves\platinum.sav'='SAVE'; 'engines\fulldex\roms\x.gba'='ROMCOPY'; 'engines\fulldex\settings.cfg'='volume=33'; 'engines\nativeplat\userdata\saves\diamond\nativemons.sav'='NPSAVE'; 'engines\nativeplat\userdata\options.ini'='volume = 7'; 'engines\eidos\userdata\profiles\black\saves\pokeblack.sav'='EIDOSSAVE'; 'engines\pokeplatinum\save.bin'='PORTSAVE' }
   foreach ($k in $mine.Keys) { Set-Content "$old\$k" $mine[$k] -NoNewline }
   Set-Content "$old\engines\gen1recomp\src\old\stale.lua" 'stale'; Set-Content "$old\games.json" '[]'
   $oexe = "$old\NativeMonsLauncher.exe"

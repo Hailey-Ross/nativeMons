@@ -2,6 +2,11 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Black and White can now play natively on eidos (v0.3.0), chosen under Engine on the game's page; Fulldex stays the default. It takes clean English dumps, makes its game data from your ROM once, and shares one save with Fulldex through the usual checks and backups.
+- The Platinum PC port is removed, as its project ships files taken from the retail game. Platinum plays on nativeplat or Fulldex, and a Platinum set to the port now starts on nativeplat. A save the port left behind is brought back once, through the usual checks: your save is backed up first, a save that fails its check only goes to your backups, and the port's own file is never deleted.
+
 ## 0.1.0c
 
 - RecompLauncher and Quiver can install nativeMons: each release carries a `recomplauncher.json` beside the launcher. They install and update it from its releases, start it, and back up its saves. Started by them, or installed by winget, nativeMons leaves updates to them.

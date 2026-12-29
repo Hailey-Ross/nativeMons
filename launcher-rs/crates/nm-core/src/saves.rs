@@ -239,9 +239,9 @@ pub fn running_games(games: &[GameEntry]) -> String {
     // The launcher's own helpers are never the player's game (Rust only).
     let counts = |p: &proc::ProcInfo| (!parallel || p.parent == me) && !own_helper(p);
     let mut names: Vec<String> = Vec::new();
-    let port = config::platinum_port();
-    if proc::by_name(&all, "main").iter().any(|p| p.exe.as_deref().is_some_and(|x| same_path(x, &port)) && counts(p)) { names.push("the Platinum PC port".into()); }
     if proc::by_name(&all, "nativeplat").iter().any(|p| p.id != ready && counts(p)) { names.push("nativeplat".into()); }
+    // eidos holds the shared save's copy in its profile while it runs.
+    if proc::by_name(&all, "eidos").iter().any(&counts) { names.push("eidos".into()); }
     let pc_running = games.iter().any(|g| {
         g.pc.is_some() && pc_games::installed(g) && pc_games::exe(g).is_some_and(|exe| proc::by_name(&all, &stem(Path::new(&exe))).iter().any(|p| p.exe.as_deref().is_some_and(|x| same_path(x, Path::new(&exe)))))
     });

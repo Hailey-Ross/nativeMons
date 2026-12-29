@@ -8,9 +8,10 @@ $env:MSBUILDDISABLENODEREUSE = '1'
 
 $loveVersion = '11.5'
 $fulldexRelease = 'v1.9.3'
-$platinumRelease = 'v0.3.1'
 $nativeplatRelease = 'windows-f46edf396'
 $zakuroRelease = 'windows-6c52c97d3'
+$eidosRelease = 'v0.3.0'
+$eidosSha256 = 'd036b14b53cdc7e8755d424aec61ac8103b721aeeb050f052bdcfe6b7ec4f52c'
 
 $here = $PSScriptRoot
 $repo = Split-Path $here -Parent
@@ -110,20 +111,6 @@ else {
     Write-Host 'Downloaded.'
 }
 
-# The Platinum PC port: the program only. Its game data comes from the player's ROM.
-Step "Platinum PC port $platinumRelease"
-$port = Join-Path $out 'engines\pokeplatinum'
-$mark = Join-Path $port '.nativemons-version'
-if ((Test-Path -LiteralPath $mark) -and (Get-Content -LiteralPath $mark) -eq $platinumRelease) { Write-Host 'Already there.' }
-else {
-    $unpacked = Fetch "https://github.com/cybervisi0n/pokeplatinum/releases/download/$platinumRelease/release_win64.zip" 'pokeplatinum'
-    New-Item -ItemType Directory -Force $port | Out-Null
-    Copy-Item -Path (Join-Path $unpacked '*') -Destination $port -Recurse -Force
-    Copy-Item -LiteralPath (Join-Path $here 'LICENSE-libntr.txt') -Destination $port -Force
-    Set-Content -LiteralPath $mark $platinumRelease
-    Write-Host 'Downloaded.'
-}
-
 # nativeplat: the program only, from our fork's workflow. ROMs and saves go in userdata.
 Step "nativeplat $nativeplatRelease"
 $nativeplat = Join-Path $out 'engines\nativeplat'
@@ -135,6 +122,25 @@ else {
     Copy-Item -Path (Join-Path $unpacked 'nativeplat-windows-x64\*') -Destination $nativeplat -Recurse -Force
     Set-Content -LiteralPath (Join-Path $nativeplat 'portable.txt') ''
     Set-Content -LiteralPath $mark $nativeplatRelease
+    Write-Host 'Downloaded.'
+}
+
+# eidos: its own published standalone build, checked against its pinned SHA-256. Its game data and saves go in userdata.
+Step "eidos $eidosRelease"
+$eidos = Join-Path $out 'engines\eidos'
+$mark = Join-Path $eidos '.nativemons-version'
+if ((Test-Path -LiteralPath $mark) -and (Get-Content -LiteralPath $mark) -eq "$eidosRelease $eidosSha256") { Write-Host 'Already there.' }
+else {
+    New-Item -ItemType Directory -Force $work | Out-Null
+    $zip = Join-Path $work 'eidos.zip'
+    Invoke-WebRequest "https://github.com/Project-Holon/eidos/releases/download/$eidosRelease/eidos-standalone-$($eidosRelease.TrimStart('v'))-windows.zip" -OutFile $zip -UseBasicParsing
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower() -ne $eidosSha256) { throw "eidos $eidosRelease doesn't match its pinned SHA-256." }
+    New-Item -ItemType Directory -Force $eidos | Out-Null
+    Expand-Archive -LiteralPath $zip -DestinationPath $eidos -Force
+    # Its RecompLauncher file describes its own install, not ours.
+    Remove-Item -LiteralPath (Join-Path $eidos 'recomplauncher.json') -ErrorAction SilentlyContinue
+    Set-Content -LiteralPath (Join-Path $eidos 'portable.txt') ''
+    Set-Content -LiteralPath $mark "$eidosRelease $eidosSha256"
     Write-Host 'Downloaded.'
 }
 
@@ -229,7 +235,7 @@ else {
 
 Step 'Checking the result\'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
-foreach ($needed in 'NativeMonsLauncher.exe', 'games.json', 'love\lovec.exe', 'engines\gen1recomp\main.lua', 'engines\fulldex\Pokemon Fulldex.exe', 'engines\pokeplatinum\main.exe', 'engines\nativeplat\nativeplat.exe', 'engines\zakuro\zakuro.exe', 'engines\zakuro\nativemons-recomp.exe', 'tools\nds-patcher\LICENSE', 'tools\mon-bridge\mon-bridge.exe') {
+foreach ($needed in 'NativeMonsLauncher.exe', 'games.json', 'love\lovec.exe', 'engines\gen1recomp\main.lua', 'engines\fulldex\Pokemon Fulldex.exe', 'engines\nativeplat\nativeplat.exe', 'engines\eidos\eidos.exe', 'engines\eidos\LICENSE', 'engines\eidos\LEGAL.md', 'engines\zakuro\zakuro.exe', 'engines\zakuro\nativemons-recomp.exe', 'tools\nds-patcher\LICENSE', 'tools\mon-bridge\mon-bridge.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $needed))) { throw "Missing from the build: $needed" }
 }
 foreach ($needed in 'fonts\NotoSansSymbols2-Regular.ttf', 'fonts\NotoSansSymbols2-OFL.txt', 'fonts\DejaVuSans.ttf', 'fonts\DejaVuSans-LICENSE.txt', 'licenses\rust-crates.txt') {

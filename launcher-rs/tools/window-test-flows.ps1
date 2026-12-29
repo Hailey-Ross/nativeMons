@@ -29,8 +29,8 @@ $fixture = "$Work\goldens\fixture\roms"
 if (-not (Test-Path $fixture)) { throw "make the ROM fixture first (goldens-fixture.ps1 make)" }
 [IO.File]::WriteAllText("$side\state\rom-folders.txt", "$fixture`r`n")
 [IO.File]::WriteAllText("$side\state\last-game.txt", "firered")
-New-Item -ItemType Directory -Force "$side\engines\fulldex", "$side\engines\pokeplatinum" | Out-Null
-foreach ($f in "$side\engines\fulldex\Pokemon Fulldex.exe", "$side\engines\pokeplatinum\main.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
+New-Item -ItemType Directory -Force "$side\engines\fulldex" | Out-Null
+foreach ($f in "$side\engines\fulldex\Pokemon Fulldex.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
 [IO.File]::WriteAllText("$side\state\wallpaper.txt", "drawn")
 $emuSha = (Get-FileHash "$Data\emu.zip").Hash.ToLower()
 # Fixture shots for the capture run: a lit band with both screens, the right one moving (as art-test's).

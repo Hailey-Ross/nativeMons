@@ -21,16 +21,16 @@ $env:NATIVEMONS_TEST_DEX = "sample"; $env:NATIVEMONS_TEST_NO_CAPTURE = "1"; $env
 if ($DryRun) { $env:NATIVEMONS_TEST_DRYRUN = "1" } else { Remove-Item env:NATIVEMONS_TEST_DRYRUN -ErrorAction SilentlyContinue }
 if ($Frames) { $env:NATIVEMONS_REPLAY_FRAMES = "1" } else { Remove-Item env:NATIVEMONS_REPLAY_FRAMES -ErrorAction SilentlyContinue }
 $rs = "$Root\rust"; $cs = "$Root\csharp"; $cr = "$Root\csharp-replay"
-New-Item -ItemType Directory -Force "$rs\state", "$rs\appdata", "$rs\replay", "$rs\fonts", "$rs\engines\fulldex", "$rs\engines\pokeplatinum" | Out-Null
-foreach ($f in "$rs\engines\fulldex\Pokemon Fulldex.exe", "$rs\engines\pokeplatinum\main.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
+New-Item -ItemType Directory -Force "$rs\state", "$rs\appdata", "$rs\replay", "$rs\fonts", "$rs\engines\fulldex" | Out-Null
+foreach ($f in "$rs\engines\fulldex\Pokemon Fulldex.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
 if (Test-Path $fixture) { [IO.File]::WriteAllText("$rs\state\rom-folders.txt", "$fixture`r`n") }
 Copy-Item "$target\nativemons.exe", "$cs\games.json" $rs -Force
 Copy-Item "$cs\fonts\*", "$PSScriptRoot\..\fonts\*" "$rs\fonts" -Force
 if ($CSharp) {
     # A copy of the C# side (its engines and state), so the goldens' own state is never changed by a script.
     robocopy $cs $cr /E /XD "$cs\out" "$cs\anim" /NFL /NDL /NJH /NJS /NP | Out-Null
-    New-Item -ItemType Directory -Force "$cr\replay", "$cr\state", "$cr\appdata", "$cr\engines\fulldex", "$cr\engines\pokeplatinum" | Out-Null
-    foreach ($f in "$cr\engines\fulldex\Pokemon Fulldex.exe", "$cr\engines\pokeplatinum\main.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
+    New-Item -ItemType Directory -Force "$cr\replay", "$cr\state", "$cr\appdata", "$cr\engines\fulldex" | Out-Null
+    foreach ($f in "$cr\engines\fulldex\Pokemon Fulldex.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
     if (Test-Path $fixture) { [IO.File]::WriteAllText("$cr\state\rom-folders.txt", "$fixture`r`n") }
     Copy-Item $CSharpExe "$cr\NativeMonsLauncher.exe" -Force
 }

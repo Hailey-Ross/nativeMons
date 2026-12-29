@@ -187,7 +187,8 @@ fn rom_entry(v: &Variant, b: &GameEntry) -> Option<GameEntry> {
     g.variant_seed = Some(v.seed.clone());
     g.known_hacks.clear();
     g.clean.clear();
-    (g.gen1, g.nativeplat, g.port, g.pc, g.gen1_rom, g.nativeplat_rom, g.found_unsupported, g.found_sha1) = (None, None, None, None, None, None, None, None);
+    (g.gen1, g.nativeplat, g.pc, g.gen1_rom, g.nativeplat_rom, g.found_unsupported, g.found_sha1) = (None, None, None, None, None, None, None);
+    (g.eidos, g.eidos_rom) = (None, None);
     g.imported = false;
     g.save = Some(format!("{}.sav", crate::library::fulldex_key(&file)));
     g.roms = vec![RomFile { file: file.clone(), sha1: v.rom_sha1.clone(), revision: b.chosen_rom().map_or(0, |r| r.revision), added: crate::library::creation_ticks(&path), ..Default::default() }];
@@ -382,7 +383,7 @@ mod tests {
         std::fs::write(&rom, b"a DS ROM").unwrap();
         let src = RomFile { file: rom.to_string_lossy().into(), sha1: "abc".into(), clean_ok: true, ..Default::default() };
         let base = GameEntry { id: "black".into(), title: "Pokemon Black".into(), console: Some("Nintendo DS".into()), fulldex_code: Some("IRBO".into()), save: Some("black.sav".into()),
-            nativeplat: Some("x".into()), clean: vec!["abc".into()], roms: vec![src.clone()], chosen: Some(0), ..Default::default() };
+            nativeplat: Some("x".into()), eidos: Some("black".into()), eidos_rom: Some(src.file.clone()), clean: vec!["abc".into()], roms: vec![src.clone()], chosen: Some(0), ..Default::default() };
         // A failed make leaves nothing behind; only DS and GBA ROMs go this way.
         assert!(create_rom_variant(&base, &src, &Options::default(), 0xAB_CDEF_0123, &|_, _| Err("no".into())).is_err());
         assert!(all().is_empty() && std::fs::read_dir(root()).unwrap().next().is_none());
@@ -399,7 +400,7 @@ mod tests {
         let g = &e[0];
         let file = rom_file(&v).to_string_lossy().into_owned();
         assert_eq!((g.title.as_str(), g.save.as_deref(), g.fulldex_rom.as_deref(), g.base_id.as_deref()), ("Pokemon Black Randomized", Some("black-random-ef0123.sav"), Some(file.as_str()), Some("black")));
-        assert!(g.is_variant() && g.is_run() && g.is_hack() && g.nativeplat.is_none() && g.gen1.is_none() && g.clean.is_empty());
+        assert!(g.is_variant() && g.is_run() && g.is_hack() && g.nativeplat.is_none() && g.eidos.is_none() && g.eidos_rom.is_none() && g.gen1.is_none() && g.clean.is_empty());
         assert!(run_active(g));
         // Fulldex plays the run's own copy, on the run's own save.
         let args = crate::play_prep::fulldex_ds_start(g, false).0.args;

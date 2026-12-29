@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-The two decompilation ports in more detail, and every project nativeMons is built from.
+The decompilation ports in more detail, and every project nativeMons is built from.
 
 ## nativeplat
 
@@ -19,15 +19,26 @@ release keeps it. Rev 1 isn't supported.
 - It's experimental, so keep a backup. nativeMons isn't affiliated with nativeplat, so please report problems here
   first.
 
-## Pokémon Platinum PC port
+## eidos
 
-The [Platinum PC port](https://github.com/cybervisi0n/pokeplatinum) by cybervisi0n and contributors is another native
-Platinum, from the pret decompilation and [libntr](https://github.com/cybervisi0n/libntr). Choose it with **Engine**
-on Platinum's page.
-- The download has only the program: its first start unpacks the game's files from your own ROM, on your PC.
-- It shares one save with Fulldex and nativeplat, checked every time it comes back.
-- It's experimental, so keep a backup. nativeMons isn't affiliated with the port, so please report problems here
-  first.
+[eidos](https://github.com/Project-Holon/eidos) by Oukil Ilias and Project Holon runs Black and White natively, built
+from the [aletheia](https://github.com/Project-Holon/aletheia) decompilation. Fulldex stays the default; choose eidos
+under **Engine** on the game's page.
+- Packages carry its own published standalone build (v0.3.0, MIT), checked against its SHA-256. It holds no game data.
+- It only takes a clean English dump (the SHA-1s in [Games and ROMs](games-and-roms.md)). The first start makes its
+  game data from your ROM into `engines/eidos/userdata/home`, once per game; your ROM isn't changed.
+- It shares one save with Fulldex: your save goes into eidos's own profile before it starts and comes back after it
+  closes, checked and backed up as every shared save. Play in its first save slot: other slots stay in eidos.
+- Started by the launcher, its update check, mod manager and save import and export are off.
+- It's experimental, so keep a backup. nativeMons isn't affiliated with eidos, so please report problems here first.
+
+## The Platinum PC port, removed
+
+nativeMons no longer includes the Platinum PC port. Platinum plays on nativeplat or Fulldex; if you had chosen the
+port, Platinum now starts on nativeplat.
+- A save the port left in `engines/pokeplatinum` is brought home once, through the same checks as every shared save:
+  your save is backed up first, and a save that fails the check only goes to your backups. The file itself stays.
+- The rest of that folder is no longer used, and you can delete it once your Platinum save looks right.
 
 ## What it's built from
 
@@ -36,8 +47,8 @@ on Platinum's page.
 | `engines/gen1recomp` | Red to Crystal, Ruby, Sapphire, FireRed, LeafGreen, Emerald, and mods, including the one the launcher makes for a randomized run's save. Its own launcher is removed, as its license requires of forks; our fork adds quick start and keeps the launcher's background jobs out of sight | [bryanthaboi/gen1recomp](https://github.com/bryanthaboi/gen1recomp) |
 | `engines/fulldex` | DS and GBA games in widescreen at 60 fps, and randomized runs of them as changed copies. Packages use its published Windows, Linux and macOS builds | [mamesj/fulldex](https://github.com/mamesj/fulldex), a fork of [ClickingMaster/ssrecomp](https://github.com/ClickingMaster/ssrecomp), using melonDS and mGBA |
 | GBA player (`engines/fulldex/gba-wide`) | GBA games and hacks: FireRed, LeafGreen and Emerald in widescreen by our patches; Ruby, Sapphire, other languages and the romhacks PokeDaisy's EXPAND knows (Unbound, Radical Red, Rocket Edition, ..., plus BugLime and Adventure Red, which we added) widened by EXPAND; everything else at 3:2. Ours, in our Fulldex fork; packages build it | [Hailey-Ross/pokemon-fulldex](https://github.com/Hailey-Ross/pokemon-fulldex/tree/hails-additions/gba-wide), after Pokemon GBA Widescreen by mamesj |
-| Platinum PC port | A native Platinum. Packages carry its published Windows and Linux releases, program only | [cybervisi0n/pokeplatinum](https://github.com/cybervisi0n/pokeplatinum) |
 | nativeplat [![nativeplat build](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/gen4recomp/windows-release.yml?branch=hails-additions&label=build&style=flat-square&labelColor=6A3FC8)](https://github.com/Hailey-Ross/gen4recomp/releases) | Native Diamond, Pearl, Platinum, HeartGold, SoulSilver, Ruby, Sapphire and Emerald. Packages carry a build from our fork, program only | [sohamb117/gen4recomp](https://github.com/sohamb117/gen4recomp) |
+| eidos | Native Black and White. Packages carry its published Windows build (the Linux AppImage, unpacked, on Linux) | [Project-Holon/eidos](https://github.com/Project-Holon/eidos/tree/v0.3.0) (MIT), from [Project-Holon/aletheia](https://github.com/Project-Holon/aletheia) |
 | 3DSrecomp+Zakuro [![3DSrecomp+Zakuro build](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/zakuro/nativemons-windows-release.yml?branch=hails-additions&label=build&style=flat-square&labelColor=6A3FC8)](https://github.com/Hailey-Ross/zakuro/releases) | Native X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon. Packages carry Zakuro and our build tool from our fork; each game's code is built on the player's PC | [fearkov/zakuro](https://github.com/fearkov/zakuro) ([ours](https://github.com/Hailey-Ross/zakuro)) and [fearkov/3dsrecomp](https://github.com/fearkov/3dsrecomp) |
 | 3DS emulators<br>AzaharPlus [![AzaharPlus build](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/AzaharPlus/nativemons-windows-release.yml?branch=hails-additions&label=build&style=flat-square&labelColor=6A3FC8)](https://github.com/Hailey-Ross/AzaharPlus/releases)<br>Azahar [![Azahar build](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/azahar/nativemons-windows-release.yml?branch=hails-additions&label=build&style=flat-square&labelColor=6A3FC8)](https://github.com/Hailey-Ross/azahar/releases) | X to Ultra Moon. Optional: installed from the launcher, from the Windows and Linux (AppImage) releases of our forks (not in the package) | [AzaharPlus/AzaharPlus](https://github.com/AzaharPlus/AzaharPlus) ([ours](https://github.com/Hailey-Ross/AzaharPlus)) and [azahar-emu/azahar](https://github.com/azahar-emu/azahar) ([ours](https://github.com/Hailey-Ross/azahar)) |
 | `tools/nds-patcher` | Decrypts `.nds` secure areas | [hails.nds-Patcher](https://github.com/Hailey-Ross/hails.nds-Patcher) |

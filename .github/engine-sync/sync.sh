@@ -205,9 +205,8 @@ pin_emulator() {
 # Pinned releases: a re-upload under the same tag just needs a rebuild; a new tag needs testing by hand first.
 check_releases() {
   local pins=$REPO_DIR/.github/engine-sync/pins.txt
-  local fulldex_tag platinum_tag digest newest
+  local fulldex_tag digest newest
   fulldex_tag=$(grep -oP "fulldexRelease = '\K[^']+" "$REPO_DIR/launcher/build-all.ps1")
-  platinum_tag=$(grep -oP "platinumRelease = '\K[^']+" "$REPO_DIR/launcher/build-all.ps1")
 
   # Only releases with a Windows, Linux or macOS file: console- or phone-only builds are not updates for us.
   local desktop='win(dows|32|64)|linux|appimage|mac|osx|darwin'
@@ -219,10 +218,16 @@ check_releases() {
     CHANGES+=("Fulldex $fulldex_tag re-uploaded upstream: rebuilding with it")
   fi
 
-  newest=$(gh api "repos/cybervisi0n/pokeplatinum/releases?per_page=20" --jq "[.[] | select((.tag_name | startswith(\"v\")) and any(.assets[]; .name | test(\"$desktop\"; \"i\"))) | .tag_name][0]")
-  [ -n "$newest" ] && [ "$newest" != "$platinum_tag" ] && problem "Platinum port $newest released" "We pin \`$platinum_tag\`. A new port needs its save format checked (Continue on a DS save, its own save passes mon-bridge check) before the pin moves (skill upstream-sync)."
-  digest=$(gh api "repos/cybervisi0n/pokeplatinum/releases/tags/$platinum_tag" --jq '[.assets[] | select(.name | test("win")) | .digest][0]')
-  [ -n "$digest" ] && ! grep -qx "Platinum $digest" "$pins" && problem "Platinum port $platinum_tag re-uploaded" "Its files changed under the same tag. Check the save padding, then update .github/engine-sync/pins.txt."
+  # eidos ships as its own release, pinned by tag and SHA-256: a new tag or a re-upload both need testing by hand.
+  local eidos_tag action=$REPO_DIR/.github/actions/build-package/action.yml asset pin
+  eidos_tag=$(grep -oP "^\s*EIDOS_RELEASE: \"\K[^\"]+" "$action")
+  newest=$(gh api "repos/Project-Holon/eidos/releases?per_page=10" --jq '[.[] | select((.prerelease | not) and any(.assets[]; .name | test("^eidos-standalone-.*-windows\\.zip$"))) | .tag_name][0]' || true)
+  [ -n "$newest" ] && [ "$newest" != "$eidos_tag" ] && problem "eidos $newest released" "We pin \`$eidos_tag\`. Test \`$newest\` on copies (skill engine-updates), then move \`eidosRelease\` in build-all.ps1 and \`EIDOS_RELEASE\` in action.yml, with their SHA-256 pins."
+  for asset in "windows.zip EIDOS_SHA256" "linux-x86_64.AppImage EIDOS_LINUX_SHA256"; do
+    pin=$(grep -oP "^\s*${asset#* }: \"\K[0-9a-f]+" "$action")
+    digest=$(gh api "repos/Project-Holon/eidos/releases/tags/$eidos_tag" --jq ".assets[] | select(.name == \"eidos-standalone-${eidos_tag#v}-${asset% *}\") | .digest" | sed 's/^sha256://' || true)
+    [ -n "$digest" ] && [ "$digest" != "$pin" ] && problem "eidos $eidos_tag re-uploaded" "Its \`${asset% *}\` is now \`$digest\`, and we pin \`$pin\` (${asset#* }), so packages stop at the checksum. Test the new files on copies, then move the SHA-256 pins in build-all.ps1 and action.yml."
+  done
 
   # OpenHome's converter is built from our fork at a release's commit (tools/openhome-bridge/build.ps1).
   local openhome_tag; openhome_tag=$(grep -oP "openHome = '\K[^']+" "$REPO_DIR/tools/openhome-bridge/build.ps1")
@@ -238,8 +243,6 @@ sync_fork gen4recomp "$OWNER/gen4recomp" sohamb117/gen4recomp main 1
 # 3DS emulators: the liaison follows upstream at every run; hails-additions only takes upstream's stable releases.
 sync_fork Azahar "$OWNER/azahar" azahar-emu/azahar master release
 sync_fork AzaharPlus "$OWNER/AzaharPlus" AzaharPlus/AzaharPlus AzaharPlus release
-# The Platinum PC port: the fork only follows upstream's pc_port. Packages use upstream's release (check_releases).
-sync_fork PlatinumPort "$OWNER/pokeplatinum" cybervisi0n/pokeplatinum pc_port 0
 # 3DSrecomp+Zakuro: Zakuro's hails-additions adds nativemons-recomp, built with the 3dsrecomp its Cargo.lock pins.
 # The 3dsrecomp fork is only watched.
 sync_fork 3dsrecomp "$OWNER/3dsrecomp" fearkov/3dsrecomp main 0

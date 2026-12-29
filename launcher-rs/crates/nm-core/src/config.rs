@@ -49,8 +49,11 @@ pub fn gen1() -> PathBuf { get("gen1recomp", "engines\\gen1recomp") }
 pub fn fulldex() -> PathBuf { get("fulldex", &exe_in("engines\\fulldex", if cfg!(windows) { "Pokemon Fulldex" } else { "pokemon-ds-wide" })) }
 pub fn node() -> PathBuf { get("node", &exe_in("tools\\openhome", "node")) }
 pub fn open_home_tool() -> PathBuf { get("openhome", "tools\\openhome\\convert.cjs") }
-pub fn platinum_port() -> PathBuf { get("pokeplatinum", &exe_in("engines\\pokeplatinum", "main")) }
+/// The removed Platinum PC port's program: only the save left in its folder is still read.
+pub fn old_platinum_port() -> PathBuf { get("pokeplatinum", &exe_in("engines\\pokeplatinum", "main")) }
 pub fn nativeplat() -> PathBuf { get("nativeplat", &exe_in("engines\\nativeplat", "nativeplat")) }
+/// eidos's Linux build is its AppImage unpacked: AppRun finds its SDL beside it.
+pub fn eidos() -> PathBuf { get("eidos", if cfg!(windows) { "engines\\eidos\\eidos.exe" } else { "engines\\eidos\\AppRun" }) }
 pub fn gba_player() -> PathBuf { get("gbawide", &exe_in("engines\\gbawide", "gbawide")) }
 /// Installed PC games live beside the engines, where a launcher update never looks.
 pub fn infinite_fusion() -> PathBuf { get("infinitefusion", "games\\infinitefusion\\Game.exe") }

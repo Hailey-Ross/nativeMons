@@ -13,7 +13,6 @@ It runs as the sync GitHub App, so its commits show as the App's bot, with the s
 | Hailey-Ross/gen4recomp | `main` | sohamb117/gen4recomp | yes |
 | Hailey-Ross/azahar | `master` | azahar-emu/azahar | upstream's latest release only |
 | Hailey-Ross/AzaharPlus | `AzaharPlus` | AzaharPlus/AzaharPlus | upstream's latest release only |
-| Hailey-Ross/pokeplatinum | `pc_port` | cybervisi0n/pokeplatinum | no: the fork only follows upstream; packages use upstream's release |
 | Hailey-Ross/3dsrecomp | `main` | fearkov/3dsrecomp | no: watched only, not used yet |
 | Hailey-Ross/PKHeX | `master` | kwsch/PKHeX | no: followed only; mon-bridge uses the PKHeX.Core NuGet package (checked by engine-updates) |
 | Hailey-Ross/OpenHome | `main` | andrewbenington/OpenHome | no: the converter builds from the fork at the pinned release's commit; a new release opens an issue |
@@ -28,7 +27,7 @@ It runs as the sync GitHub App, so its commits show as the App's bot, with the s
 - **Gen1Recomp and Fulldex:** submodules, moved to the fork's new head.
 - **gen4recomp:** pushing `hails-additions` builds a `windows-<sha9>` release. The run waits for that build (up to two and a half hours), then sets the tag in both `launcher/build-all.ps1` and `.github/actions/build-package/action.yml`. A push that only changes docs starts no build, and the pin stays.
 - **Azahar and AzaharPlus:** pushing `hails-additions` builds a `windows-<sha9>` release with the Windows zip and the Linux AppImage. The run waits for it, then sets the tag and each asset's sha256 in the Rust launcher (`launcher-rs/crates/nm-core/src/emu3ds.rs`, the Windows and Linux `ALL`, matched by asset name).
-- **Pinned releases:** `.github/engine-sync/pins.txt` records each asset's sha256. When a pinned Fulldex release (numbered tags such as `v1.9.1`; dated ones such as `fulldex-2026-11-05b` up to 1.5) is re-uploaded with new files, the record changes and the push rebuilds with it. A new Fulldex tag, or any Platinum port change, only opens an issue: those get tested by hand first, and a new port needs its save padding checked.
+- **Pinned releases:** `.github/engine-sync/pins.txt` records each asset's sha256. When a pinned Fulldex release (numbered tags such as `v1.9.1`; dated ones such as `fulldex-2026-11-05b` up to 1.5) is re-uploaded with new files, the record changes and the push rebuilds with it. A new Fulldex tag only opens an issue: it gets tested by hand first.
 
 ## Testing it
 

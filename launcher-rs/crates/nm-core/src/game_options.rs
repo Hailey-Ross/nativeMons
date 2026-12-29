@@ -97,6 +97,19 @@ pub fn set_ini(file: &std::path::Path, section: &str, key: &str, value: &str) ->
     lines.insert(end, format!("{} = {}", key, value));
     config::write_all_lines(file, &lines)
 }
+/// One key out of one section, every other line kept; no file or no key changes nothing.
+pub fn remove_ini(file: &std::path::Path, section: &str, key: &str) -> std::io::Result<()> {
+    let Ok(text) = std::fs::read_to_string(file) else { return Ok(()) };
+    let mut lines: Vec<String> = config::lines(&text).iter().map(|l| l.to_string()).collect();
+    let head = format!("[{}]", section);
+    let mut inside = false;
+    let at = lines.iter().position(|l| {
+        let s = l.trim();
+        if s.starts_with('[') { inside = s.eq_ignore_ascii_case(&head); return false; }
+        inside && s.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key))
+    });
+    match at { Some(i) => { lines.remove(i); config::write_all_lines(file, &lines) } None => Ok(()) }
+}
 
 #[cfg(test)]
 mod tests {
@@ -110,5 +123,18 @@ mod tests {
         assert!(!offers(&black, "button", false, 3) && !offers(&black, "frame", false, 3));
         assert!(!available(&game("Nintendo 3DS", 721)));
         assert!(offers(&game("Nintendo DS", 493), "button", false, 3));
+    }
+    #[test]
+    fn remove_ini_takes_one_key_from_its_section() {
+        let f = std::env::temp_dir().join(format!("nm-remove-ini-{}.ini", std::process::id()));
+        std::fs::write(&f, "[keys]\r\na = X\r\n\r\n[pad]\r\ncustom = 1\r\na = b\r\n").unwrap();
+        remove_ini(&f, "pad", "a").unwrap();
+        remove_ini(&f, "pad", "missing").unwrap();
+        let t = std::fs::read_to_string(&f).unwrap();
+        assert_eq!(get_ini(&t, "keys", "a").as_deref(), Some("X"));
+        assert_eq!(get_ini(&t, "pad", "a"), None);
+        assert_eq!(get_ini(&t, "pad", "custom").as_deref(), Some("1"));
+        let _ = std::fs::remove_file(&f);
+        remove_ini(&f, "pad", "a").unwrap();
     }
 }

@@ -12,6 +12,7 @@
     "{install}/state/gen1recomp/saves",
     "{install}/state/3ds/saves",
     "{install}/engines/nativeplat/userdata/saves",
+    "{install}/engines/eidos/userdata/profiles",
     "{install}/engines/pokeplatinum/save.bin",
     "{install}/state/saves"
   ],

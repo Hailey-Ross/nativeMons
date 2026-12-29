@@ -1,5 +1,5 @@
 //! The job model and the play flows, line by line from the C# (RunJob, JobEnded, Busy, WatchGame, AddLine, Play,
-//! BeforeGame, SyncThen, Import, PlayGen1, PlayFulldex, PlayGba, PlayPort, PlayNativeplat, Play3dsNow, PlayPc,
+//! BeforeGame, SyncThen, Import, PlayGen1, PlayFulldex, PlayGba, PlayPort, PlayNativeplat, PlayEidos, Play3dsNow, PlayPc,
 //! Finished, AfterGame). Processes start through the platform's Spawner; a replay with NATIVEMONS_TEST_DRYRUN=1
 //! notes each start (Effect::Launch) instead, as the C# dry run does.
 
@@ -290,8 +290,8 @@ impl Launcher {
                 if nm_core::library::needs_patch(g.fulldex_rom.as_deref()) { self.push(crate::more_pages::patch_page(&g, true)); return; }
                 self.before_game(&g, Box::new(move |l| l.play_fulldex(&id)));
             }
-            "port" => self.before_game(&g, Box::new(move |l| l.play_port(&id))),
             "nativeplat" => self.before_game(&g, Box::new(move |l| l.play_nativeplat(&id))),
+            "eidos" => self.before_game(&g, Box::new(move |l| l.play_eidos(&id))),
             _ if !g.imported => self.import(&g, Some(Box::new(move |l: &mut Launcher| { let id2 = id.clone(); let g = l.game(&id); if let Some(g) = g { l.before_game(&g, Box::new(move |l| l.play_gen1(&id2))); } }))),
             _ => self.before_game(&g, Box::new(move |l| l.play_gen1(&id))),
         }
@@ -338,8 +338,11 @@ impl Launcher {
         self.busy("Backing up your save", move || {
             let file = if gw.imported || gw.engine() != "gen1" { saves::save_of(&gw).0 } else { None };
             let _ = save_guard::backup(&gw, file.as_deref().map(Path::new), "before-play");
-            Ok(())
-        }, move |l, _| {
+            // What the removed Platinum PC port left comes home first, once; its note shows after the game.
+            if pp::had_port(&gw) { pp::bring_home_port_save(&gw); }
+            Ok(if pp::had_port(&gw) { pp::take_port_note() } else { None })
+        }, move |l, note: Result<Option<String>, String>| {
+            if let Ok(Some(n)) = note { l.jobs.notice_after = Some(n); }
             let Some(g) = l.game(&id) else { return };
             l.sync_then(&g, Box::new(move |l| {
                 let Some(g) = l.game(&id) else { return };
@@ -470,22 +473,6 @@ impl Launcher {
         count_launch("gbawide");
         self.run_job(&g.title, psi, true, Box::new(move |l, code| { drop(rom); drop(base_rom); l.finished(&id, code); }));
     }
-    fn play_port(&mut self, id: &str) {
-        let Some(g) = self.game(id) else { return };
-        let (gw, id, title) = (g.clone(), g.id.clone(), g.title.clone());
-        self.busy(&format!("Getting {} ready", g.title), move || pp::prepare_port(&gw), move |l, r| {
-            if let Err(e) = r { l.show_text_back(&format!("Could not start {}", title), &format!("Nothing was changed.\n\n{}", e), None, None); return; }
-            count_launch("port");
-            l.run_job(&title, pp::port_start(), true, Box::new(move |l, code| {
-                let Some(g) = l.game(&id) else { return };
-                let title = g.title.clone();
-                l.busy(&format!("Saving {}", title), move || Ok(pp::save_from_port(&g)), move |l, r| {
-                    match r { Err(e) => l.jobs.notice_after = Some(e), Ok(Some(n)) => l.jobs.notice_after = Some(n), Ok(None) => {} }
-                    l.finished(&id, code);
-                });
-            }));
-        });
-    }
     fn play_nativeplat(&mut self, id: &str) {
         let Some(g) = self.game(id) else { return };
         let (gw, id, title) = (g.clone(), g.id.clone(), g.title.clone());
@@ -495,7 +482,8 @@ impl Launcher {
             let done: Done = Box::new(move |l, code| {
                 let Some(g) = l.game(&id) else { return };
                 l.busy(&format!("Saving {}", g.title), { let g = g.clone(); move || Ok(pp::save_from_nativeplat(&g)) }, move |l, r| {
-                    match r { Err(e) => l.jobs.notice_after = Some(e), Ok(Some(n)) => l.jobs.notice_after = Some(n), Ok(None) => {} }
+                    // Added to a note from before the game, such as the Platinum PC port's.
+                    if let Err(n) | Ok(Some(n)) = r { l.jobs.notice_after = Some(match l.jobs.notice_after.take() { Some(o) => format!("{}\n\n{}", o, n), None => n }); }
                     l.finished(&g.id, code);
                 });
             });
@@ -503,6 +491,25 @@ impl Launcher {
             count_launch("nativeplat");
             let Err(done) = l.use_or_drop_ready(&g, done) else { return };
             let psi = pp::nativeplat_start(&g, if l.quick_start() && pp::nativeplat_quick(&g) { Some("title") } else { None });
+            l.run_job(&g.title, psi, true, done);
+        });
+    }
+    fn play_eidos(&mut self, id: &str) {
+        let Some(g) = self.game(id) else { return };
+        let (gw, id, title) = (g.clone(), g.id.clone(), g.title.clone());
+        self.busy(&format!("Getting {} ready", g.title), move || pp::prepare_eidos(&gw), move |l, r| {
+            let data = match r { Ok(d) => d, Err(e) => { l.show_text_back(&format!("Could not start {}", title), &format!("Your save wasn't changed.\n\n{}", e), None, None); return; } };
+            let Some(g) = l.game(&id) else { return };
+            let done: Done = Box::new(move |l, code| {
+                let Some(g) = l.game(&id) else { return };
+                l.busy(&format!("Saving {}", g.title), { let g = g.clone(); move || Ok(pp::save_from_eidos(&g)) }, move |l, r| {
+                    if let Err(n) | Ok(Some(n)) = r { l.jobs.notice_after = Some(match l.jobs.notice_after.take() { Some(o) => format!("{}\n\n{}", o, n), None => n }); }
+                    l.finished(&g.id, code);
+                });
+            });
+            // No usage counter of its own yet: the server only takes the names it knows.
+            count_launch("");
+            let psi = pp::eidos_start(&g, &data);
             l.run_job(&g.title, psi, true, done);
         });
     }

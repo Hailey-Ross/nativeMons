@@ -1,7 +1,7 @@
 ﻿# Parity run, offscreen only: C# goldens (with -CSharp), Rust snapshots, then golden-diff per screen.
 # Output under <work>\goldens\{csharp,rust} (tools\work.ps1). Never touches the user's app folder.
-# The fixture (goldens\fixture\roms, copies of ROMs) is each side's ROM folder; placeholder engine files make
-# Fulldex and the Platinum port count as installed. -NoRust: only the C# goldens. -Anim: frame sequences.
+# The fixture (goldens\fixture\roms, copies of ROMs) is each side's ROM folder; a placeholder engine file makes
+# Fulldex count as installed. -NoRust: only the C# goldens. -Anim: frame sequences.
 # -Screens and -Anim take one semicolon-separated string each (powershell -File passes no arrays).
 # -Root: another golden root (goldens-gen1.ps1 makes one with Gen1Recomp); other sizes get a -WxH file suffix.
 param([switch]$CSharp, [switch]$NoRust, [string]$Screens = "splash;credits;settings;main", [string]$Size = "600x1000",
@@ -17,8 +17,8 @@ $env:NATIVEMONS_TEST_T = "7.25"; $env:NATIVEMONS_TEST_SEED = "3"; $env:NATIVEMON
 $env:NATIVEMONS_TEST_FONTS = "bundled"; $env:NATIVEMONS_SNAPSHOT_TEXTMASK = "1"; $env:NATIVEMONS_TEST_QUIET = "1"
 $env:NATIVEMONS_TEST_DEX = "sample"; $env:NATIVEMONS_TEST_NO_CAPTURE = "1"; $env:NATIVEMONS_TEST_CSHARP_ROWS = "1"
 function Prepare-Side($dir) {
-    New-Item -ItemType Directory -Force "$dir\state", "$dir\appdata", "$dir\out", "$dir\engines\fulldex", "$dir\engines\pokeplatinum" | Out-Null
-    foreach ($f in "$dir\engines\fulldex\Pokemon Fulldex.exe", "$dir\engines\pokeplatinum\main.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
+    New-Item -ItemType Directory -Force "$dir\state", "$dir\appdata", "$dir\out", "$dir\engines\fulldex" | Out-Null
+    foreach ($f in "$dir\engines\fulldex\Pokemon Fulldex.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
     if (Test-Path $fixture) { [IO.File]::WriteAllText("$dir\state\rom-folders.txt", "$fixture`r`n") }
 }
 function Safe($s) { $n = $s -replace '[:,\\/ ]', '-'; if ($Size -ne '600x1000') { $n += "-$Size" }; $n }

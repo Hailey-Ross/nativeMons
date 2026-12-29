@@ -388,15 +388,6 @@ now {}
         let _ = nm_core::config::write_all_lines(Path::new(&argv[1]), &o);
         return Some(0);
     }
-    if n == 3 && is("--extract-nds") {
-        return Some(match nm_core::nds_extract::run(Path::new(&argv[1]), Path::new(&argv[2])) {
-            Ok(()) => 0,
-            Err(e) => {
-                let _ = std::fs::write(Path::new(&argv[2]).join("extract-error.txt"), e);
-                2
-            }
-        });
-    }
     // For tests: --saves <game> <result file> list | new [name] | use <n> | copy <n> | delete <n> | recover | prepare | import|import-trim <file>
     if n >= 4 && is("--saves") {
         use nm_core::{save_sets, saves};

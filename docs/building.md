@@ -10,7 +10,7 @@ Open `launcher\build.bat` (or run `launcher\build-all.ps1`) to build everything 
 with the Rust launcher as `NativeMonsLauncher.exe`, as releases ship it.
 - **It needs** Git, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (for mon-bridge), and what
   [the Rust launcher](#the-rust-launcher) needs.
-- **It downloads** LÖVE, the published Windows builds of Fulldex, the Platinum PC port, nativeplat and
+- **It downloads** LÖVE, the published Windows builds of Fulldex, nativeplat and
   3DSrecomp+Zakuro, and mGBA's libretro core (for romhacks' title screens; without it they show their base game's).
 - **With CMake, Ninja and MinGW GCC** (MSYS2 UCRT64, with SDL2) installed too, it builds the GBA player. Without them,
   it's skipped and GBA games play in Fulldex.
@@ -36,7 +36,7 @@ libraries, then starts the launcher without a window. Only Bleeding Edge publish
 [The Rust launcher](#the-rust-launcher) can be built on its own. It can't run games without the engines, so point it
 at them: beside the exe, `state\nativemons.cfg` can set these paths, one `name=path` a line:
 
-`love`, `gen1recomp`, `fulldex`, `gbawide`, `mgbacore`, `pokeplatinum`, `nativeplat`, `zakuro`, `infinitefusion`,
+`love`, `gen1recomp`, `fulldex`, `gbawide`, `mgbacore`, `nativeplat`, `zakuro`, `infinitefusion`,
 `infinitefusion2`, `games`, `openhome`, `node`, `monbridge`, `patcher` and `emulators` (where
 3DS emulators are installed).
 

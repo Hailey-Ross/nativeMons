@@ -37,7 +37,7 @@ jobs:
       # The same pins as the Windows package, read from its action.
       - name: Pins
         run: |
-          for k in FULLDEX_RELEASE PLATINUM_RELEASE NATIVEPLAT_RELEASE ZAKURO_RELEASE; do
+          for k in FULLDEX_RELEASE NATIVEPLAT_RELEASE ZAKURO_RELEASE EIDOS_RELEASE EIDOS_LINUX_SHA256; do
             v=$(grep -oP "^\s*$k: \"\K[^\"]+" .github/actions/build-package/action.yml)
             [ -n "$v" ] || { echo "no $k in build-package"; exit 1; }
             echo "$k=$v" | tee -a "$GITHUB_ENV"
@@ -50,7 +50,7 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libgles-dev \
             libdrm-dev libgbm-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev \
-            libsdl2-dev
+            libsdl2-dev squashfs-tools
 
       - name: Rust toolchain
         run: |
@@ -101,23 +101,21 @@ jobs:
           # Fulldex: its own published Linux build (the tar.gz, which keeps saves beside the program as on Windows).
           gh release download "$FULLDEX_RELEASE" -R mamesj/fulldex -p "pokemon-ds-wide-pc-linux-x86_64.tar.gz" -O fulldex.tar.gz
           mkdir -p "$PKG/engines" && tar -xzf fulldex.tar.gz -C "$PKG/engines" && mv "$PKG/engines/pokemon-ds-wide" "$PKG/engines/fulldex"
-          # The Platinum PC port: the program, and from its AppImage the one library most systems lack (libenet);
-          # the launcher starts it with its folder on LD_LIBRARY_PATH. The AppImage itself is left out.
-          gh release download "$PLATINUM_RELEASE" -R cybervisi0n/pokeplatinum -p "release_linux.zip" -O pokeplatinum.zip
-          unzip -q pokeplatinum.zip -d "$PKG/engines/pokeplatinum" -x pokeplatinum.AppImage
-          chmod +x "$PKG/engines/pokeplatinum/main"
-          unzip -q pokeplatinum.zip pokeplatinum.AppImage -d port-appimage
-          (cd port-appimage && chmod +x pokeplatinum.AppImage && ./pokeplatinum.AppImage --appimage-extract >/dev/null)
-          enet=$(find port-appimage/squashfs-root -name 'libenet.so.7*' -type f | head -1)
-          [ -n "$enet" ] || { echo "::error::no libenet in the port's AppImage"; find port-appimage/squashfs-root -name '*.so*' | head -40; exit 1; }
-          cp "$enet" "$PKG/engines/pokeplatinum/libenet.so.7"
-          rm -rf port-appimage
-          cp launcher/LICENSE-libntr.txt "$PKG/engines/pokeplatinum/"
           # nativeplat and 3DSrecomp+Zakuro: our forks' Linux builds, on the same releases as their Windows ones.
           gh release download "$NATIVEPLAT_RELEASE" -R Hailey-Ross/gen4recomp -p "nativeplat-linux-x64.tar.gz" -O nativeplat.tar.gz \
             || { echo "::error::$NATIVEPLAT_RELEASE has no Linux nativeplat"; exit 1; }
           tar -xzf nativeplat.tar.gz && mv nativeplat-linux-x64 "$PKG/engines/nativeplat"
           : > "$PKG/engines/nativeplat/portable.txt"
+          # eidos: its own published AppImage, checked against its pinned SHA-256 and unpacked without running it (the
+          # squashfs starts where the ELF runtime's section headers end). Its AppRun starts it with the SDL beside it.
+          gh release download "$EIDOS_RELEASE" -R Project-Holon/eidos -p "eidos-standalone-${EIDOS_RELEASE#v}-linux-x86_64.AppImage" -O eidos.AppImage
+          echo "$EIDOS_LINUX_SHA256  eidos.AppImage" | sha256sum -c -
+          off=$(( $(od -An -t u8 -j 40 -N 8 eidos.AppImage) + $(od -An -t u2 -j 58 -N 2 eidos.AppImage) * $(od -An -t u2 -j 60 -N 2 eidos.AppImage) ))
+          tail -c +$((off + 1)) eidos.AppImage > eidos.squashfs
+          unsquashfs -n -d "$PKG/engines/eidos" eidos.squashfs
+          rm -f eidos.AppImage eidos.squashfs "$PKG/engines/eidos/recomplauncher.json"
+          cp "$PKG/engines/eidos/usr/share/doc/eidos/LICENSE" "$PKG/engines/eidos/usr/share/doc/eidos/LEGAL.md" "$PKG/engines/eidos/"
+          : > "$PKG/engines/eidos/portable.txt"
           if gh release download "$ZAKURO_RELEASE" -R Hailey-Ross/zakuro -p "zakuro-nativemons-linux-x64.tar.gz" -O zakuro.tar.gz; then
             tar -xzf zakuro.tar.gz -C "$PKG/engines"
           else
@@ -197,7 +195,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # What a player gets, checked where it has to run: Fulldex and the Platinum port need glibc 2.38 (Ubuntu 24.04,
+  # What a player gets, checked where it has to run: Fulldex needs glibc 2.38 (Ubuntu 24.04,
   # SteamOS 3.5), above the build machine's.
   check:
     needs: linux-package
@@ -229,18 +227,18 @@ jobs:
             [ ! -e "engines/gen1recomp/$p" ] || { echo "Removed launcher file in the package: $p"; exit 1; }
           done
           for p in NativeMonsLauncher games.json recomplauncher.json love/AppRun engines/gen1recomp/main.lua engines/fulldex/pokemon-ds-wide \
-            engines/pokeplatinum/main engines/nativeplat/nativeplat engines/gbawide/gbawide tools/mon-bridge/mon-bridge \
+            engines/nativeplat/nativeplat engines/eidos/AppRun engines/eidos/usr/bin/eidos engines/eidos/LICENSE engines/gbawide/gbawide tools/mon-bridge/mon-bridge \
             tools/openhome/node tools/openhome/convert.cjs tools/openhome/pkm_rs_bg.wasm tools/mgba/mgba_libretro.so \
             fonts/NotoSansSymbols2-Regular.ttf fonts/DejaVuSans.ttf licenses/rust-crates.txt; do
             [ -e "$p" ] || { echo "Missing from the package: $p"; exit 1; }
           done
           # Every program finds the libraries it needs (system ones, or those shipped beside it).
           bad=0
-          for f in NativeMonsLauncher love/bin/love engines/fulldex/pokemon-ds-wide engines/pokeplatinum/main engines/nativeplat/nativeplat \
-                   engines/gbawide/gbawide tools/mon-bridge/mon-bridge tools/openhome/node engines/zakuro/zakuro engines/zakuro/nativemons-recomp; do
+          for f in NativeMonsLauncher love/bin/love engines/fulldex/pokemon-ds-wide engines/nativeplat/nativeplat \
+                   engines/gbawide/gbawide tools/mon-bridge/mon-bridge tools/openhome/node engines/zakuro/zakuro engines/zakuro/nativemons-recomp engines/eidos/usr/bin/eidos; do
             [ -e "$f" ] || continue
             [ -x "$f" ] || { echo "$f is not runnable"; bad=1; }
-            miss=$(LD_LIBRARY_PATH="$PWD/love/lib:$PWD/engines/fulldex:$PWD/engines/pokeplatinum" ldd "$f" 2>&1 | grep 'not found' || true)
+            miss=$(LD_LIBRARY_PATH="$PWD/love/lib:$PWD/engines/fulldex:$PWD/engines/eidos/usr/lib" ldd "$f" 2>&1 | grep 'not found' || true)
             [ -z "$miss" ] || { echo "$f: $miss"; bad=1; }
             echo "$f: glibc $(objdump -T "$f" 2>/dev/null | grep -oP 'GLIBC_\K[0-9.]+' | sort -V | tail -1)"
           done

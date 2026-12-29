@@ -105,7 +105,8 @@ pub fn check() -> Option<String> {
     }
 }
 
-const KEPT: [&str; 9] = ["engines\\fulldex\\saves\\", "engines\\fulldex\\roms\\", "engines\\fulldex\\states\\", "engines\\fulldex\\cheats\\", "engines\\fulldex\\settings.cfg", "engines\\nativeplat\\userdata\\", "engines\\pokeplatinum\\save.bin", "engines\\pokeplatinum\\sim_config.ini", "state\\"];
+// The removed Platinum PC port's save.bin stays: it may still hold progress to bring home.
+const KEPT: [&str; 9] = ["engines\\fulldex\\saves\\", "engines\\fulldex\\roms\\", "engines\\fulldex\\states\\", "engines\\fulldex\\cheats\\", "engines\\fulldex\\settings.cfg", "engines\\nativeplat\\userdata\\", "engines\\eidos\\userdata\\", "engines\\pokeplatinum\\save.bin", "state\\"];
 fn is_kept(relative: &str) -> bool { KEPT.iter().any(|k| relative.to_lowercase().starts_with(&k.to_lowercase())) }
 fn label(channel: &str, build: i32, version: Option<&str>) -> String {
     let v = version.unwrap_or("");

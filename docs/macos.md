@@ -27,7 +27,7 @@ Only on [Bleeding Edge](https://github.com/Hailey-Ross/nativeMons/releases/tag/b
 - **Engines:** Gen1Recomp (on LÖVE) and Fulldex are macOS builds in the zip. Fulldex runs outside its app here, so
   its ROMs, saves and settings stay in the nativeMons folder, as on Windows. The GBA player is in it when it built
   for macOS (see the release's build log).
-- **Not on macOS yet:** nativeplat, the Platinum PC port and 3DSrecomp+Zakuro have no macOS builds, and the 3DS
+- **Not on macOS yet:** nativeplat and 3DSrecomp+Zakuro have no macOS builds, and the 3DS
   emulators aren't offered. Infinite Fusion is a Windows game and isn't set up for Macs.
 - **Tools:** mon-bridge, the OpenHome converter and mGBA's core (for romhack title screens) are macOS builds.
 - **Updates:** the launcher's updater takes a release's macOS package. Only Bleeding Edge has one so far.

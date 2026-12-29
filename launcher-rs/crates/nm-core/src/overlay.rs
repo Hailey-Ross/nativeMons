@@ -402,6 +402,16 @@ pub fn save_file(g: &GameEntry) -> Option<PathBuf> {
     None
 }
 
+/// The save the running game writes as it plays: eidos plays a copy in its profile until it closes.
+pub fn live_save_file(g: &GameEntry) -> Option<PathBuf> {
+    if g.engine() == "eidos" { return Some(crate::play_prep::eidos_slot(g)); }
+    if g.engine() == "nativeplat" {
+        let s = crate::play_prep::nativeplat_slot(g);
+        if s.is_file() && !crate::save_guard::is_blank(&s) { return Some(s); }
+    }
+    save_file(g)
+}
+
 /// mon-bridge `overlay` on a save; None when it can't (an older mon-bridge, a save it can't read, nothing saved yet).
 pub fn bridge_read(file: &Path) -> Option<SaveRead> {
     if !crate::config::mon_bridge().is_file() || crate::save_guard::is_blank(file) { return None; }

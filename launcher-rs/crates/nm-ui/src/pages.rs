@@ -60,8 +60,8 @@ pub fn engine_name(engine: &str, g: Option<&GameEntry>) -> String {
         "recomp" => emu3ds::ZAKURO.name.into(),
         "3ds" => match if g.is_some() { emu3ds::for_game(g) } else { emu3ds::default() } { Some(e) => e.name.into(), None => "a 3DS emulator".into() },
         "fulldex" => "Fulldex (widescreen, 60 fps)".into(),
-        "port" => "the Platinum PC port (native)".into(),
         "nativeplat" => "nativeplat (native)".into(),
+        "eidos" => "eidos (native)".into(),
         "pc" => "its own program".into(),
         _ => "Gen1Recomp (native, with mods)".into(),
     }
@@ -71,8 +71,8 @@ pub fn engine_short(engine: &str, g: Option<&GameEntry>) -> String {
         "recomp" => emu3ds::ZAKURO.short.into(),
         "3ds" => match if g.is_some() { emu3ds::for_game(g) } else { emu3ds::default() } { Some(e) => e.short.into(), None => "3DS".into() },
         "fulldex" => "Fulldex".into(),
-        "port" => "Platinum PC port".into(),
         "nativeplat" => "nativeplat".into(),
+        "eidos" => "eidos".into(),
         "pc" => "PC".into(),
         _ => "Gen1Recomp".into(),
     }
@@ -204,8 +204,8 @@ pub fn credits_page() -> Page {
     p.links = true;
     p.body = Some([
         "Pokemon Fulldex by mamesj (github.com/mamesj/fulldex), a fork of ssrecomp by ClickingMaster. It uses melonDS, and mGBA by way of Pokemon GBA Widescreen. Function names come from the pokebw2, aletheia and pokeplatinum decompilations.",
-        "\n\nPokemon Platinum PC port by cybervisi0n and contributors (github.com/cybervisi0n/pokeplatinum), from the pret decompilation, using libntr (MIT). They aren't affiliated with nativeMons.",
         "\n\nnativeplat by sohamb117 (github.com/sohamb117/gen4recomp), native Diamond, Pearl and Platinum from the pret decompilations. Not affiliated with nativeMons.",
+        "\n\neidos by Oukil Ilias and Project Holon (github.com/Project-Holon/eidos, MIT; this one built from github.com/Project-Holon/eidos/tree/v0.3.0), native Black and White from the aletheia decompilation (github.com/Project-Holon/aletheia). It carries Mozilla's root certificates (MPL-2.0). Not affiliated with nativeMons.",
         "\n\nPokemon Infinite Fusion and Infinite Fusion 2 by chardub (Frogman) and their contributors (github.com/infinitefusion/infinitefusion-e18, github.com/infinitefusion/infinitefusion-hoenn-public), made with Pokemon Essentials on RPG Maker XP. Its custom fusion sprites are by the Infinite Fusion artist community. Installed from your own copy or its GitHub; not included, and not affiliated with nativeMons.",
         "\n\nMoving Pokemon between generations uses the conversion code of OpenHome by Andrew Benington (github.com/andrewbenington/OpenHome, GPL-3.0), running on Node.js. Open in OpenHome uses your own copy.",
         "\n\nPokemon pictures served by pogo.hails.app (hailsDotGO), from the PokeAPI sprites collection. Pokedex entries, type charts, evolutions and where to find each Pokemon from PokeAPI (pokeapi.co, BSD 3-Clause). The game-aware Pokedex was inspired by pokedex-cli by nahtanpng (github.com/nahtanpng/pokedex-cli).",
@@ -313,6 +313,7 @@ fn game_records(g: &GameEntry) -> Vec<String> {
     if let Some(f) = &g.fulldex_rom { r.push(format!("Fulldex: {}", file_name(f))); }
     if nm_core::library::needs_patch(g.fulldex_rom.as_deref()) { r.push("Encrypted: needs patching for Fulldex".into()); }
     if let Some(f) = &g.nativeplat_rom { r.push(format!("nativeplat: {}", file_name(f))); }
+    if let Some(f) = g.eidos_rom.as_ref().filter(|_| g.on_eidos()) { r.push(format!("eidos: {}", file_name(f))); }
     if save_sets::all(g).len() > 1 { r.push(format!("Save: {}", save_sets::name(g, &save_sets::active(g)))); }
     r
 }
@@ -424,9 +425,9 @@ fn rom_engines(g: &GameEntry, i: usize) -> String {
     let r = &g.roms[i];
     let (mut yes, mut no): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
     if g.fulldex_code.is_some() { if r.encrypted { no.push("Fulldex until it's patched"); } else { yes.push("Fulldex"); } }
-    if g.port.is_some() { yes.push("Platinum PC port"); }
     if g.gen1.is_some() && !g.is_modified(r) { if r.gen1_ok { yes.push("Gen1Recomp"); } else { no.push("Gen1Recomp"); } }
     if g.nativeplat.is_some() { if r.nativeplat_ok { yes.push("nativeplat"); } else { no.push("nativeplat"); } }
+    if g.eidos.is_some() && config::eidos().is_file() { if r.clean_ok { yes.push("eidos"); } else { no.push("eidos"); } }
     format!("{}{}", if !yes.is_empty() { format!("Runs on {}.", yes.join(", ")) } else { String::new() }, if !no.is_empty() { format!(" Not on {}.", no.join(", ")) } else { String::new() })
 }
 
@@ -529,12 +530,12 @@ pub const CONTROL_SHEETS: [[&str; 3]; 6] = [
         "Move: arrow keys or W A S D\nA: Z, Enter or Space\nB: X or Backspace\nStart: Esc\nSelect: Tab or Shift\n\nSave: F1\nLoad: F2\nGame speed up, down: 1, 0\nColours: 2\nTilt: 3\nZoom: 4, or - and =, or the mouse wheel\nMods: F10\n\nOn a controller, R2 and L2 change the game speed.\n\nChange any key in the game's Options, under Controls."],
     ["nativeplat", "Diamond, Pearl and Platinum, native.",
         "Move: arrow keys or W A S D\nA: Z, Enter or Space\nB: X or Backspace\nX: C    Y: V\nL: Q    R: E\nStart: Esc\nSelect: Tab or Shift\nTouch screen: the mouse on the lower screen\n\nOptions: F10\nFast forward: hold F, or G to turn it on and off\nSpeed 1x to uncapped: 1\nRewind: hold R\nSave in the game: F1\nBack to the last save: F2 twice\nSnapshot: F5 to take, F6 for the next of 4, F7 to go back\nCamera: - and =, tilt 3 and 4, reset 0\nTouch controls: F9\nFullscreen: F11\nScreenshot: F12\n\nChange any key in Options, under Controls."],
-    ["Platinum PC port", "Platinum, native.",
-        "Settings and debug tools: the ` key (grave, under Esc).\n\nIts other keys are listed in its own settings."],
     ["3DSrecomp+Zakuro", "X to Ultra Moon, native.",
         "Move: arrow keys\nCircle Pad: I J K L\nA: X    B: Z\nX: S    Y: A\nL: Q    R: W\nZL: 1    ZR: 2\nStart: Enter\nSelect: Backspace\nTouch screen: the mouse on the lower screen\n\nMenu (controls, cheats, graphics): Esc\nPause: F1\nFast forward: hold Tab\nSave state: F5\nLoad state: F8\nScreen layout: F9\nFullscreen: F11\n\nA controller plays by the letters on its buttons; hold its right trigger to fast forward. Change keys and buttons in its menu (Esc), under Controls."],
     ["Infinite Fusion", "Its own program.",
         "Speed up: the A key\nScreenshot: F8\nKeys and controller: F1\n\nWhether A holds or toggles the speed is set in the game's Options."],
+    ["eidos", "Black and White, native.",
+        "Move: arrow keys\nA: X    B: Z\nX: S    Y: A\nL: Q    R: E\nStart: Enter\nSelect: Right Shift or Backspace\nTouch screen: the mouse\n\nFast forward: Tab (2x), Tab + F (4x), Left Shift + Tab (uncapped)\nFullscreen: Alt + Enter\nScreenshot: F12\n\nA controller plays by position: the right button is A, the left stick moves, and pressing the right stick fast forwards. Buttons set for this game in nativeMons go in when it starts.\n\nChange any key in the game's Settings, under Controls."],
 ];
 
 pub fn controls_page() -> Page {
@@ -572,14 +573,14 @@ pub fn screenshots_page(c: &Ctx) -> Page {
         let d = dir.to_string_lossy().into_owned();
         p.items.push(Item::new(&key, "", true).icon('\u{E8B9}').info(&format!("{} Select to open the folder: {}", count, dir.display())).run(move |l| { let _ = std::fs::create_dir_all(&d); l.effects.push(crate::input::Effect::OpenFolder(d.clone())); }));
     }
-    p.items.push(Item::new("Other games", "", true).icon('\u{E946}').info("Taking screenshots in Fulldex, Gen1Recomp and the Platinum PC port.").run(|l| l.show_text("Screenshots in other games", "Fulldex and Gen1Recomp have no screenshot key of their own.\n\nWindows can take one of any game, these and the Platinum PC port too: Windows + Shift + S picks an area, and Windows + Alt + Print Screen saves the game's window to Videos\\Captures.")));
+    p.items.push(Item::new("Other games", "", true).icon('\u{E946}').info("Taking screenshots in Fulldex and Gen1Recomp.").run(|l| l.show_text("Screenshots in other games", "Fulldex and Gen1Recomp have no screenshot key of their own.\n\nWindows can take one of any game, these too: Windows + Shift + S picks an area, and Windows + Alt + Print Screen saves the game's window to Videos\\Captures.")));
 
     p
 }
 
 /// ControlsFor: the controls sheet of an engine, for the guide overlay.
 pub fn controls_for(engine: &str) -> String {
-    let i = match engine { "fulldex" => 0, "gen1" => 1, "nativeplat" => 2, "port" => 3, "recomp" => 4, "pc" => 5, _ => usize::MAX };
+    let i = match engine { "fulldex" => 0, "gen1" => 1, "nativeplat" => 2, "recomp" => 3, "pc" => 4, "eidos" => 5, _ => usize::MAX };
     if i != usize::MAX { CONTROL_SHEETS[i][2].to_string() } else { "A controller works as on Fulldex: each button by the letter on it.\n\nFor Fulldex's keys (arrows, X, Z, S, A, Q, W, Enter, Backspace), pick the profile \"Keyboard (Fulldex keys)\" in the emulator's Controls.".to_string() }
 }
 
@@ -664,10 +665,10 @@ pub fn game_options_all() -> Vec<GameOption> {
         opt("button", "Button mode", '\u{E7FC}', strs(&["normal", "alt", "lequalsa"]), strs(&["Normal", "Alternate (LR or Start = X)", "L = A"]), true, false, 3, None),
         opt("frame", "Text frame", '\u{E8A9}', (1..=20).map(|i| i.to_string()).collect(), (1..=20).map(|i| format!("Type {}", i)).collect(), true, false, 3, None),
         opt("vol", "Volume", '\u{E767}', percents.clone(), plabels.clone(), false, true, 1, Some("Overall volume, on every engine. Fulldex and the GBA player go in steps of 10% and Gen1Recomp has 8 levels, so they use the nearest one.")),
-        opt("music", "Music volume", '\u{E8D6}', percents.clone(), plabels.clone(), false, true, 1, Some("On Gen1Recomp and nativeplat. Fulldex, the Platinum PC port, 3DSrecomp+Zakuro and the 3DS emulators only have the overall volume.")),
-        opt("sfx", "Sound effects", '\u{E7F6}', percents, plabels, false, true, 1, Some("On Gen1Recomp and nativeplat. Fulldex, the Platinum PC port, 3DSrecomp+Zakuro and the 3DS emulators only have the overall volume.")),
+        opt("music", "Music volume", '\u{E8D6}', percents.clone(), plabels.clone(), false, true, 1, Some("On Gen1Recomp and nativeplat. Fulldex, 3DSrecomp+Zakuro and the 3DS emulators only have the overall volume.")),
+        opt("sfx", "Sound effects", '\u{E7F6}', percents, plabels, false, true, 1, Some("On Gen1Recomp and nativeplat. Fulldex, 3DSrecomp+Zakuro and the 3DS emulators only have the overall volume.")),
         opt("full", "Fullscreen", '\u{E740}', two().0, two().1, false, true, 1, Some("On every engine.")),
-        opt("wide", "Widescreen", '\u{E799}', two().0, two().1, false, true, 1, Some("The world on Fulldex and nativeplat, and battles on Gen1Recomp. The Platinum PC port doesn't have it.")),
+        opt("wide", "Widescreen", '\u{E799}', two().0, two().1, false, true, 1, Some("The world on Fulldex and nativeplat, battles on Gen1Recomp, and the one-screen layout on eidos (off: its two screens).")),
         opt("smooth", "Smooth scaling", '\u{E91B}', two().0, two().1, false, true, 1, Some("Softens the picture on Fulldex, nativeplat and 3DSrecomp+Zakuro, instead of sharp pixels.")),
     ]
 }
@@ -784,7 +785,7 @@ pub fn game_options_page(g: Option<&GameEntry>) -> Page {
             p.items.push(it);
             continue;
         }
-        let tail = if g.is_none() { format!("Applies to every game when it starts, unless the game's own page says otherwise.{}", if o.engine { "" } else { " It replaces what's set in the game. Not on Black, White, Black 2 and White 2 yet." }) } else { "Applies when this game starts. Global follows Game options in Settings.".to_string() };
+        let tail = if g.is_none() { format!("Applies to every game when it starts, unless the game's own page says otherwise.{}", if o.engine { "" } else { " It replaces what's set in the game." }) } else { "Applies when this game starts. Global follows Game options in Settings.".to_string() };
         let (gid, key) = (g.map(|g| g.id.clone()), o.key);
         p.items.push(Item::new(&format!("{}: {}", o.name, option_describe(g, &o, &option_stored(g, &o))), if pick { "Press to choose." } else { "Press to change." }, true).icon(o.icon).info(&format!("{}{}", note, tail))
             .run(move |l| with_option(l, &gid, key, |l, g, o| {
@@ -845,7 +846,7 @@ pub fn engine_page(g: &GameEntry) -> Page {
     let engines = g.engines();
     let in_run = shares(g) && nm_core::runs::active(&g.id);
     let in_rando = shares(g) && nm_core::variants::run_active(g);
-    let share = (shares(g) && !in_run && !in_rando) || g.port.is_some() || g.nativeplat.is_some();
+    let share = (shares(g) && !in_run && !in_rando) || g.nativeplat.is_some() || g.on_eidos();
     let mut p = Page::new("Engine");
     p.theme = Some(theme_of(g));
     p.fit_body = true;

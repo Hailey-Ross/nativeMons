@@ -1,5 +1,5 @@
-//! The play flows' static parts from LauncherForm: engine options, the Platinum PC port's and nativeplat's save
-//! hand-over, Fulldex's title-screen snapshot checks, and each engine's start (ProcessStartInfo) as the C# builds it.
+//! The play flows' static parts from LauncherForm: engine options, nativeplat's and eidos's save hand-over, the removed Platinum
+//! PC port's leftover save, Fulldex's title-screen snapshot checks, and each engine's start (ProcessStartInfo) as the C# builds it.
 
 use crate::config;
 use crate::engines::gen1_start;
@@ -66,13 +66,6 @@ pub fn apply_engine_options(g: &GameEntry, w: &HashMap<String, String>) -> std::
         if let Some(v) = w.get("full") { write_fulldex("fullscreen", &on(v, "1", "0"))?; }
         if let Some(v) = w.get("wide") { write_fulldex("wide", &on(v, "1", "0"))?; }
         if let Some(v) = w.get("smooth") { write_fulldex("smooth", &on(v, "1", "0"))?; }
-    } else if engine == "port" {
-        let ini = port_dir().join("sim_config.ini");
-        if let Some(v) = w.get("vol") {
-            let n: i32 = v.trim().parse().map_err(|_| std::io::Error::other("Input string was not in a correct format."))?;
-            game_options::set_ini(&ini, "General", "MasterVolume", &((n as f64 * 127.0 / 100.0).round() as i32).to_string())?;
-        }
-        if let Some(v) = w.get("full") { game_options::set_ini(&ini, "General", "FullScreen", &on(v, "true", "false"))?; }
     } else if engine == "nativeplat" {
         let ini = nativeplat_dir().join("userdata").join("options.ini");
         std::fs::create_dir_all(parent(&ini))?;
@@ -85,7 +78,7 @@ pub fn apply_engine_options(g: &GameEntry, w: &HashMap<String, String>) -> std::
     }
     Ok(())
 }
-/// The game's controller map (bindings.rs) into Fulldex's or nativeplat's settings; the 3DS engines' writers do theirs.
+/// The game's controller map (bindings.rs) into Fulldex's, nativeplat's or eidos's settings; the 3DS engines' writers do theirs.
 pub fn apply_bindings(g: &GameEntry) -> std::io::Result<()> {
     match crate::bindings::kind(g) {
         Some("fulldex") => {
@@ -108,6 +101,17 @@ pub fn apply_bindings(g: &GameEntry) -> std::io::Result<()> {
             crate::bindings::apply(g, get, |k, v| if let Some(v) = v { out.push((k.to_string(), v.to_string())); })?;
             if !out.is_empty() { std::fs::create_dir_all(parent(&ini))?; }
             for (k, v) in out { game_options::set_ini(&ini, "gamepad", &k, &v)?; }
+        }
+        Some("eidos") => {
+            let ini = eidos_settings(g);
+            let text = std::fs::read_to_string(&ini).unwrap_or_default();
+            let get = |k: &str| game_options::get_ini(&text, "pad", k);
+            let mut out: Vec<(String, Option<String>)> = Vec::new();
+            crate::bindings::apply(g, get, |k, v| out.push((k.to_string(), v.map(str::to_string))))?;
+            if !out.is_empty() { std::fs::create_dir_all(parent(&ini))?; }
+            for (k, v) in out {
+                match v { Some(v) => game_options::set_ini(&ini, "pad", &k, &v)?, None => game_options::remove_ini(&ini, "pad", &k)? }
+            }
         }
         _ => {}
     }
@@ -132,17 +136,28 @@ pub fn apply_options(g: &GameEntry) {
     }
 }
 
-// ---------- the Platinum PC port ----------
-pub fn port_dir() -> PathBuf { parent(&config::platinum_port()) }
-pub fn port_save() -> PathBuf { port_dir().join("save.bin") }
+// ---------- the removed Platinum PC port ----------
+/// Its save.bin may hold progress that never came back; it's brought home once and the file itself stays.
+pub fn old_port_save() -> PathBuf { parent(&config::old_platinum_port()).join("save.bin") }
 fn port_record(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}-port.txt", g.id)) }
+fn port_note() -> PathBuf { config::state().join("save-sync").join("platinum-port-note.txt") }
 fn read_record(f: &Path) -> Option<String> { if f.is_file() { std::fs::read_to_string(f).ok().map(|t| t.trim().to_string()) } else { None } }
 fn write_record(f: &Path, hash: &str) -> std::io::Result<()> { std::fs::create_dir_all(parent(f))?; std::fs::write(f, hash) }
-/// None when all is well, or what the player should know. The shared save only changes once the port's has passed.
-pub fn save_from_port(g: &GameEntry) -> Option<String> {
+fn newer_or_same(a: &Path, b: &Path) -> bool {
+    let t = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    matches!((t(a), t(b)), (Some(x), Some(y)) if x >= y)
+}
+/// The game the port played: Platinum itself, not a hack or a randomized run of it.
+pub fn had_port(g: &GameEntry) -> bool { g.id == "platinum" && !g.is_hack() && g.ctr.is_none() }
+/// None when all is well or nothing was left, or what the player should know (also kept for take_port_note).
+pub fn bring_home_port_save(g: &GameEntry) -> Option<String> {
     let run = || -> Result<Option<String>, String> {
-        let (save, master) = (port_save(), saves::master_of(g));
-        if !save.is_file() || save_guard::is_blank(&save) || Some(save_guard::hash_of(&save)) == read_record(&port_record(g)) { return Ok(None); }
+        let (save, master) = (old_port_save(), saves::master_of(g));
+        if !had_port(g) || !save.is_file() || save_guard::is_blank(&save) || Some(save_guard::hash_of(&save)) == read_record(&port_record(g)) { return Ok(None); }
+        // A shared save written since (another engine played on) is newer progress: never replaced by an older port file.
+        if newer_or_same(&master, &save) { return Ok(None); }
+        // Without the save tools it can't be checked: it waits for a launch that has them.
+        if !config::mon_bridge().is_file() { return Ok(None); }
         let incoming = config::state().join("save-sync").join(format!("{}-port-incoming.sav", g.id));
         io(std::fs::create_dir_all(parent(&incoming)))?;
         let raw = io(std::fs::read(&save))?;
@@ -155,40 +170,31 @@ pub fn save_from_port(g: &GameEntry) -> Option<String> {
         if let Some(problem) = problem {
             io(save_guard::backup(g, Some(&incoming), "platinum-port"))?;
             let _ = std::fs::remove_file(&incoming);
-            return Ok(Some(format!("The Platinum PC port's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
+            io(write_record(&port_record(g), &save_guard::hash_of(&save)))?;
+            return Ok(Some(format!("The save left by the Platinum PC port, which nativeMons no longer includes, didn't pass its check, so your shared save wasn't changed. A copy is in your backups, and the file stays in engines\\pokeplatinum.\n\nWhy: {}", problem)));
         }
-        io(save_guard::backup(g, Some(&master), "before-port"))?;
+        let before = io(save_guard::backup(g, Some(&master), "before-port"))?;
         io(save_guard::backup(g, Some(&incoming), "platinum-port"))?;
         io(save_guard::write_in_place(&incoming, &master))?;
         let (o, code) = save_guard::bridge(&format!("compare \"{}\" \"{}\"", incoming.display(), master.display()));
         let _ = std::fs::remove_file(&incoming);
-        if code != 0 { return Ok(Some(format!("The Platinum PC port's save didn't copy correctly: {} Both are in your backups.", o.trim()))); }
+        if code != 0 {
+            // Rolled back: the shared save is as it was, and this is tried again next time.
+            match before { Some(b) => io(save_guard::write_in_place(&b, &master))?, None => io(std::fs::remove_file(&master))? }
+            return Ok(Some(format!("The save left by the Platinum PC port didn't copy correctly, so your shared save was put back as it was: {} Both are in your backups.", o.trim())));
+        }
         io(write_record(&port_record(g), &save_guard::hash_of(&save)))?;
-        Ok(None)
+        Ok(Some("Your progress from the Platinum PC port, which nativeMons no longer includes, is now your Platinum save. Play on with nativeplat or Fulldex. The save from before is in your backups.".into()))
     };
-    run().unwrap_or_else(|x| Some(format!("The Platinum PC port's save wasn't brought back, and it'll try again next time. {}", x)))
+    let note = run().unwrap_or_else(|x| Some(format!("The save left by the Platinum PC port wasn't brought back, and it'll try again next time. {}", x)));
+    if let Some(n) = &note { let _ = write_record(&port_note(), n); }
+    note
 }
-/// Everything the port needs before it starts. An error if it can't be got ready, so a save is never put at risk.
-pub fn prepare_port(g: &GameEntry) -> Result<(), String> {
-    if !port_dir().join("arm9.bin").is_file() { crate::nds_extract::run(Path::new(g.fulldex_rom.as_deref().unwrap_or("")), &port_dir())?; }
-    // Anything left from a run that never came back goes home first, and a copy is kept if it can't.
-    let note = save_from_port(g);
-    if note.is_some() && port_save().is_file() { io(save_guard::backup(g, Some(&port_save()), "platinum-port-leftover"))?; }
-    let master = saves::master_of(g);
-    if master.is_file() && !save_guard::is_blank(&master) { io(save_guard::write_in_place(&master, &port_save()))?; }
-    else if port_save().is_file() { io(std::fs::remove_file(port_save()))?; }
-    io(write_record(&port_record(g), &if port_save().is_file() { save_guard::hash_of(&port_save()) } else { String::new() }))
-}
-pub fn port_start() -> StartInfo {
-    let mut psi = StartInfo::new(config::platinum_port(), "");
-    psi.cwd = Some(port_dir());
-    // Linux: libenet ships beside the port (its AppImage's copy); the port's own program doesn't look there.
-    if !cfg!(windows) {
-        let old = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
-        let dir = port_dir().display().to_string();
-        psi.set_env("LD_LIBRARY_PATH", &if old.is_empty() { dir } else { format!("{}:{}", dir, old) });
-    }
-    psi
+/// The last bring-home's note, once.
+pub fn take_port_note() -> Option<String> {
+    let n = read_record(&port_note()).filter(|t| !t.is_empty());
+    let _ = std::fs::remove_file(port_note());
+    n
 }
 
 // ---------- nativeplat ----------
@@ -275,6 +281,129 @@ pub fn nativeplat_start(g: &GameEntry, quick: Option<&str>) -> StartInfo {
     let mut psi = StartInfo::new(config::nativeplat(), &format!("--game {} --slot {}", g.nativeplat.as_deref().unwrap_or(""), NATIVEPLAT_SLOT_NAME));
     psi.cwd = Some(nativeplat_dir());
     if let Some(q) = quick { psi.set_env("NP_QUICK_START", q); }
+    psi
+}
+
+// ---------- eidos ----------
+/// eidos's slot 1 for Black and White alike: a raw 512 KB DS save.
+const EIDOS_SLOT: &str = "pokeblack.sav";
+const EIDOS_MANIFEST: &str = "eidos_manifest.json";
+pub fn eidos_dir() -> PathBuf { parent(&config::eidos()) }
+fn eidos_userdata() -> PathBuf { eidos_dir().join("userdata") }
+/// The game data eidos makes from the player's dump, one folder per cartridge.
+pub fn eidos_home(g: &GameEntry) -> PathBuf { eidos_userdata().join("home").join(g.fulldex_code.as_deref().unwrap_or("")) }
+pub fn eidos_profile(g: &GameEntry) -> PathBuf { eidos_userdata().join("profiles").join(g.eidos.as_deref().unwrap_or("")) }
+pub fn eidos_slot(g: &GameEntry) -> PathBuf { eidos_profile(g).join("saves").join(EIDOS_SLOT) }
+fn eidos_record(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}-eidos.txt", g.id)) }
+fn eidos_stamp(g: &GameEntry) -> PathBuf { eidos_home(g).join("nativemons-made-by.txt") }
+/// The program that made the data: new data comes with a new eidos.
+fn eidos_made_by() -> String { std::fs::metadata(config::eidos()).map(|m| format!("{}|{}", m.len(), library::last_write_ticks(&config::eidos()))).unwrap_or_default() }
+/// The extracted data: the folder in its home holding eidos's manifest.
+pub fn eidos_data(g: &GameEntry) -> Option<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(eidos_home(g)).ok()?.flatten().map(|e| e.path()).filter(|d| d.join(EIDOS_MANIFEST).is_file()).collect();
+    dirs.sort();
+    dirs.into_iter().next()
+}
+fn eidos_env(psi: &mut StartInfo) {
+    psi.set_env("EIDOS_USER_DIR", &s(&eidos_userdata().join("user")));
+    psi.cwd = Some(eidos_dir());
+}
+/// The headless run that makes the game data, once per cartridge, from a dump checked against the clean list.
+fn eidos_extract(g: &GameEntry) -> Result<PathBuf, String> {
+    let rom = g.eidos_rom.clone().ok_or("eidos needs a clean dump of the game.")?;
+    let sha = io(library::sha1_of(&rom))?;
+    if !g.clean.iter().any(|c| c.eq_ignore_ascii_case(&sha)) { return Err("eidos only takes a clean dump, and this one has changed since it was checked.".into()); }
+    let home = eidos_home(g);
+    if home.is_dir() {
+        for d in io(std::fs::read_dir(&home))?.flatten().map(|e| e.path()).filter(|d| d.join(EIDOS_MANIFEST).is_file()) { io(std::fs::remove_dir_all(d))?; }
+    }
+    io(std::fs::create_dir_all(&home))?;
+    let plain = io(crate::engines::PlainPath::new(&rom))?;
+    let mut psi = StartInfo::new(config::eidos(), &format!("--no-window --rom=\"{}\"", plain.path));
+    eidos_env(&mut psi);
+    psi.set_env("EIDOS_HOME", &s(&home));
+    psi.set_env("SDL_AUDIODRIVER", "dummy");
+    let f = io(crate::proc::run(&psi, 300))?;
+    drop(plain);
+    let data = eidos_data(g);
+    match (f.code, data) {
+        (Some(0), Some(d)) => { io(std::fs::write(eidos_stamp(g), eidos_made_by()))?; Ok(d) }
+        (None, _) => Err("eidos took too long making the game data from your ROM, and was stopped.".into()),
+        (c, _) => Err(format!("eidos couldn't make the game data from your ROM (exit {}). {}", c.unwrap_or(-1), f.err.lines().chain(f.out.lines()).rfind(|l| !l.trim().is_empty()).unwrap_or(""))),
+    }
+}
+/// The shared save into eidos's slot, checked; no shared save leaves no slot file (eidos sets an empty one aside).
+fn eidos_hand_over(g: &GameEntry, master: &Path, slot: &Path) -> Result<(), String> {
+    let dir = parent(slot);
+    io(std::fs::create_dir_all(&dir))?;
+    // Slot 1 is the one played: no other slot picked.
+    for pick in [dir.join("slot.txt"), parent(&dir).join("slot.txt")] { if pick.is_file() { io(std::fs::remove_file(pick))?; } }
+    if master.is_file() && !save_guard::is_blank(master) {
+        let size = std::fs::metadata(master).map(|m| m.len()).unwrap_or(0);
+        if size != DS_SAVE_BYTES { return Err(format!("eidos needs a save of exactly 512 KB, and this one is {} bytes.", size)); }
+        io(save_guard::write_in_place(master, slot))?;
+        if save_guard::hash_of(slot) != save_guard::hash_of(master) { return Err("The save didn't copy correctly, so eidos wasn't started.".into()); }
+    } else if slot.is_file() {
+        io(save_guard::backup(g, Some(slot), "eidos-unused"))?;
+        io(std::fs::remove_file(slot))?;
+    }
+    Ok(())
+}
+/// eidos's slot back into the shared save, once it has passed; on a bad copy the shared save is put back as it was.
+fn eidos_take_back(g: &GameEntry, slot: &Path, master: &Path, record: &Path) -> Result<Option<String>, String> {
+    let len = std::fs::metadata(slot).map(|m| m.len()).unwrap_or(0);
+    if !slot.is_file() || len == 0 || save_guard::is_blank(slot) || Some(save_guard::hash_of(slot)) == read_record(record) { return Ok(None); }
+    let problem = if len != DS_SAVE_BYTES { Some(format!("It's {} bytes, not 512 KB.", len)) } else { save_guard::problem(slot) };
+    if let Some(problem) = problem {
+        io(save_guard::backup(g, Some(slot), "eidos"))?;
+        return Ok(Some(format!("eidos's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
+    }
+    io(std::fs::create_dir_all(parent(master)))?;
+    let before = io(save_guard::backup(g, Some(master), "before-eidos"))?;
+    io(save_guard::backup(g, Some(slot), "eidos"))?;
+    io(save_guard::write_in_place(slot, master))?;
+    if save_guard::hash_of(master) != save_guard::hash_of(slot) {
+        match before { Some(b) => io(save_guard::write_in_place(&b, master))?, None => io(std::fs::remove_file(master))? }
+        return Ok(Some("eidos's save didn't copy correctly, so your shared save was put back as it was. Both are in your backups.".into()));
+    }
+    io(write_record(record, &save_guard::hash_of(slot)))?;
+    Ok(None)
+}
+/// None when all is well, or what the player should know.
+pub fn save_from_eidos(g: &GameEntry) -> Option<String> {
+    eidos_take_back(g, &eidos_slot(g), &saves::master_of(g), &eidos_record(g)).unwrap_or_else(|x| Some(format!("eidos's save wasn't brought back, and it'll try again next time. {}", x)))
+}
+/// Everything eidos needs before it starts: its game data and the shared save. The data folder, or why it can't start.
+pub fn prepare_eidos(g: &GameEntry) -> Result<PathBuf, String> {
+    if !config::eidos().is_file() { return Err("eidos isn't installed.".into()); }
+    let marker = eidos_dir().join("portable.txt");
+    if !marker.is_file() { io(std::fs::write(&marker, ""))?; }
+    let made = std::fs::read_to_string(eidos_stamp(g)).ok();
+    let data = match eidos_data(g) { Some(d) if made.as_deref() == Some(eidos_made_by().as_str()) => d, _ => eidos_extract(g)? };
+    let (note, slot, master) = (save_from_eidos(g), eidos_slot(g), saves::master_of(g));
+    if note.is_some() && slot.is_file() { io(save_guard::backup(g, Some(&slot), "eidos-leftover"))?; }
+    eidos_hand_over(g, &master, &slot)?;
+    if slot.is_file() { io(write_record(&eidos_record(g), &save_guard::hash_of(&slot)))?; } else { let _ = std::fs::remove_file(eidos_record(g)); }
+    Ok(data)
+}
+/// Game options as eidos's own flags, for this run only (eidos never writes them back): an option left to the
+/// engine passes nothing. Widescreen is its one-screen layout.
+fn eidos_option_args(w: &HashMap<String, String>) -> String {
+    let mut a = String::new();
+    match w.get("full").map(String::as_str) { Some("on") => a += " --fullscreen", Some("off") => a += " --windowed", _ => {} }
+    if let Some(v) = w.get("vol").and_then(|v| v.trim().parse::<i32>().ok()) { a += &format!(" --volume {}", v.clamp(0, 100)); }
+    match w.get("wide").map(String::as_str) { Some("on") => a += " --layout one", Some("off") => a += " --two-screens", _ => {} }
+    a
+}
+fn eidos_args(game: &str, profile: &Path, data: &Path, w: &HashMap<String, String>) -> String {
+    format!("--profile-dir \"{}\" --data-root \"{}\" --game {}{}", profile.display(), data.display(), game, eidos_option_args(w))
+}
+pub fn eidos_settings(g: &GameEntry) -> PathBuf { eidos_profile(g).join("settings.ini") }
+/// PlayEidos: the player's profile, the data from prepare_eidos, and their game options.
+pub fn eidos_start(g: &GameEntry, data: &Path) -> StartInfo {
+    let mut psi = StartInfo::new(config::eidos(), &eidos_args(g.eidos.as_deref().unwrap_or(""), &eidos_profile(g), data, &game_options::for_game(g)));
+    eidos_env(&mut psi);
+    psi.set_env("EIDOS_HOME", &s(&eidos_home(g)));
     psi
 }
 
@@ -543,6 +672,91 @@ mod tests {
         let back = gba_with_clock(vec![2u8; 0x20000], &master);
         assert_eq!((back.len(), back[0], back[0x20000]), (0x20010, 2, 9));
         assert_eq!(gba_with_clock(vec![2u8; 0x20000], &master[..0x20000]).len(), 0x20000);
+    }
+    #[test]
+    fn port_save_waits_for_the_save_tools_and_stays() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-port-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::fs::create_dir_all(&st).unwrap();
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let g = GameEntry { id: "platinum".into(), save: Some("nm-port-test.sav".into()), console: Some("Nintendo DS".into()), ..Default::default() };
+        assert!(had_port(&g));
+        assert!(!had_port(&GameEntry { base_id: Some("platinum".into()), ..g.clone() }));
+        // No save.bin: nothing to do and no note.
+        assert_eq!(bring_home_port_save(&g), None);
+        assert_eq!(take_port_note(), None);
+        // A save.bin but no mon-bridge here: it waits, and neither file changes.
+        let save = old_port_save();
+        if save.exists() { let _ = std::fs::remove_dir_all(&st); return; }
+        let made_dir = !parent(&save).is_dir();
+        std::fs::create_dir_all(parent(&save)).unwrap();
+        std::fs::write(&save, [1u8, 2, 3]).unwrap();
+        if !config::mon_bridge().is_file() {
+            assert_eq!(bring_home_port_save(&g), None);
+            assert_eq!(std::fs::read(&save).unwrap(), vec![1u8, 2, 3]);
+            assert!(!saves::master_of(&g).exists());
+            assert!(!port_record(&g).exists());
+        }
+        let _ = std::fs::remove_file(&save);
+        if made_dir { let _ = std::fs::remove_dir_all(parent(&save)); }
+        let _ = std::fs::remove_dir_all(&st);
+    }
+    #[test]
+    fn eidos_args_carry_the_game_options() {
+        let (p, d) = (Path::new("E/profiles/black"), Path::new("E/home/IRBO/extract"));
+        let w = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
+        assert_eq!(eidos_args("black", p, d, &w(&[("full", "off")])), "--profile-dir \"E/profiles/black\" --data-root \"E/home/IRBO/extract\" --game black --windowed");
+        assert!(eidos_args("white", p, d, &w(&[("full", "on")])).ends_with("--game white --fullscreen"));
+        // Left to the engine: nothing passed, so eidos's own settings stand.
+        assert!(eidos_args("white", p, d, &w(&[])).ends_with("--game white"));
+        assert_eq!(eidos_option_args(&w(&[("vol", "0")])), " --volume 0");
+        assert_eq!(eidos_option_args(&w(&[("vol", "85"), ("full", "off"), ("wide", "on")])), " --windowed --volume 85 --layout one");
+        assert_eq!(eidos_option_args(&w(&[("vol", "x"), ("wide", "off"), ("smooth", "on"), ("music", "50")])), " --two-screens");
+    }
+    #[test]
+    fn eidos_hand_over_writes_no_file_without_a_shared_save() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-eidos-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::fs::create_dir_all(&st).unwrap();
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let g = GameEntry { id: "black".into(), save: Some("black.sav".into()), console: Some("Nintendo DS".into()), ..Default::default() };
+        let (master, slot, record) = (st.join("fulldex").join("black.sav"), st.join("profile").join("saves").join(EIDOS_SLOT), st.join("record.txt"));
+        // No shared save: no slot file, and none made.
+        eidos_hand_over(&g, &master, &slot).unwrap();
+        assert!(!slot.exists());
+        // An old slot with no shared save goes to the backups, not into the game.
+        std::fs::write(&slot, vec![7u8; 0x80000]).unwrap();
+        std::fs::write(parent(&slot).join("slot.txt"), "3").unwrap();
+        eidos_hand_over(&g, &master, &slot).unwrap();
+        assert!(!slot.exists() && !parent(&slot).join("slot.txt").exists());
+        assert_eq!(save_guard::backups(&g).len(), 1);
+        // A blank shared save counts as none; a wrong size stops the start and changes nothing.
+        std::fs::create_dir_all(parent(&master)).unwrap();
+        std::fs::write(&master, vec![0xFFu8; 0x80000]).unwrap();
+        eidos_hand_over(&g, &master, &slot).unwrap();
+        assert!(!slot.exists());
+        std::fs::write(&master, vec![1u8, 2, 3]).unwrap();
+        assert!(eidos_hand_over(&g, &master, &slot).is_err());
+        assert!(!slot.exists());
+        // A real one goes in whole.
+        let mut save = vec![0u8; 0x80000];
+        save[5] = 9;
+        std::fs::write(&master, &save).unwrap();
+        eidos_hand_over(&g, &master, &slot).unwrap();
+        assert_eq!(std::fs::read(&slot).unwrap(), save);
+        write_record(&record, &save_guard::hash_of(&slot)).unwrap();
+        // Unchanged: nothing comes back. Changed: the shared save takes it. A wrong size never does.
+        assert_eq!(eidos_take_back(&g, &slot, &master, &record).unwrap(), None);
+        save[6] = 4;
+        std::fs::write(&slot, &save).unwrap();
+        assert_eq!(eidos_take_back(&g, &slot, &master, &record).unwrap(), None);
+        assert_eq!(std::fs::read(&master).unwrap(), save);
+        std::fs::write(&slot, vec![5u8, 6]).unwrap();
+        assert!(eidos_take_back(&g, &slot, &master, &record).unwrap().is_some());
+        assert_eq!(std::fs::read(&master).unwrap(), save);
+        let _ = std::fs::remove_dir_all(&st);
     }
     #[test]
     fn nearest_and_ini() {

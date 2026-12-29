@@ -14,6 +14,7 @@ pub fn kind(g: &GameEntry) -> Option<&'static str> {
     match g.engine().as_str() {
         "fulldex" if g.is_ds() => Some("fulldex"),
         "nativeplat" => Some("nativeplat"),
+        "eidos" => Some("eidos"),
         "recomp" => Some("zakuro"),
         "3ds" => Some("azahar"),
         _ => None,
@@ -25,7 +26,6 @@ pub fn unsupported(g: &GameEntry) -> Option<&'static str> {
     Some(match g.engine().as_str() {
         "gen1" => "Gen1Recomp adds buttons but can't take its own away, so change them in the game's Options, under Controls.",
         "fulldex" => "The GBA player's buttons are fixed.",
-        "port" => "The Platinum PC port's controller settings aren't supported here yet.",
         _ => "This engine's buttons can't be changed here.",
     })
 }
@@ -133,6 +133,8 @@ pub fn engine_value(kind: &str, input: &str) -> String {
     let idx = INPUTS.iter().position(|x| *x == input);
     match kind {
         "fulldex" => match input { "leftstick" => "ls", "rightstick" => "rs", "leftshoulder" => "lb", "rightshoulder" => "rb", "dpup" => "up", "dpdown" => "down", "dpleft" => "left", "dpright" => "right", "lefttrigger" => "lt", "righttrigger" => "rt", x => x }.to_string(),
+        // SDL's own names; the triggers are axes, and nothing is an empty list.
+        "eidos" => match input { "lefttrigger" | "righttrigger" => format!("{}+", input), "none" => String::new(), x => x.to_string() },
         "zakuro" => format!("\"{}\"", match input {
             "a" => "South", "b" => "East", "x" => "West", "y" => "North", "back" => "Select", "guide" => "Mode", "start" => "Start", "leftstick" => "LeftThumb", "rightstick" => "RightThumb",
             "leftshoulder" => "LeftTrigger", "rightshoulder" => "RightTrigger", "dpup" => "DPadUp", "dpdown" => "DPadDown", "dpleft" => "DPadLeft", "dpright" => "DPadRight",
@@ -147,10 +149,23 @@ pub fn engine_value(kind: &str, input: &str) -> String {
         _ => input.to_string(),
     }
 }
+/// eidos replaces a button's whole list: the directions keep its left stick beside the map's input.
+fn eidos_stick(action: &str) -> Option<&'static str> { match action { "up" => Some("lefty-"), "down" => Some("lefty+"), "left" => Some("leftx-"), "right" => Some("leftx+"), _ => None } }
+/// Settings an engine keeps beside the buttons: eidos's "custom" stops its own A/B swap undoing the map.
+fn extra_keys(kind: &str) -> &'static [&'static str] { if kind == "eidos" { &["custom"] } else { &[] } }
 /// The engine's settings for this game's map (key, value), or None to keep the engine's own.
 pub fn wanted(g: &GameEntry) -> Option<Vec<(String, String)>> {
     let k = kind(g)?;
-    Some(in_use(g)?.into_iter().filter(|(_, i)| i != "none" || k == "fulldex").map(|(a, i)| (engine_key(k, &a), engine_value(k, &i))).collect())
+    Some(engine_pairs(k, in_use(g)?))
+}
+fn engine_pairs(k: &str, map: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = map.into_iter().filter(|(_, i)| i != "none" || matches!(k, "fulldex" | "eidos")).map(|(a, i)| {
+        let mut v = engine_value(k, &i);
+        if k == "eidos" && i != "none" { if let Some(s) = eidos_stick(&a) { v = format!("{} | {}", v, s); } }
+        (engine_key(k, &a), v)
+    }).collect();
+    if k == "eidos" { out.push(("custom".into(), "1".into())); }
+    out
 }
 
 /// The engine's settings as they were before a game's map went in (one file per engine), so they come back after.
@@ -175,13 +190,15 @@ pub fn take_own(kind: &str) -> Option<Vec<(String, Option<String>)>> {
 /// engine's own back for a game without one.
 pub fn apply(g: &GameEntry, get: impl Fn(&str) -> Option<String>, mut set: impl FnMut(&str, Option<&str>)) -> std::io::Result<()> {
     let Some(k) = kind(g) else { return Ok(()) };
+    // eidos keeps a settings file per game, so each keeps its own.
+    let own = if k == "eidos" { format!("eidos-{}", g.eidos.as_deref().unwrap_or("")) } else { k.to_string() };
     match wanted(g) {
         Some(pairs) => {
-            let all: Vec<String> = actions(g).iter().map(|a| engine_key(k, a)).collect();
-            keep_own(k, &all.iter().map(|key| (key.clone(), get(key))).collect::<Vec<_>>())?;
+            let all: Vec<String> = actions(g).iter().map(|a| engine_key(k, a)).chain(extra_keys(k).iter().map(|x| x.to_string())).collect();
+            keep_own(&own, &all.iter().map(|key| (key.clone(), get(key))).collect::<Vec<_>>())?;
             for (key, value) in &pairs { set(key, Some(value)); }
         }
-        None => if let Some(own) = take_own(k) { for (key, value) in &own { set(key, value.as_deref()); } },
+        None => if let Some(own) = take_own(&own) { for (key, value) in &own { set(key, value.as_deref()); } },
     }
     Ok(())
 }
@@ -212,6 +229,28 @@ mod tests {
         assert_eq!(engine_value("nativeplat", "dpup"), "dpup");
         assert_eq!(engine_value("azahar", "start"), "\"api:controller,button:6,engine:sdl,guid:0,maptype:all,port:0\"");
         assert_eq!(engine_key("azahar", "zl"), "profiles\\1\\button_zl");
+        assert_eq!(engine_value("eidos", "dpup"), "dpup");
+        assert_eq!(engine_value("eidos", "righttrigger"), "righttrigger+");
+        assert_eq!(engine_value("eidos", "none"), "");
+    }
+    #[test]
+    fn eidos_gets_whole_lists_and_no_swap() {
+        let map = layout_map(&DS, Layout::Nintendo);
+        let mut map: Vec<(String, String)> = map;
+        assign(&mut map, "l", "lefttrigger");
+        assign(&mut map, "select", "none");
+        let pairs = engine_pairs("eidos", map);
+        let get = |k: &str| pairs.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str());
+        assert_eq!(get("a"), Some("b"));
+        assert_eq!(get("y"), Some("x"));
+        assert_eq!(get("up"), Some("dpup | lefty-"));
+        assert_eq!(get("right"), Some("dpright | leftx+"));
+        assert_eq!(get("l"), Some("lefttrigger+"));
+        assert_eq!(get("select"), Some(""));
+        assert_eq!(get("custom"), Some("1"));
+        assert_eq!(pairs.len(), 13);
+        assert_eq!(extra_keys("eidos"), &["custom"]);
+        assert!(extra_keys("fulldex").is_empty());
     }
     #[test]
     fn layouts_place_the_face_buttons() {

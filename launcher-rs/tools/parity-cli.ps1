@@ -2,7 +2,7 @@
 # result files, written saves and extracted trees byte for byte. Originals are only read (hashed before and after).
 # Output under <work>\parity (tools\work.ps1); -Clean deletes the copies afterwards.
 # -Target: the exe for the "Rust" lane (default the Rust build; the C# exe there checks C# against itself).
-param([string[]]$Modes = @("platinum", "nds", "roms"), [switch]$Clean, [string]$Target = "")
+param([string[]]$Modes = @("platinum", "roms"), [switch]$Clean, [string]$Target = "")
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\work.ps1"
 $Modes = @($Modes | ForEach-Object { $_ -split ',' })   # -File passes "a,b" as one string
@@ -74,11 +74,6 @@ if ($Modes -contains "platinum") {
     Add-Result "platinum-convert to-ds of a DS save" $pc_cs[3] $pc_rs[3] ((Compare-Files "$root\out-cs\notport.sav" "$root\out-rs\notport.sav") + " / error " + (Compare-Files "$root\out-cs\notport.sav.error.txt" "$root\out-rs\notport.sav.error.txt"))
     $rt = (Get-FileHash "$root\out-rs\back.sav").Hash -eq (Get-FileHash "$in\platinum.sav").Hash
     $results.Add("  round trip equals the input save: $rt")
-}
-if ($Modes -contains "nds") {
-    Copy-Item -LiteralPath $originals.platinumRom "$in\platinum.nds" -Force
-    foreach ($side in "cs", "rs") { Set-Variable -Name "nd_$side" -Value (Invoke-Side $side @("--extract-nds", "$in\platinum.nds", "$root\nds-$side")) }
-    Add-Result "extract-nds Platinum" $nd_cs $nd_rs (Compare-Trees "$root\nds-cs" "$root\nds-rs")
 }
 
 if ($Modes -contains "roms") {

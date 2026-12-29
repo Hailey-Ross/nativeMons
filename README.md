@@ -45,8 +45,9 @@ The first engine listed is the default; a game's page switches it to another.
 | 3 | Emerald | Fulldex, Gen1Recomp, nativeplat |
 | 4 | Diamond, Pearl | nativeplat |
 | 4 | HeartGold, SoulSilver | Fulldex, nativeplat |
-| 4 | Platinum | Fulldex, Platinum PC port, nativeplat |
-| 5 | Black, White, Black 2, White 2 | Fulldex |
+| 4 | Platinum | Fulldex, nativeplat |
+| 5 | Black, White | Fulldex, eidos |
+| 5 | Black 2, White 2 | Fulldex |
 
 ### Generations 6 and 7 (3DS)
 
@@ -107,7 +108,7 @@ offers it when it finds one. The fix is built into the launcher, so nothing else
 | [My Collection and Move Pokemon](docs/pokemon.md) | Your Pokédex across games, and moving Pokémon between them |
 | [Mods](docs/mods.md) | Gen1Recomp mods: installing, finding, and mods that need or clash with others |
 | [Settings](docs/settings.md) | Game options, quick start, button layout, the Pokédex while you play, streamer overlay, companion, crash reports, updates |
-| [Engines](docs/engines.md) | nativeplat, the Platinum PC port, and everything nativeMons is built from |
+| [Engines](docs/engines.md) | nativeplat, eidos, and everything nativeMons is built from |
 | [Building from source](docs/building.md) | Building it yourself, the Rust launcher, and the pre-release check |
 | [Linux and Steam Deck (early)](docs/linux.md) | Early, not ready for everyone: the native Linux build |
 | [macOS (very early)](docs/macos.md) | Bleeding Edge only, untested on a real Mac: the Apple Silicon build |
@@ -136,7 +137,7 @@ Parts of Gen1Recomp inspired this project and helped with research along the way
 
 - [Pokémon Fulldex](https://github.com/mamesj/fulldex) by mamesj, a fork of [ssrecomp](https://github.com/ClickingMaster/ssrecomp) by ClickingMaster, using [melonDS](https://github.com/melonDS-emu/melonDS) and [mGBA](https://github.com/mgba-emu/mgba).
 - [nativeplat](https://github.com/sohamb117/gen4recomp) by sohamb117, from the pret decompilations. Not affiliated with nativeMons.
-- [Pokémon Platinum PC port](https://github.com/cybervisi0n/pokeplatinum) by cybervisi0n and contributors, using [libntr](https://github.com/cybervisi0n/libntr) (MIT), from the [pret](https://github.com/pret/pokeplatinum) decompilation. Not affiliated with nativeMons.
+- [eidos](https://github.com/Project-Holon/eidos) by Oukil Ilias and Project Holon ([v0.3.0](https://github.com/Project-Holon/eidos/tree/v0.3.0), MIT, carrying Mozilla's root certificates under MPL-2.0), from the [aletheia](https://github.com/Project-Holon/aletheia) decompilation. Not affiliated with nativeMons.
 - [Zakuro](https://github.com/fearkov/zakuro) and [3dsrecomp](https://github.com/fearkov/3dsrecomp) by fearkov (both MIT), for 3DSrecomp+Zakuro, built from [our fork](https://github.com/Hailey-Ross/zakuro) with our own tool that builds each game's code on your PC. [Zig](https://ziglang.org) (MIT), the C compiler it uses, is fetched from ziglang.org for the first build. Not affiliated with nativeMons.
 - Optional 3DS emulators, downloaded only when you choose one, each built from our fork with small changes for nativeMons (each build's source is on its release): [Azahar](https://github.com/azahar-emu/azahar) by the Azahar team, from Citra (GPL-2.0-or-later; [our fork](https://github.com/Hailey-Ross/azahar)), and [AzaharPlus](https://github.com/AzaharPlus/AzaharPlus) by its contributors, from Azahar (GPL-3.0; [our fork](https://github.com/Hailey-Ross/AzaharPlus), without its system-file downloader). They show as "Azahar-modified (nativeMons)" and so on: they aren't the official builds, and their authors aren't affiliated with nativeMons.
 - [Pokémon Infinite Fusion](https://github.com/infinitefusion/infinitefusion-e18) by chardub (Frogman) and its contributors, made with Pokémon Essentials; its custom fusion sprites are by the Infinite Fusion artist community. Not included: the launcher imports it from your own copy or its GitHub, or runs your own installation. Not affiliated with nativeMons.

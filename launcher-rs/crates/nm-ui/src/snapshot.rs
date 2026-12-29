@@ -358,7 +358,7 @@ pub fn snapshot(file: &Path, screen: &str, w: i32, h: i32, host: Host) -> Result
         let cur = c.current.map(|i| &c.lib.games[i]);
         let th = l.current_theme.clone().unwrap_or_else(crate::model::Theme::default_theme);
         let title = cur.map(|g| g.title.clone()).unwrap_or_else(|| "Pokemon Platinum".into());
-        let controls = controls_for(&cur.map(|g| g.engine()).unwrap_or_else(|| "port".into()));
+        let controls = controls_for(&cur.map(|g| g.engine()).unwrap_or_else(|| "nativeplat".into()));
         if base == "guide-settings" {
             // guide-settings[:<row>]: the Settings card with that row chosen.
             let sel = screen.split_once(':').and_then(|x| x.1.parse().ok()).unwrap_or(0);

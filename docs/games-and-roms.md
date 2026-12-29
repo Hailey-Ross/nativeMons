@@ -14,7 +14,7 @@ nativeMons runs on Windows, early on [Linux and the Steam Deck](linux.md), and v
 
 ## Accepted ROMs
 
-**Gen1Recomp and nativeplat** only run exact dumps, so they check each ROM's SHA-1. If yours is refused, the game's
+**Gen1Recomp, nativeplat and eidos** only run exact dumps, so they check each ROM's SHA-1. If yours is refused, the game's
 page shows the hash it found.
 
 | Game | Engine | Accepted SHA-1 |
@@ -38,12 +38,12 @@ page shows the hash it found.
 | Ruby | nativeplat | `f28b6ffc97847e94a6c21a63cacf633ee5c8df1e` (Rev 0)<br>`5b64eacf892920518db4ec664e62a086dd5f5bc8` (Rev 2) |
 | Sapphire | nativeplat | `3ccbbd45f8553c36463f13b938e833f652b793e4` (Rev 0)<br>`89b45fb172e6b55d51fc0e61989775187f6fe63c` (Rev 2) |
 | Emerald | nativeplat | `f3ae088181bf583e55daf962a92bb46f4f1d07b7` |
-| Black | Fulldex | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
-| White | Fulldex | `bc696a0dfb448c7b3a8a206f0f8214411a039208` |
+| Black | Fulldex, eidos | `26ad0b9967aa279c4a266ee69f52b9b2332399a5` |
+| White | Fulldex, eidos | `bc696a0dfb448c7b3a8a206f0f8214411a039208` |
 | Black 2 | Fulldex | `e51e6dfb8678a3d19dcd2a10691b96a569ca0abb` |
 | White 2 | Fulldex | `b5d7490be7b415b8f1e672a53e978a9cc667e56a` |
 
-**Fulldex and the Platinum PC port** don't check a hash to play a game. They go by the game code in the ROM's header,
+**Fulldex** doesn't check a hash to play a game. They go by the game code in the ROM's header,
 so most dumps of a supported game work. But only a game's clean dumps (the ones in the table above; for Black, White,
 Black 2 and White 2, the Fulldex rows) play as that game, on its own saves. Any other dump of it becomes a game of its
 own (see [ROM hacks](#rom-hacks)).

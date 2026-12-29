@@ -53,8 +53,9 @@ pub struct GameEntry {
     pub fulldex_code: Option<String>,
     pub header: Option<String>,
     pub save: Option<String>,
-    pub port: Option<String>,
     pub nativeplat: Option<String>,
+    /// games.json "eidos": the game eidos plays (black or white), from a clean dump only.
+    pub eidos: Option<String>,
     pub town_core: Option<String>,
     pub pc: Option<String>,
     pub ctr: Option<String>,
@@ -68,6 +69,7 @@ pub struct GameEntry {
     pub gen1_rom: Option<String>,
     pub fulldex_rom: Option<String>,
     pub nativeplat_rom: Option<String>,
+    pub eidos_rom: Option<String>,
     pub found_unsupported: Option<String>,
     pub found_sha1: Option<String>,
     pub roms: Vec<RomFile>,
@@ -98,13 +100,13 @@ impl GameEntry {
     pub fn is_modified(&self, r: &RomFile) -> bool { !r.verified() && self.roms.iter().any(|x| x != r && x.verified() && x.revision == r.revision) }
     pub fn on_gen1(&self) -> bool { self.gen1.is_some() && (self.imported || self.gen1_rom.is_some()) }
     pub fn on_fulldex(&self) -> bool { self.fulldex_code.is_some() && self.fulldex_rom.is_some() && config::fulldex().exists() }
-    pub fn on_port(&self) -> bool { self.port.is_some() && self.fulldex_rom.is_some() && config::platinum_port().exists() }
     pub fn on_nativeplat(&self) -> bool { self.nativeplat.is_some() && self.nativeplat_rom.is_some() && config::nativeplat().exists() }
+    pub fn on_eidos(&self) -> bool { self.eidos.is_some() && self.eidos_rom.is_some() && !self.is_hack() && !self.is_run() && config::eidos().exists() }
     pub fn on_pc(&self) -> bool { self.pc.is_some() && crate::pc_games::installed(self) }
     pub fn on_recomp(&self) -> bool { self.ctr_plain_rom.is_some() && crate::recomp::installed() && crate::recomp::supports(self) }
     /// A randomized run plays only on 3DSrecomp+Zakuro, the one engine its files are laid into.
     pub fn on_3ds(&self) -> bool { !self.is_variant() && self.ctr.is_some() && self.ctr_rom.is_some() && crate::emu3ds::enabled() && crate::emu3ds::for_game(Some(self)).is_some() }
-    pub fn playable(&self) -> bool { self.on_gen1() || self.on_fulldex() || self.on_port() || self.on_nativeplat() || self.on_pc() || self.on_recomp() || self.on_3ds() }
+    pub fn playable(&self) -> bool { self.on_gen1() || self.on_fulldex() || self.on_nativeplat() || self.on_eidos() || self.on_pc() || self.on_recomp() || self.on_3ds() }
     /// 3DS games stay out of the tools that take a plain save file, such as export; the others handle 3DS saves themselves.
     pub fn save_tools(&self) -> bool { self.playable() && self.pc.is_none() && self.ctr.is_none() }
     pub fn has_both(&self) -> bool { self.on_gen1() && (self.on_fulldex() || self.on_nativeplat()) }
@@ -113,8 +115,8 @@ impl GameEntry {
         let mut l = Vec::new();
         if self.on_fulldex() { l.push("fulldex"); }
         if self.on_gen1() { l.push("gen1"); }
-        if self.on_port() { l.push("port"); }
         if self.on_nativeplat() { l.push("nativeplat"); }
+        if self.on_eidos() { l.push("eidos"); }
         if self.on_pc() { l.push("pc"); }
         if self.on_recomp() { l.push("recomp"); }
         if self.on_3ds() { l.push("3ds"); }
@@ -128,7 +130,31 @@ impl GameEntry {
         let l = self.engines();
         // A 3DS game never falls back to Gen1Recomp, even with no emulator installed.
         if l.is_empty() { return if self.ctr.is_some() { "3ds".into() } else { "gen1".into() }; }
-        let chosen = config::read(&format!("engine-{}.txt", self.id), l[0]);
-        if l.contains(&chosen.as_str()) { chosen } else { l[0].to_string() }
+        pick_engine(&config::read(&format!("engine-{}.txt", self.id), l[0]), &l)
+    }
+}
+/// The saved choice if it can run, else the first engine. The removed Platinum PC port's choice goes to nativeplat.
+fn pick_engine(chosen: &str, l: &[&str]) -> String {
+    let chosen = if chosen == "port" && l.contains(&"nativeplat") { "nativeplat" } else { chosen };
+    if l.contains(&chosen) { chosen.to_string() } else { l[0].to_string() }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn port_choice_goes_to_nativeplat_or_the_default() {
+        assert_eq!(super::pick_engine("port", &["fulldex", "nativeplat"]), "nativeplat");
+        assert_eq!(super::pick_engine("port", &["fulldex"]), "fulldex");
+        assert_eq!(super::pick_engine("fulldex", &["fulldex", "nativeplat"]), "fulldex");
+        assert_eq!(super::pick_engine("gen1", &["nativeplat", "fulldex"]), "nativeplat");
+    }
+    #[test]
+    fn eidos_needs_a_clean_dump_and_fulldex_stays_the_default() {
+        let g = super::GameEntry { id: "black".into(), eidos: Some("black".into()), ..Default::default() };
+        assert!(!g.on_eidos());
+        assert!(!super::GameEntry { eidos_rom: Some("b.nds".into()), base_id: Some("black".into()), ..g.clone() }.on_eidos());
+        assert_eq!(super::pick_engine("fulldex", &["fulldex", "eidos"]), "fulldex");
+        assert_eq!(super::pick_engine("eidos", &["fulldex", "eidos"]), "eidos");
+        assert_eq!(super::pick_engine("eidos", &["fulldex"]), "fulldex");
     }
 }

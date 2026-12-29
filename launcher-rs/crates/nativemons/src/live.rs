@@ -347,7 +347,7 @@ fn guide_tick<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, guide:
             if l.now() * 1000.0 >= ms && !OPENED.swap(true, std::sync::atomic::Ordering::SeqCst) {
                 let own = win.own_window();
                 let th = l.cur();
-                let g = nm_ui::guide::Guide::new("Pokemon Platinum", &nm_ui::pages::controls_for("port"), nm_ui::launcher::accent(&th));
+                let g = nm_ui::guide::Guide::new("Pokemon Platinum", &nm_ui::pages::controls_for("nativeplat"), nm_ui::launcher::accent(&th));
                 if let Some(size) = win.guide_open(own) { tlog.line(&format!("guide open {}x{} (test)", size.0, size.1)); *guide = Some(GuideShown { game: own, guide: g, size, dirty: true, arrived: 0, drawn: None }); }
             }
         }

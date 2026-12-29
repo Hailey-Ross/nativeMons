@@ -31,9 +31,6 @@ function Copy-Program([string]$to) {
     $fd = "$App\engines\fulldex"
     robocopy "$App\engines" "$to\engines" /E /XD "$fd\saves" "$fd\roms" "$fd\states" "$fd\cheats" "$fd\3ds" "$App\engines\nativeplat\userdata" "$App\engines\pokeplatinum" `
         /XF settings.cfg game.log fulldex-playtime.txt last-game.txt gba-settings.ini /NFL /NDL /NJH /NJS /NP | Out-Null
-    # The Platinum port: the program only (its other files come from the player's ROM).
-    New-Item -ItemType Directory -Force "$to\engines\pokeplatinum" | Out-Null
-    Get-ChildItem -LiteralPath "$App\engines\pokeplatinum" -File -Force | Where-Object { $_.Extension -in '.exe', '.dll' -or $_.Name -in 'LICENSE-libntr.txt', '.nativemons-version' } | Copy-Item -Destination "$to\engines\pokeplatinum"
 }
 function Run-Exe([string]$exe, [string[]]$argv) {
     $psi = New-Object Diagnostics.ProcessStartInfo $exe

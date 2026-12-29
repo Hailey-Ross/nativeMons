@@ -46,7 +46,7 @@ if (& $has "goldens") { & powershell -NoProfile -File $rp -Frames -KeepFrames -R
 if (& $has "goldens-boxes") { & powershell -NoProfile -File $rp -Frames -KeepFrames -Root "$Work\goldens-boxes" -Scripts "tablet-morph;rust-pages-3ds;rust-pages-pc" | Out-Null }
 if (& $has "goldens-boxes") { & powershell -NoProfile -File $rp -Frames -KeepFrames -Root "$Work\goldens-boxes" -Scripts "box-drag;box-keys" -Size 1600x1000 | Out-Null }
 if (& $has "goldens-gen1") { & powershell -NoProfile -File $rp -Frames -KeepFrames -Root "$Work\goldens-gen1" -Scripts "gen1-dex;gen1-dexlist;gen1-mods;gen1-saves" | Out-Null }
-if (& $has "goldens") { & powershell -NoProfile -File $rp -Frames -KeepFrames -DryRun -Root "$Work\goldens" -Scripts "play-dry;play-dry-port" | Out-Null }
+if (& $has "goldens") { & powershell -NoProfile -File $rp -Frames -KeepFrames -DryRun -Root "$Work\goldens" -Scripts "play-dry" | Out-Null }
 if (& $has "goldens-gen1") { & powershell -NoProfile -File $rp -Frames -KeepFrames -DryRun -Root "$Work\goldens-gen1" -Scripts "play-dry-gen1" | Out-Null }
 if (& $has "goldens-boxes") { & powershell -NoProfile -File $rp -Frames -KeepFrames -DryRun -Root "$Work\goldens-boxes" -Scripts "play-dry-pc" | Out-Null }
 $env:CARGO_TARGET_DIR = $keep

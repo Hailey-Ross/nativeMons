@@ -24,8 +24,8 @@ Copy-Item "$Work\goldens-boxes\csharp\games.json" $side -Force
 Copy-Item "$Work\goldens\csharp\fonts\*", "$PSScriptRoot\..\fonts\*" "$side\fonts" -Force
 if (Test-Path $fixture) { [IO.File]::WriteAllText("$side\state\rom-folders.txt", "$fixture`r`n") }
 # Placeholder engines (empty files, never started) so Fulldex and the port count as installed, as in the goldens.
-New-Item -ItemType Directory -Force "$side\engines\fulldex", "$side\engines\pokeplatinum" | Out-Null
-foreach ($f in "$side\engines\fulldex\Pokemon Fulldex.exe", "$side\engines\pokeplatinum\main.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
+New-Item -ItemType Directory -Force "$side\engines\fulldex" | Out-Null
+foreach ($f in "$side\engines\fulldex\Pokemon Fulldex.exe") { if (-not (Test-Path -LiteralPath $f)) { New-Item -ItemType File $f | Out-Null } }
 # The one-time wallpaper question would hold the start on its page: answered as the drawn scene.
 [IO.File]::WriteAllText("$side\state\wallpaper.txt", "drawn")
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessageW(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);'

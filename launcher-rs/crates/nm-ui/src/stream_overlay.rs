@@ -574,7 +574,7 @@ impl Launcher {
             let Some(g) = cur else { return };
             let (tx, rx) = std::sync::mpsc::channel();
             let gg = g.clone();
-            std::thread::spawn(move || { let _ = names(); let _ = tx.send(Msg::Save(ov::save_file(&gg))); });
+            std::thread::spawn(move || { let _ = names(); let _ = tx.send(Msg::Save(ov::live_save_file(&gg))); });
             let data = Data { game: g.title.clone(), game_id: g.id.clone(), console: g.console.clone().unwrap_or_default(), playing: true, ..Data::default() };
             self.jobs.overlay.run = Some(Run { game_id: g.id.clone(), theme: crate::pages::theme_of(&g), started: Instant::now(), data, save: None, seen: None, rx: Some(rx), checked: None, written: String::new(), arrived: 0, waiting: false });
         }

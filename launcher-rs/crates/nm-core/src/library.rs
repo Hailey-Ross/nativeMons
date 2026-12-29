@@ -58,8 +58,8 @@ impl Library {
                 fulldex_code: s(&d, "fulldex"),
                 header: s(&d, "header"),
                 save: s(&d, "save"),
-                port: s(&d, "port"),
                 nativeplat: s(&d, "nativeplat"),
+                eidos: s(&d, "eidos"),
                 town_core: s(&d, "townCore"),
                 pc: s(&d, "pc"),
                 ctr: s(&d, "ctr"),
@@ -486,12 +486,13 @@ fn hack_of(b: &GameEntry, r: RomFile, taken: &[String]) -> GameEntry {
     h.base_id = Some(b.id.clone());
     h.gen1 = None;
     h.nativeplat = None;
-    h.port = None;
+    h.eidos = None;
     h.pc = None;
     h.imported = false;
     h.gen1_rom = None;
     h.fulldex_rom = None;
     h.nativeplat_rom = None;
+    h.eidos_rom = None;
     h.found_unsupported = None;
     h.found_sha1 = None;
     h.chosen = None;
@@ -575,6 +576,11 @@ fn choose_rom(g: &mut GameEntry) {
         let r = if c.nativeplat_ok { Some(c.clone()) } else { rk.iter().find(|&&i| g.roms[i].nativeplat_ok).map(|&i| g.roms[i].clone()) };
         g.nativeplat_rom = r.map(|r| r.file);
     }
+    // eidos refuses anything but the clean dumps on the game's own list.
+    if g.eidos.is_some() {
+        let r = if c.clean_ok { Some(c.clone()) } else { rk.iter().find(|&&i| g.roms[i].clean_ok).map(|&i| g.roms[i].clone()) };
+        g.eidos_rom = r.map(|r| r.file);
+    }
     let refused = if g.gen1.is_some() { g.gen1_rom.is_none() } else { g.nativeplat.is_some() && g.fulldex_code.is_none() && g.nativeplat_rom.is_none() };
     if refused {
         g.found_unsupported = Some(c.file.clone());
@@ -611,6 +617,20 @@ mod tests {
         g.known_hacks.insert("d527a7f98e3b1dad42f5f2ea991f48ae074398d4".into(), ["black-true-black".into(), "Pokemon True Black".into()]);
         let out = hacks(vec![g], false);
         assert_eq!(out.iter().map(|g| g.id.as_str()).collect::<Vec<_>>(), vec!["black", "black-true-black"]);
+    }
+
+    #[test]
+    fn eidos_gets_only_a_clean_dump() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-eidos-rom-{}", std::process::id()));
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let with = |r: RomFile| { let mut g = black(vec![r]); g.eidos = Some("black".into()); choose_rom(&mut g); g };
+        let g = with(rom("/roms/b.nds", "26ad0b9967aa279c4a266ee69f52b9b2332399a5", true));
+        assert_eq!(g.eidos_rom.as_deref(), Some("/roms/b.nds"));
+        assert_eq!(with(rom("/roms/x.nds", "0123456789abcdef0123456789abcdef01234567", false)).eidos_rom, None);
+        let h = hack_of(&g, rom("/roms/x.nds", "0123456789abcdef0123456789abcdef01234567", false), &[]);
+        assert!(h.eidos.is_none() && h.eidos_rom.is_none());
+        let _ = std::fs::remove_dir_all(&st);
     }
 
     #[test]
