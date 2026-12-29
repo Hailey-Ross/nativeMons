@@ -48,7 +48,7 @@ runs:
         LOVE_VERSION: "11.5"
         FULLDEX_RELEASE: "v1.9.3"
         NATIVEPLAT_RELEASE: "windows-f46edf396"
-        ZAKURO_RELEASE: "windows-6c52c97d3"
+        ZAKURO_RELEASE: "windows-d517b7922"
         EIDOS_RELEASE: "v0.3.0"
         EIDOS_SHA256: "d036b14b53cdc7e8755d424aec61ac8103b721aeeb050f052bdcfe6b7ec4f52c"
         # Read by linux-package.yml: the Linux AppImage of the same release.
