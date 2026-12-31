@@ -33,8 +33,8 @@ intro again.
   made in the background from a copy of your save. It's only used while your save is exactly the one it was made
   from, and the game's clock is set to now.
 - Either one is thrown away and made again whenever something it loaded could have changed.
-- GBA games on Fulldex, HeartGold, SoulSilver and the GBA games on nativeplat and Infinite Fusion
-  start as usual.
+- GBA games on Fulldex, Black and White on eidos, HeartGold, SoulSilver and the GBA games on nativeplat, and Infinite
+  Fusion start as usual.
 
 ## Updates
 
@@ -55,19 +55,20 @@ only one shows. Turn it off in Settings.
 
 ## Controls and screenshots
 
-- **Controls** lists the keys each engine uses while you play (Fulldex, Gen1Recomp, nativeplat, 3DSrecomp+Zakuro
-  and Infinite Fusion): saving, fast forward, snapshots, screenshots, and where to change them.
+- **Controls** lists the keys each engine uses while you play (Fulldex, Gen1Recomp, nativeplat, eidos,
+  3DSrecomp+Zakuro and Infinite Fusion): saving, fast forward, snapshots, screenshots, and where to change them.
 - **The guide button** (Xbox, or the PS button on a DualShock 4 or DualSense) opens a menu over a running game:
   **Resume**, **Pokedex** (when [Pokédex while you play](#pokédex-while-you-play) is on), **Settings** (the button
   layout and Pokédex hints), **Controls** (that game's keys) and **Close game** (asked twice). DS games on Fulldex
   have a menu of their own on that button instead.
-- **Screenshots** opens the folders where nativeplat (F12) and Infinite Fusion (F8) put your screenshots. Fulldex and
+- **Screenshots** opens the folder where nativeplat (F12) puts your screenshots. Infinite Fusion has a screenshot key
+  too (F8), but its folder isn't listed there. Fulldex and
   Gen1Recomp have no screenshot key, but Windows + Shift + S works in any game.
 
 ## Button layout
 
 **Button layout** sets which controller button does what in the games whose buttons the launcher can change: DS games
-on Fulldex, nativeplat, 3DSrecomp+Zakuro and the 3DS emulators.
+on Fulldex, nativeplat, eidos, 3DSrecomp+Zakuro and the 3DS emulators.
 - **Each engine's own** (to start) leaves each engine's buttons as they are, **Nintendo** puts A, B, X and Y where a
   Nintendo console has them, **Xbox** as printed on an Xbox controller, and **Nintendo, A and B swapped** swaps A and B.
 - **Controller buttons** on a game's page sets that game's own buttons, which stay as you set them whatever the layout.
@@ -107,7 +108,7 @@ build yourself never sends anything.
 - **Send crash logs:** when nativeMons closes because of a problem, **Ask** (to start) shows the crash log at the next
   start and asks before sending it, **Always** sends it without asking, and **Never** keeps it. Passwords, tokens and
   keys are taken out first.
-- **Send usage counts** (off to start): once a day, numbers only: games started on each engine, minutes played, the
+- **Send usage counts** (off to start): once a day, numbers only: games started (in total, and on most engines), minutes played, the
   Pokédex opened, Pokémon moved. No game names, saves or anything about you.
 
 ## Also here

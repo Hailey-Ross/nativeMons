@@ -4,7 +4,7 @@
 use crate::config;
 use crate::game_entry::GameEntry;
 use crate::proc::{self, StartInfo};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -113,12 +113,49 @@ pub fn should_ask_share(g: &GameEntry) -> bool {
     if !may_share(g) { return false; }
     let last = config::read(&format!("zakuro-share-answered-{}.txt", g.id), "0").parse::<i32>().unwrap_or(0);
     if !ask_to_share() || hint_count(g) - last < IMPROVE_AFTER { return false; }
-    let shared = config::read(&format!("zakuro-share-useful-{}.txt", g.id), "0").parse::<usize>().unwrap_or(0);
-    useful_hints(g).is_ok_and(|u| u.len() > shared)
+    let new = share_hints(g).map_or(0, |v| v.len());
+    new > config::read(&shared_count_file(g), "0").parse::<usize>().unwrap_or(0)
 }
 pub fn answered(g: &GameEntry) {
     config::write(&format!("zakuro-share-answered-{}.txt", g.id), &hint_count(g).to_string());
-    if let Some(n) = useful_count(g) { config::write(&format!("zakuro-share-useful-{}.txt", g.id), &n.to_string()); }
+    if let Some(n) = share_count(g) { config::write(&shared_count_file(g), &n.to_string()); }
+}
+fn shared_count_file(g: &GameEntry) -> String { format!("zakuro-share-new-{}.txt", g.id) }
+/// Findings that may not be this dump's: from another dump of the game, or from before Zakuro stopped writing them down
+/// with an update or a mod. The player's own builds still use them; they're never shared.
+fn older_file(g: &GameEntry) -> PathBuf { dir().join(format!("{}.older.txt", key(g))) }
+fn older_mark(g: &GameEntry) -> String { format!("# 1 {}", rom_key(g)) }
+/// None when they weren't set aside for this dump yet.
+fn older(g: &GameEntry) -> Option<HashSet<String>> {
+    let lines = read_lines(&older_file(g))?;
+    (lines.first()?.trim() == older_mark(g).trim()).then(|| lines[1..].iter().map(|l| l.trim().to_uppercase()).collect())
+}
+/// Before Zakuro starts: what it wrote down until now is set aside, once per dump.
+pub fn set_aside_older(g: &GameEntry) {
+    if older(g).is_some() { return; }
+    let mut lines = vec![older_mark(g)];
+    lines.extend(read_lines(&hints_file(g)).unwrap_or_default().into_iter().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')));
+    let _ = std::fs::create_dir_all(dir());
+    if config::write_all_lines(&older_file(g), &lines).is_ok() { config::write(&shared_count_file(g), "0"); }
+}
+fn not_older(g: &GameEntry, found: Vec<String>) -> Vec<String> {
+    let Some(old) = older(g) else { return Vec::new() };
+    found.into_iter().filter(|a| !old.contains(&a.to_uppercase())).collect()
+}
+/// How many findings can be shared, when the prune ran on the current list.
+pub fn share_count(g: &GameEntry) -> Option<usize> {
+    if older(g).is_none_or(|o| o.len() as i32 >= hint_count(g)) { return Some(0); }
+    read_useful(g).map(|v| not_older(g, v).len())
+}
+/// What the pages say was found: until the prune ran, all but the older ones.
+pub fn share_shown(g: &GameEntry) -> usize {
+    share_count(g).unwrap_or_else(|| (hint_count(g) as usize).saturating_sub(older(g).map_or(0, |o| o.len())))
+}
+/// The findings to share: worth it for a build, and surely this dump's. Slow the first time, as useful_hints.
+pub fn share_hints(g: &GameEntry) -> Result<Vec<String>, String> {
+    set_aside_older(g);
+    if share_count(g) == Some(0) { return Ok(Vec::new()); }
+    Ok(not_older(g, useful_hints(g)?))
 }
 /// Zakuro also writes down jumps into the middle of code the build has, which no build can use: 3dsrecomp skips hints
 /// inside functions it already found. The findings worth sharing are what the same prune the shared lists get keeps.
@@ -162,14 +199,14 @@ pub fn share_versions() -> String {
 /// The addresses alone, for sharing: one per line. .txt, since GitHub refuses a .hints attachment.
 pub fn share_file(g: &GameEntry, code_id: &str) -> Result<PathBuf, String> {
     if !may_share(g) { return Err(RUN_NOT_SHARED.into()); }
-    let keep = useful_hints(g)?;
+    let keep = share_hints(g)?;
     if keep.is_empty() { return Err(NOTHING_TO_SHARE.into()); }
     let to = dir().join("share").join(format!("{}.hints.txt", code_id));
     std::fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
     config::write_all_lines(&to, &keep).map_err(|e| e.to_string())?;
     Ok(to)
 }
-pub const NOTHING_TO_SHARE: &str = "There's nothing to share: every place Zakuro found is inside code 3dsrecomp already builds, so no build would change.";
+pub const NOTHING_TO_SHARE: &str = "There's nothing new to share: every place Zakuro found is inside code 3dsrecomp already builds, or is from before the launcher could tell it belongs to this exact dump.";
 
 // ---------- shared findings ----------
 const HINTS_BRANCH: &str = "https://raw.githubusercontent.com/Hailey-Ross/zakuro/nativemons-hints/";
@@ -585,9 +622,41 @@ mod tests {
         assert_eq!(useful_count(&g), None);
         // A shared list built from it is the pruned one; none worth sharing makes no file.
         std::fs::write(useful_of(&g), "4").unwrap();
+        // Set aside for this dump while there were none.
+        std::fs::write(older_file(&g), format!("{}\n", older_mark(&g))).unwrap();
         assert_eq!(std::fs::read_to_string(share_file(&g, "0004000000055D00-1").unwrap()).unwrap().trim(), "00100104");
         std::fs::write(useful_file(&g), "").unwrap();
         assert_eq!(share_file(&g, "0004000000055D00-1"), Err(NOTHING_TO_SHARE.to_string()));
+        let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+    }
+    /// What was found before this dump's findings could be told apart is never shared; what Zakuro adds after is.
+    #[test]
+    fn older_findings_are_never_shared() {
+        let _turn = crate::config::state_test_lock();
+        std::env::set_var("NATIVEMONS_STATE", std::env::temp_dir().join(format!("nm-submit-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
+        let rom = |sha: &str| crate::game_entry::RomFile { file: "x.3ds".into(), sha1: sha.into(), ..Default::default() };
+        let mut g = GameEntry { id: "x".into(), ctr: Some("0004000000055D00".into()), ctr_plain_rom: Some("x.3ds".into()), roms: vec![rom("aa")], ..Default::default() };
+        std::fs::create_dir_all(dir()).unwrap();
+        std::fs::write(hints_file(&g), "# where Zakuro interpreted\n00100001\n00100104\n").unwrap();
+        std::fs::write(useful_file(&g), "00100104\n").unwrap();
+        std::fs::write(useful_of(&g), "2").unwrap();
+        assert_eq!(share_count(&g), Some(0), "not set aside yet: nothing is offered");
+        assert_eq!(share_hints(&g), Ok(Vec::new()));
+        assert_eq!(useful_count(&g), Some(1), "the player's own build still counts it");
+        // A session on this dump adds one.
+        std::fs::write(hints_file(&g), "00100001\n00100104\n00100200\n").unwrap();
+        std::fs::write(useful_file(&g), "00100104\n00100200\n").unwrap();
+        std::fs::write(useful_of(&g), "3").unwrap();
+        set_aside_older(&g);
+        assert_eq!(share_count(&g), Some(1));
+        std::fs::remove_file(useful_of(&g)).unwrap();
+        assert_eq!((share_count(&g), share_shown(&g)), (None, 1), "not checked yet: the older two aren't counted");
+        std::fs::write(useful_of(&g), "3").unwrap();
+        assert_eq!(share_hints(&g), Ok(vec!["00100200".to_string()]));
+        // Another dump of the game: all of it is older again.
+        g.roms = vec![rom("bb")];
+        assert_eq!(share_hints(&g), Ok(Vec::new()));
         let _ = std::fs::remove_dir_all(crate::ctr3ds_saves::root());
     }
 }

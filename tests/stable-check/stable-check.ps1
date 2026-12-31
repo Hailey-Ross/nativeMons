@@ -1,4 +1,4 @@
-<#
+﻿<#
 Decides whether a release package is fit to be the stable build. Run before moving main.
 
   stable-check.ps1 -Package <zip> -Work <empty folder> -RomFolder <folder> -Report <folder> [options]
@@ -925,15 +925,17 @@ if (On 'window') {
     $downs = if (Select-String -LiteralPath $pagesLog -SimpleMatch 'Randomize' -Quiet) { 3 } else { 2 }
     1..$downs | ForEach-Object { [StableWin]::Key($h,$D) }
     # The picker may open on the dump in use, or with nothing highlighted: try moving down one, two, then up.
-    $moves = @(@(), @($D), @($D,$D), @($U))
+    $moves = @(@(), @($D), @($D,$D), @($U)); $off = ''
     for ($k = 0; $k -lt $moves.Count; $k++) {
-      [StableWin]::Key($h,$E); [void](WaitPage 'ROM version' 6)
+      [StableWin]::Key($h,$E)
+      # A key lost (someone moved the window) lands on another row: stop there rather than press on into it.
+      if (-not (WaitPage 'ROM version' 6)) { $after = $before; $off = " (off course on $(Now): was the window moved?)"; break }
       foreach ($m in $moves[$k]) { [StableWin]::Key($h,$m) }
       [void][StableWin]::Shot($h,"$Report\shots\win-picker.png"); [StableWin]::Key($h,$E); Start-Sleep 10
       $after = Get-Content $pick
       if ($after -ne $before) { break }
     }
-    T window 'ROM version: choosing another saves it' ($after -ne $before) "$($before.Substring(0,8)) to $($after.Substring(0,8))"
+    T window 'ROM version: choosing another saves it' ($after -ne $before) "$($before.Substring(0,8)) to $($after.Substring(0,8))$off"
     [void][StableWin]::Shot($h,"$Report\shots\win-after-version.png")
     T window 'ROM version: still running afterwards' (Alive)
   } else { T window 'ROM version' 'skip' 'needs two Platinum dumps' }

@@ -26,7 +26,7 @@ from the [aletheia](https://github.com/Project-Holon/aletheia) decompilation. Fu
 under **Engine** on the game's page.
 - Packages carry its own published standalone build (v0.3.0, MIT), checked against its SHA-256. It holds no game data.
 - It only takes a clean English dump (the SHA-1s in [Games and ROMs](games-and-roms.md)). The first start makes its
-  game data from your ROM into `engines/eidos/userdata/home`, once per game; your ROM isn't changed.
+  game data from your ROM into `engines/eidos/userdata/home`, once per game and again after an eidos update; your ROM isn't changed.
 - It shares one save with Fulldex: your save goes into eidos's own profile before it starts and comes back after it
   closes, checked and backed up as every shared save. Play in its first save slot: other slots stay in eidos.
 - Started by the launcher, its update check, mod manager and save import and export are off.
@@ -35,9 +35,10 @@ under **Engine** on the game's page.
 ## The Platinum PC port, removed
 
 nativeMons no longer includes the Platinum PC port. Platinum plays on nativeplat or Fulldex; if you had chosen the
-port, Platinum now starts on nativeplat.
-- A save the port left in `engines/pokeplatinum` is brought home once, through the same checks as every shared save:
-  your save is backed up first, and a save that fails the check only goes to your backups. The file itself stays.
+port, Platinum now starts on nativeplat (or on Fulldex, if nativeplat can't run your dump).
+- If the save the port left in `engines/pokeplatinum` is newer than your Platinum save, it is brought home once, through
+  the same checks as every shared save: your save is backed up first, and a save that fails the check only goes to your
+  backups. If your Platinum save is newer, it stays in use and nothing is copied. The port's file itself stays either way.
 - The rest of that folder is no longer used, and you can delete it once your Platinum save looks right.
 
 ## What it's built from

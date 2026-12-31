@@ -184,7 +184,7 @@ impl Launcher {
         let id = id.to_string();
         if self.hooks.replay { self.push_game(&id, |_, g| crate::more_pages::share_hints_page(g, false)); return; }
         let gw = g.clone();
-        self.busy("Checking your findings", move || recomp::useful_hints(&gw), move |l, r| match r {
+        self.busy("Checking your findings", move || recomp::share_hints(&gw), move |l, r| match r {
             Ok(v) if v.is_empty() => l.show_text("Nothing to share", recomp::NOTHING_TO_SHARE),
             Ok(_) => l.push_game(&id, |_, g| crate::more_pages::share_hints_page(g, false)),
             Err(x) => l.show_text("Couldn't check them", &x),
@@ -201,7 +201,7 @@ impl Launcher {
             let Some(code) = recomp::code_id(&gw) else { return Ok((false, Err("The game's code version couldn't be read.".to_string()))) };
             if replay { return Ok((true, Ok("a replay".to_string()))); }
             // Only what a build can use: the rest would be refused at review anyway.
-            let lines = match recomp::useful_hints(&gw) { Ok(v) => v, Err(x) => return Ok((true, Err(x))) };
+            let lines = match recomp::share_hints(&gw) { Ok(v) => v, Err(x) => return Ok((true, Err(x))) };
             if lines.is_empty() { return Ok((true, Err(recomp::NOTHING_TO_SHARE.to_string()))); }
             Ok((true, nm_core::submit::zakuro_hints(&code, &lines)))
         }, move |l, r| {

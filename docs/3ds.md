@@ -81,11 +81,14 @@ it again.
 
 **Sharing helps everyone.** After such a session, the launcher asks whether to share that list: **Yes**, **No**
 (asked again after more new findings), or **Never ask again** (**Settings > Ask to share Zakuro findings** turns it
-back on, and the game's page can share any time).
+back on, and the game's page can share whenever there is something new to share).
 - **Yes** sends the list straight to nativeMons' own submission service,
   [submit.hails.app](https://github.com/Hailey-Ross/nativemons-submit), signed by your launcher. No account is
   needed, and it holds only addresses (numbers like `0010022D`): no game code, save or anything about you.
 - **A randomized run's findings are never shared:** its game data isn't the original's.
+- **Only findings that surely fit your dump are shared.** Ones from before this was checked, or from another dump of the
+  game, still help your own builds but are never sent, and neither are places that turn out to be data instead of code.
+  Zakuro notes nothing while a game runs with an update or a mod that changes its code.
 - **Share through GitHub instead** opens a form on this repository and puts your list on the clipboard to paste in.
 - Once checked, a list goes into the shared lists, which every launcher downloads at start-up and every few hours,
   with no update needed. A built game whose shared list grew is rebuilt quietly to cover it.

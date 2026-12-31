@@ -43,7 +43,7 @@ page shows the hash it found.
 | Black 2 | Fulldex | `e51e6dfb8678a3d19dcd2a10691b96a569ca0abb` |
 | White 2 | Fulldex | `b5d7490be7b415b8f1e672a53e978a9cc667e56a` |
 
-**Fulldex** doesn't check a hash to play a game. They go by the game code in the ROM's header,
+**Fulldex** doesn't check a hash to play a game. It goes by the game code in the ROM's header,
 so most dumps of a supported game work. But only a game's clean dumps (the ones in the table above; for Black, White,
 Black 2 and White 2, the Fulldex rows) play as that game, on its own saves. Any other dump of it becomes a game of its
 own (see [ROM hacks](#rom-hacks)).

@@ -14,8 +14,8 @@
 one menu with a controller, keyboard or mouse, and it starts on its own engine. It runs on Windows, with early support
 for [Linux and the Steam Deck](docs/linux.md).
 
-- **Native ports, not emulation.** Each game runs on a PC port of it. Every engine is a fork that keeps pulling its
-  upstream updates.
+- **Native ports, not emulation.** Each game runs on a PC port of it. Most engines are forks that keep pulling their
+  upstream updates; eidos is its project's own release.
 - **3DS games too.** X to Ultra Moon run natively with 3DSrecomp+Zakuro, built once on your PC from your own
   cartridge dump. A 3DS emulator is there as an optional fallback.
 - **Your saves, kept safe.** Each game's save is backed up before every session, checked after it, and shared by

@@ -31,9 +31,10 @@ launcher brings the engines' copies level:
 - **The result has to prove itself.** Its trainer, party, boxes, Pokédex and bag must match the source, or it's
   thrown away.
 - **If that fails,** both saves stay as they were, the game still starts, and the launcher tries again next time.
-- **If both saves changed,** you choose which to keep, and the other goes to your backups.
+- **If both saves changed** in a game Gen1Recomp shares, you choose which to keep, and the other goes to your backups.
+  nativeplat's and eidos's saves come back after each session, with the save they replace backed up first.
 
-Sharing is off during a [Nuzlocke or randomized run](runs.md) on the game, until you mark the run finished.
+Sharing with Gen1Recomp is off during a [Nuzlocke or randomized run](runs.md) on the game, until you mark the run finished.
 
 ## Backups
 

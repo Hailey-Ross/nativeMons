@@ -27,7 +27,7 @@ you skipped. **Encounters** and **Graveyard** list them.
   save is open: a dead Pokémon in the party, a catch without a nickname, a Pokémon over the cap, a second catch in an
   area. **Settle it** on the break to play again. It can't stop the game started some other way, and it never touches
   your save.
-- **While the run is going,** Move Pokemon, Open in OpenHome and sharing the save between engines are off for that
+- **While the run is going,** Move Pokemon, Open in OpenHome and sharing the save with Gen1Recomp are off for that
   game. Where a game has more than one engine, keep playing with the one the run started on: only its save is read.
 - **Finish the run**, won or lost, turns them back on. Runs are kept in `state\runs`, and a new one can start.
 - **Streamer overlay:** while it's on, the overlay folder also gets `nuzlocke.txt` (encounters, alive and dead),

@@ -530,6 +530,7 @@ impl Launcher {
             if let Err(x) = r { l.show_text_back(&format!("Could not start {}", title), &format!("Its save couldn't be handed to {}, so nothing was started. {}", e.short, x), None, None); return; }
             let Some(g) = l.game(&id) else { return };
             let psi = if e.native {
+                if !l.hooks.replay { nm_core::recomp::set_aside_older(&g); }
                 let (psi, note) = pp::zakuro_start(&g, &e, l.work_rect(), l.quick_start());
                 if let Some(n) = note { l.quick_note(&n); }
                 psi

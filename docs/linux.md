@@ -60,7 +60,7 @@ Don't set a compatibility tool (Proton) for it: it is a native Linux program.
 
 ## What's in it
 
-- **Engines:** Gen1Recomp, Fulldex, nativeplat, the GBA player and 3DSrecomp+Zakuro are all
+- **Engines:** Gen1Recomp, Fulldex, nativeplat, eidos, the GBA player and 3DSrecomp+Zakuro are all
   native Linux builds, in the zip and the AppImage.
 - **3DS emulators:** Azahar and AzaharPlus install from the launcher as Linux builds.
 - **Infinite Fusion:** it's a Windows game. It starts through Wine when `wine` is installed, and its saves are in

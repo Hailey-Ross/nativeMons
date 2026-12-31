@@ -365,7 +365,7 @@ pub fn game_page(c: &Ctx, g: &GameEntry) -> Page {
                 .run(move |l| { let _ = std::fs::create_dir_all(&mods); l.effects.push(crate::input::Effect::OpenFolder(mods.display().to_string())); }));
         }
         // Checked findings once the prune ran; a list of none worth sharing offers nothing.
-        let found = recomp::useful_count(g).map_or(recomp::hint_count(g), |n| n as i32);
+        let found = recomp::share_shown(g);
         if found > 0 && recomp::may_share(g) {
             p.items.push(Item::new("Share Zakuro findings", "", true).icon('\u{E72D}').info(&format!("Zakuro found {} places in its code that its build didn't cover. Sharing them helps everyone's builds of this game run faster.", found))
                 .run({ let id = id(); move |l| l.share_checked(&id) }));
