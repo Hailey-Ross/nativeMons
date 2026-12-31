@@ -637,6 +637,8 @@ impl Launcher {
         let kept = self.log.clone();
         self.after_game(&g, code, Box::new(move |l| {
             l.log = kept;
+            // What an earlier, cut-off session left, found while this one was starting.
+            if code == 0 { if let Some(n) = nm_core::play_prep::take_left_note() { l.jobs.notice_after = Some(match l.jobs.notice_after.take() { Some(o) => format!("{}\n\n{}", n, o), None => n }); } }
             let back = Act::new(|l| { if l.jobs.play_direct.is_some() { l.request_close(); } else { l.pages.pop(); } });
             if code != 0 { l.show_log("Finished, check this", &text, Some(back)); }
             else if let Some(n) = l.jobs.notice_after.clone() { let t = l.jobs.notice_title.clone().unwrap_or_else(|| "About your save".into()); l.show_text_back(&t, &n, Some(back), None); }

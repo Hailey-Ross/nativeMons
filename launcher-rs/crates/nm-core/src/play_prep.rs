@@ -197,6 +197,26 @@ pub fn take_port_note() -> Option<String> {
     n
 }
 
+// ---------- a save an engine kept from a session the launcher never saw end ----------
+/// Whether the shared save moved on since it was handed over (`now` is its hash in the engine's form, `record` the
+/// hash handed over). Hashes, not times: a restore or a changed clock would mislead those.
+pub(crate) fn moved_on(master: &Path, now: &str, record: Option<&str>) -> bool { master.is_file() && !save_guard::is_blank(master) && record != Some(now) }
+pub(crate) fn kept_newer(engine: &str, title: &str) -> String {
+    format!("{} still had a save of {} from an earlier session, and your save has changed since then, so your save stays in use. The one {} had is in this game's backups.", engine, title, engine)
+}
+fn left_note() -> PathBuf { config::state().join("save-sync").join("leftover-note.txt") }
+/// Found while a game was being started: told once it ends.
+pub(crate) fn add_left_note(n: &str) {
+    let t = match read_record(&left_note()).filter(|t| !t.is_empty()) { Some(o) if o.contains(n) => o, Some(o) => format!("{}\n\n{}", o, n), None => n.to_string() };
+    let _ = write_record(&left_note(), &t);
+}
+/// What add_left_note kept, once.
+pub fn take_left_note() -> Option<String> {
+    let n = read_record(&left_note()).filter(|t| !t.is_empty());
+    let _ = std::fs::remove_file(left_note());
+    n
+}
+
 // ---------- nativeplat ----------
 pub const NATIVEPLAT_SLOT_NAME: &str = "nativemons";
 const DS_SAVE_BYTES: u64 = 0x80000;
@@ -219,23 +239,33 @@ pub fn nativeplat_slot(g: &GameEntry) -> PathBuf { nativeplat_dir().join("userda
 fn nativeplat_record(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}-nativeplat.txt", g.id)) }
 pub fn nativeplat_options_file() -> PathBuf { nativeplat_dir().join("userdata").join("options.ini") }
 /// None when all is well, or what the player should know. The shared save only changes once nativeplat's has passed.
-pub fn save_from_nativeplat(g: &GameEntry) -> Option<String> {
+pub fn save_from_nativeplat(g: &GameEntry) -> Option<String> { nativeplat_take_back(g, &nativeplat_slot(g), &saves::master_of(g), &nativeplat_record(g)) }
+fn nativeplat_take_back(g: &GameEntry, save: &Path, master: &Path, record: &Path) -> Option<String> {
     let run = || -> Result<Option<String>, String> {
-        let (save, master) = (nativeplat_slot(g), saves::master_of(g));
-        let len = std::fs::metadata(&save).map(|m| m.len()).unwrap_or(0);
-        if !save.is_file() || len == 0 || save_guard::is_blank(&save) || Some(save_guard::hash_of(&save)) == read_record(&nativeplat_record(g)) { return Ok(None); }
-        if let Some(problem) = save_guard::problem(&save) {
-            io(save_guard::backup(g, Some(&save), "nativeplat"))?;
+        let len = std::fs::metadata(save).map(|m| m.len()).unwrap_or(0);
+        let (left, handed) = (save_guard::hash_of(save), read_record(record));
+        if !save.is_file() || len == 0 || save_guard::is_blank(save) || Some(&left) == handed.as_ref() { return Ok(None); }
+        if let Some(problem) = save_guard::problem(save) {
+            io(save_guard::backup(g, Some(save), "nativeplat"))?;
             return Ok(Some(format!("nativeplat's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
         }
-        io(std::fs::create_dir_all(parent(&master)))?;
-        let old = if g.is_ds() { Vec::new() } else { std::fs::read(&master).unwrap_or_default() };
-        io(save_guard::backup(g, Some(&master), "before-nativeplat"))?;
-        io(save_guard::backup(g, Some(&save), "nativeplat"))?;
-        let data = gba_with_clock(io(std::fs::read(&save))?, &old);
-        io(save_guard::write_bytes_in_place(&data, &master))?;
-        if save_guard::hash_of_bytes(&data) != save_guard::hash_of(&master) { return Ok(Some("nativeplat's save didn't copy correctly. Both are in your backups.".into())); }
-        io(write_record(&nativeplat_record(g), &save_guard::hash_of(&save)))?;
+        let shared = std::fs::read(master).unwrap_or_default();
+        // Its own form: no clock after the 128 KB.
+        let now = save_guard::hash_of_bytes(if g.is_ds() { &shared } else { gba_slot_part(&shared).unwrap_or(&shared) });
+        if now == left { io(write_record(record, &left))?; return Ok(None); }
+        if moved_on(master, &now, handed.as_deref()) {
+            io(save_guard::backup(g, Some(save), "nativeplat"))?;
+            io(write_record(record, &left))?;
+            return Ok(Some(kept_newer("nativeplat", &g.title)));
+        }
+        io(std::fs::create_dir_all(parent(master)))?;
+        let old = if g.is_ds() { Vec::new() } else { shared };
+        io(save_guard::backup(g, Some(master), "before-nativeplat"))?;
+        io(save_guard::backup(g, Some(save), "nativeplat"))?;
+        let data = gba_with_clock(io(std::fs::read(save))?, &old);
+        io(save_guard::write_bytes_in_place(&data, master))?;
+        if save_guard::hash_of_bytes(&data) != save_guard::hash_of(master) { return Ok(Some("nativeplat's save didn't copy correctly. Both are in your backups.".into())); }
+        io(write_record(record, &left))?;
         Ok(None)
     };
     run().unwrap_or_else(|x| Some(format!("nativeplat's save wasn't brought back, and it'll try again next time. {}", x)))
@@ -262,6 +292,7 @@ pub fn prepare_nativeplat(g: &GameEntry) -> Result<(), String> {
     nativeplat_rom_copy(g)?;
     let (note, save, master) = (save_from_nativeplat(g), nativeplat_slot(g), saves::master_of(g));
     if note.is_some() && save.is_file() { io(save_guard::backup(g, Some(&save), "nativeplat-leftover"))?; }
+    if let Some(n) = &note { add_left_note(n); }
     io(std::fs::create_dir_all(parent(&save)))?;
     if master.is_file() && !save_guard::is_blank(&master) {
         let size = std::fs::metadata(&master).map(|m| m.len()).unwrap_or(0);
@@ -352,11 +383,19 @@ fn eidos_hand_over(g: &GameEntry, master: &Path, slot: &Path) -> Result<(), Stri
 /// eidos's slot back into the shared save, once it has passed; on a bad copy the shared save is put back as it was.
 fn eidos_take_back(g: &GameEntry, slot: &Path, master: &Path, record: &Path) -> Result<Option<String>, String> {
     let len = std::fs::metadata(slot).map(|m| m.len()).unwrap_or(0);
-    if !slot.is_file() || len == 0 || save_guard::is_blank(slot) || Some(save_guard::hash_of(slot)) == read_record(record) { return Ok(None); }
+    let (left, handed) = (save_guard::hash_of(slot), read_record(record));
+    if !slot.is_file() || len == 0 || save_guard::is_blank(slot) || Some(&left) == handed.as_ref() { return Ok(None); }
     let problem = if len != DS_SAVE_BYTES { Some(format!("It's {} bytes, not 512 KB.", len)) } else { save_guard::problem(slot) };
     if let Some(problem) = problem {
         io(save_guard::backup(g, Some(slot), "eidos"))?;
         return Ok(Some(format!("eidos's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
+    }
+    let now = save_guard::hash_of(master);
+    if now == left { io(write_record(record, &left))?; return Ok(None); }
+    if moved_on(master, &now, handed.as_deref()) {
+        io(save_guard::backup(g, Some(slot), "eidos"))?;
+        io(write_record(record, &left))?;
+        return Ok(Some(kept_newer("eidos", &g.title)));
     }
     io(std::fs::create_dir_all(parent(master)))?;
     let before = io(save_guard::backup(g, Some(master), "before-eidos"))?;
@@ -366,7 +405,7 @@ fn eidos_take_back(g: &GameEntry, slot: &Path, master: &Path, record: &Path) -> 
         match before { Some(b) => io(save_guard::write_in_place(&b, master))?, None => io(std::fs::remove_file(master))? }
         return Ok(Some("eidos's save didn't copy correctly, so your shared save was put back as it was. Both are in your backups.".into()));
     }
-    io(write_record(record, &save_guard::hash_of(slot)))?;
+    io(write_record(record, &left))?;
     Ok(None)
 }
 /// None when all is well, or what the player should know.
@@ -382,6 +421,7 @@ pub fn prepare_eidos(g: &GameEntry) -> Result<PathBuf, String> {
     let data = match eidos_data(g) { Some(d) if made.as_deref() == Some(eidos_made_by().as_str()) => d, _ => eidos_extract(g)? };
     let (note, slot, master) = (save_from_eidos(g), eidos_slot(g), saves::master_of(g));
     if note.is_some() && slot.is_file() { io(save_guard::backup(g, Some(&slot), "eidos-leftover"))?; }
+    if let Some(n) = &note { add_left_note(n); }
     eidos_hand_over(g, &master, &slot)?;
     if slot.is_file() { io(write_record(&eidos_record(g), &save_guard::hash_of(&slot)))?; } else { let _ = std::fs::remove_file(eidos_record(g)); }
     Ok(data)
@@ -756,6 +796,64 @@ mod tests {
         std::fs::write(&slot, vec![5u8, 6]).unwrap();
         assert!(eidos_take_back(&g, &slot, &master, &record).unwrap().is_some());
         assert_eq!(std::fs::read(&master).unwrap(), save);
+        // The shared save moved on since: it stays, eidos's goes to the backups, and that's told once.
+        let (mut left, mut newer) = (save.clone(), save.clone());
+        (left[7], newer[7]) = (1, 2);
+        std::fs::write(&slot, &left).unwrap();
+        std::fs::write(&master, &newer).unwrap();
+        assert!(eidos_take_back(&g, &slot, &master, &record).unwrap().is_some_and(|n| n.contains("stays in use")));
+        assert_eq!(std::fs::read(&master).unwrap(), newer);
+        assert!(save_guard::backups(&g).iter().any(|b| std::fs::read(b).unwrap() == left));
+        assert_eq!(eidos_take_back(&g, &slot, &master, &record).unwrap(), None);
+        // Copied back but cut off before the record: nothing moved on.
+        std::fs::write(&master, &left).unwrap();
+        write_record(&record, "x").unwrap();
+        assert_eq!(eidos_take_back(&g, &slot, &master, &record).unwrap(), None);
+        let _ = std::fs::remove_dir_all(&st);
+    }
+    #[test]
+    fn nativeplat_leftover_never_replaces_a_newer_save() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-np-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::fs::create_dir_all(&st).unwrap();
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let g = GameEntry { id: "emerald".into(), title: "Emerald".into(), save: Some("emerald.sav".into()), console: Some("Game Boy Advance".into()), ..Default::default() };
+        let (master, slot, record) = (st.join("emerald.sav"), st.join("slot.sav"), st.join("record.txt"));
+        let back = || nativeplat_take_back(&g, &slot, &master, &record);
+        let mut shared = vec![0u8; 0x20010];
+        shared[5] = 1;
+        std::fs::write(&master, &shared).unwrap();
+        write_record(&record, &save_guard::hash_of_bytes(&shared[..0x20000])).unwrap();
+        // Only nativeplat's moved on: taken, the clock kept.
+        let mut left = shared[..0x20000].to_vec();
+        left[6] = 2;
+        std::fs::write(&slot, &left).unwrap();
+        assert_eq!(back(), None);
+        shared[6] = 2;
+        assert_eq!(std::fs::read(&master).unwrap(), shared);
+        // A new clock alone isn't progress.
+        shared[0x20000] = 9;
+        std::fs::write(&master, &shared).unwrap();
+        left[7] = 3;
+        std::fs::write(&slot, &left).unwrap();
+        assert_eq!(back(), None);
+        shared[7] = 3;
+        assert_eq!(std::fs::read(&master).unwrap(), shared);
+        // Both moved on: the shared save stays and the other is in the backups.
+        shared[8] = 4;
+        std::fs::write(&master, &shared).unwrap();
+        left[8] = 5;
+        std::fs::write(&slot, &left).unwrap();
+        assert!(back().is_some_and(|n| n.contains("stays in use")));
+        assert_eq!(std::fs::read(&master).unwrap(), shared);
+        assert!(save_guard::backups(&g).iter().any(|b| std::fs::read(b).unwrap() == left));
+        assert_eq!(back(), None);
+        // Told once, however often it was found.
+        add_left_note("a");
+        add_left_note("a");
+        assert_eq!(take_left_note().as_deref(), Some("a"));
+        assert_eq!(take_left_note(), None);
         let _ = std::fs::remove_dir_all(&st);
     }
     #[test]

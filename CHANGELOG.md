@@ -8,6 +8,7 @@ Each notable stable release raises the version, and its section here becomes its
 - The Platinum PC port is removed, as its project ships files taken from the retail game. Platinum plays on nativeplat or Fulldex, and a Platinum set to the port now starts on nativeplat (or on Fulldex, if nativeplat can't run your dump). A save the port left behind, if it's newer than your Platinum save, is brought back once, through the usual checks: your save is backed up first, a save that fails its check only goes to your backups, and the port's own file is never deleted.
 - Shared 3DS findings are cleaner: Zakuro no longer writes them down while a game runs with an update or a mod that changes its code, and the launcher drops any that point at data instead of code before sharing. Findings from before this version, or from another dump of the game, still help your own builds but are no longer shared.
 - The streamer overlay follows your in-game saves while you play on nativeplat, instead of updating only after the game closes.
+- A save left by a session that was cut off (a crash, a power loss) no longer replaces a newer one. If your save changed since, it stays in use, the leftover goes to that game's backups, and the launcher tells you after your next game. This covers nativeplat, eidos and the 3DS games.
 
 ## 0.1.0c
 

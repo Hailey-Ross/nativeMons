@@ -33,6 +33,8 @@ launcher brings the engines' copies level:
 - **If that fails,** both saves stay as they were, the game still starts, and the launcher tries again next time.
 - **If both saves changed** in a game Gen1Recomp shares, you choose which to keep, and the other goes to your backups.
   nativeplat's and eidos's saves come back after each session, with the save they replace backed up first.
+- **If a session was cut off** (a crash, a power loss), its save comes back the next time you start that engine. If your
+  save changed in the meantime, yours stays in use and the leftover goes to your backups.
 
 Sharing with Gen1Recomp is off during a [Nuzlocke or randomized run](runs.md) on the game, until you mark the run finished.
 

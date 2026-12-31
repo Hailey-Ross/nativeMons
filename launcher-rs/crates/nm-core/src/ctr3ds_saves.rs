@@ -115,6 +115,9 @@ pub fn import_from(g: &GameEntry, from: &Path) -> Result<(), String> {
 }
 
 fn session_file(e: &Emu3ds) -> PathBuf { emu_data(e).join("nativemons-session.txt") }
+/// The hash of the save handed to the session ("none" without one), to tell if the launcher's moved on since.
+fn session_save(e: &Emu3ds) -> PathBuf { emu_data(e).join("nativemons-session-save.txt") }
+fn save_mark(g: &GameEntry) -> String { let m = main(g); if m.is_file() { save_guard::hash_of(&m) } else { "none".into() } }
 /// Whether an emulator's session (running, or never collected) is this game's.
 pub fn in_session(g: &GameEntry) -> bool {
     std::iter::once(&crate::emu3ds::ZAKURO).chain(crate::emu3ds::ALL.iter()).any(|e| crate::save_sets::read_trim(&session_file(e)).is_some_and(|id| id == g.id))
@@ -143,7 +146,9 @@ pub fn collect_leftover(games: &[GameEntry], e: &Emu3ds) -> Option<String> {
         };
         // Collect removes the marker once done, a refused damaged save included; only a real failure keeps it.
         let why = collect(e, g);
-        Ok(if f.is_file() { why } else { None })
+        if f.is_file() { return Ok(why); }
+        if let Some(n) = why { crate::play_prep::add_left_note(&n); }
+        Ok(None)
     })();
     r.unwrap_or_else(|x| Some(x.to_string()))
 }
@@ -166,6 +171,7 @@ pub fn prepare(games: &[GameEntry], e: &Emu3ds, g: &GameEntry) -> std::io::Resul
         }
         make_link(&l, &emu_data(e))?;
     }
+    std::fs::write(session_save(e), save_mark(g))?;
     std::fs::write(session_file(e), &g.id)?;
     if e.native { write_zakuro_config(e, g)?; } else { write_citra_config(e, g)?; }
     if main(g).is_file() { save_guard::backup(g, Some(&main(g)), "before-play")?; }
@@ -200,6 +206,11 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
         let main_ = save.join("main");
         // A save that fails the check never replaces the one in use: it goes to the backups, marked damaged.
         let bad = if main_.is_file() { save_guard::problem_for(Some(g), &main_) } else { None };
+        // A session from before this was recorded is taken as it always was.
+        let handed = crate::save_sets::read_trim(&session_save(e));
+        let theirs = if main_.is_file() { save_guard::hash_of(&main_) } else { String::new() };
+        let mine = save_mark(g);
+        let newer = main_.is_file() && mine != theirs && handed.as_deref().is_some_and(|h| crate::play_prep::moved_on(&main(g), &mine, Some(h)));
         if let Some(bad) = bad {
             let _ = save_guard::backup(g, Some(&main_), &format!("from-{}", e.id));
             std::fs::remove_dir_all(&save)?;
@@ -207,16 +218,25 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
             // With no earlier save there is nothing to protect: a new game closed before its first save writes one
             // that doesn't read yet. It still never goes into use; only the warning is left out.
             if main(g).is_file() { note = Some(format!("The save {} wrote this time failed its check ({}), so it wasn't kept: your previous save is still the one in use. The damaged one is in this game's backups.", e.short, bad)) }
+        } else if newer {
+            // Told only when that session had saved something.
+            if handed.as_deref() != Some(theirs.as_str()) {
+                save_guard::backup(g, Some(&main_), &format!("from-{}", e.id))?;
+                note = Some(crate::play_prep::kept_newer(e.short, &g.title));
+            }
         } else if save.is_dir() && main_.is_file() {
             mirror(Some(&save), &master(g).join("data"))?;
             if emu_meta(e, g).is_file() { save_guard::write_in_place(&emu_meta(e, g), &master(g).join("metadata"))?; }
         }
         let (states, kept) = (emu_states(e, g), kept_states(e, g));
         std::fs::create_dir_all(&kept)?;
+        // States of a save that isn't in use would bring it back: they go to the backups with it.
+        let kept = if newer { save_guard::backup_folder(g).join(format!("states-{}-from-{}", save_guard::now("yyyyMMdd-HHmmss-fff"), e.id)) } else { kept };
         for f in states_of(&kept, g, e.native) { std::fs::remove_file(f)?; }
         for f in states_of(&states, g, e.native) { save_guard::write_in_place(&f, &kept.join(f.file_name().unwrap()))?; }
         if e.native { crate::variants::unlay(&emu_data(e), &ctr(g))?; }
         let _ = std::fs::remove_file(session_file(e));
+        let _ = std::fs::remove_file(session_save(e));
         Ok(note)
     })();
     let _ = unlink(e);
@@ -384,4 +404,57 @@ pub fn write_citra_config(e: &Emu3ds, g: &GameEntry) -> std::io::Result<()> {
         crate::bindings::apply(g, |k| table_value(&before, "[Controls]", k, "="), |k, v| if let Some(v) = v { set_ini(&mut lines, "Controls", k, v); })?;
     }
     config::write_all_lines(&f, &lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn leftover_session_never_replaces_a_newer_save() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-3ds-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::fs::create_dir_all(&st).unwrap();
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let e = crate::emu3ds::ZAKURO;
+        let g = GameEntry { id: "omegaruby".into(), title: "Omega Ruby".into(), ctr: Some("000400000011C400".into()), ctr_rom: Some("x".into()), console: Some("Nintendo 3DS".into()), ..Default::default() };
+        let games = vec![g.clone()];
+        let put = |f: &Path, b: u8| { std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, [1u8, 2, b]).unwrap(); };
+        let read = |f: &Path| std::fs::read(f).unwrap()[2];
+        // What prepare leaves behind, then what the session saved.
+        let session = |theirs: u8| {
+            std::fs::create_dir_all(emu_data(&e)).unwrap();
+            std::fs::write(session_save(&e), save_mark(&g)).unwrap();
+            std::fs::write(session_file(&e), &g.id).unwrap();
+            put(&emu_save(&e, &g).join("main"), theirs);
+            put(&emu_states(&e, &g).join("1.state"), theirs);
+        };
+        let state = || kept_states(&e, &g).join("1.state");
+        put(&main(&g), 0);
+        // Only the session moved on: taken, as after any session.
+        session(5);
+        assert_eq!(collect_leftover(&games, &e), None);
+        assert_eq!((read(&main(&g)), read(&state())), (5, 5));
+        assert!(!session_file(&e).exists() && !session_save(&e).exists());
+        assert_eq!(crate::play_prep::take_left_note(), None);
+        // The launcher's moved on too: it stays with its states, the session's go to the backups, and it's told.
+        session(6);
+        put(&main(&g), 7);
+        assert_eq!(collect_leftover(&games, &e), None);
+        assert_eq!((read(&main(&g)), read(&state())), (7, 5));
+        assert!(save_guard::backups(&g).iter().any(|b| read(Path::new(b)) == 6));
+        assert!(crate::play_prep::take_left_note().is_some_and(|n| n.contains("Omega Ruby") && n.contains("stays in use")));
+        // A session that saved nothing: the newer save stays and there's nothing to tell.
+        session(7);
+        put(&main(&g), 8);
+        assert_eq!(collect_leftover(&games, &e), None);
+        assert_eq!(read(&main(&g)), 8);
+        assert_eq!(crate::play_prep::take_left_note(), None);
+        // A session from before the hash was recorded is taken as before.
+        session(9);
+        std::fs::remove_file(session_save(&e)).unwrap();
+        assert_eq!(collect_leftover(&games, &e), None);
+        assert_eq!(read(&main(&g)), 9);
+        let _ = std::fs::remove_dir_all(&st);
+    }
 }
