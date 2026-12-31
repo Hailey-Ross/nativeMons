@@ -2,13 +2,15 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.1.0d
 
 - Black and White can now play natively on eidos (v0.3.0), chosen under Engine on the game's page; Fulldex stays the default. It takes clean English dumps, makes its game data from your ROM once, and shares one save with Fulldex through the usual checks and backups.
 - The Platinum PC port is removed, as its project ships files taken from the retail game. Platinum plays on nativeplat or Fulldex, and a Platinum set to the port now starts on nativeplat (or on Fulldex, if nativeplat can't run your dump). A save the port left behind, if it's newer than your Platinum save, is brought back once, through the usual checks: your save is backed up first, a save that fails its check only goes to your backups, and the port's own file is never deleted.
-- Shared 3DS findings are cleaner: Zakuro no longer writes them down while a game runs with an update or a mod that changes its code, and the launcher drops any that point at data instead of code before sharing. Findings from before this version, or from another dump of the game, still help your own builds but are no longer shared.
+- Shared 3DS findings are cleaner: Zakuro no longer writes them down while a game runs with an update or a mod that changes its code, even if the mod is removed while it runs or a save state brings it back, and the launcher drops any that point at data instead of code before sharing. Findings from before this version, or from another dump of the game, still help your own builds but are no longer shared.
 - The streamer overlay follows your in-game saves while you play on nativeplat, instead of updating only after the game closes.
 - A save left by a session that was cut off (a crash, a power loss) no longer replaces a newer one. If your save changed since, it stays in use, the leftover goes to that game's backups, and the launcher tells you after your next game. This covers nativeplat, eidos and the 3DS games.
+- Gen1Recomp is updated: a **Colors** option with palettes for Ruby, Sapphire, FireRed, LeafGreen and Emerald, and on a touch screen you can tap to walk and interact in all of its games (**Tap to move** in the game's options turns it off).
+- 3DSrecomp+Zakuro is updated: **Card read speed** in Zakuro's settings can shorten loading (Console, the default and the safest, Fast or Instant).
 
 ## 0.1.0c
 

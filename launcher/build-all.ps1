@@ -9,7 +9,7 @@ $env:MSBUILDDISABLENODEREUSE = '1'
 $loveVersion = '11.5'
 $fulldexRelease = 'v1.9.3'
 $nativeplatRelease = 'windows-f46edf396'
-$zakuroRelease = 'windows-d517b7922'
+$zakuroRelease = 'windows-248b227aa'
 $eidosRelease = 'v0.3.0'
 $eidosSha256 = 'd036b14b53cdc7e8755d424aec61ac8103b721aeeb050f052bdcfe6b7ec4f52c'
 

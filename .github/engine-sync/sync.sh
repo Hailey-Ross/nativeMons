@@ -61,6 +61,7 @@ sync_fork() {
     liaison=$release
   fi
   if git -C "$dir" merge-base --is-ancestor "$theirs" HEAD; then git -C "$dir" rev-parse HEAD > "$WORK/$name.head"; return 0; fi
+  fetch_missing "$dir" "$(git -C "$dir" merge-base HEAD "$theirs")" HEAD "$theirs"
   git -C "$dir" -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" \
     merge -q --no-ff --no-edit -m "Merge upstream $liaison (${theirs:0:9})" "$theirs" > "$WORK/$name.merge" 2>&1 || true
   if [ -f "$dir/.git/MERGE_HEAD" ]; then
@@ -84,6 +85,14 @@ sync_fork() {
   if ! git -C "$dir" merge-base --is-ancestor "$theirs" HEAD; then
     problem "$name merge failed" "Merging \`$liaison\` (${theirs:0:9}) into \`hails-additions\` in \`$fork\` didn't complete. Nothing was pushed."$'\n```\n'"$(tail -n 15 "$WORK/$name.merge")"$'\n```'
     return 0
+  fi
+  # Launcher files upstream added since: out again, in the merge itself.
+  if [ "$name" = Gen1Recomp ]; then
+    local added=(); mapfile -t added < <(git -C "$dir" ls-files | while IFS= read -r line; do if removed_path "$line"; then echo "$line"; fi; done)
+    if [ ${#added[@]} -gt 0 ]; then
+      git -C "$dir" rm -q -- "${added[@]}"
+      git -C "$dir" -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit -q --amend --no-edit
+    fi
   fi
   # A licence change, or a removed file back, always needs a person. The emulators' own licence files only: their
   # merges touch hundreds of licence headers and helper scripts.
@@ -115,10 +124,19 @@ sync_fork() {
   git -C "$dir" rev-parse HEAD > "$WORK/$name.head"
 }
 
+# The clones leave file contents out until needed. A merge then asks GitHub for files it has just written itself, which
+# fails, so everything the merge reads is fetched first.
+fetch_missing() {
+  local dir=$1 missing; shift
+  missing=$(git -C "$dir" rev-list --objects --no-walk --missing=print "$@" | sed -n 's/^?//p')
+  [ -z "$missing" ] || git -C "$dir" fetch -q --no-tags --no-write-fetch-head --stdin origin <<< "$missing"
+}
+
 # The paths tools/nativemons/check-removed.sh keeps out of Gen1Recomp.
 removed_path() {
   case $1 in
     src/import/LauncherView.lua|src/import/LauncherSettings.lua|src/import/OnlinePanel.lua|src/import/CartLabelArt.lua|\
+    src/import/LauncherIntro.lua|src/import/LauncherPhoenix.lua|src/import/LauncherScene.lua|src/import/LauncherTheme.lua|\
     src/import/CartShape.lua|src/import/RomImporter.lua|src/mods/LauncherMods.lua|src/import/online/*|assets/launcher/*|assets/labels/*) return 0 ;;
   esac
   return 1
