@@ -44,6 +44,8 @@ impl Launcher {
                 .chain(notes.iter().cloned())
                 .chain(if other.is_empty() { None } else { Some(format!("Not used: {}", other.iter().map(name).collect::<Vec<_>>().join(", "))) })
                 .collect();
+            // Setup's own page can't say why a ROM wasn't taken.
+            let unused = !notes.is_empty() || added.iter().any(|f| !lib.games.iter().any(|g| g.playable() && g.roms.iter().any(|r| r.file.eq_ignore_ascii_case(f))));
             let (have, all) = (lib.games.iter().filter(|g| g.playable()).count(), lib.games.len());
             crate::capture::capture_new(&lib.games);
             // PickCurrent with the library read again.
@@ -58,6 +60,7 @@ impl Launcher {
                 while l.pages.len() > 1 && !l.pages.last().is_some_and(|p| p.main) { l.pages.pop(); }
                 let step = crate::setup::setup_page(l.ctx(), 1, false);
                 l.push(step);
+                if unused { l.show_text("Added", &lines.join("\n\n")); }
                 if !saves.is_empty() { l.import_save_files(saves.clone()); }
                 l.ask_about_encrypted();
                 return;

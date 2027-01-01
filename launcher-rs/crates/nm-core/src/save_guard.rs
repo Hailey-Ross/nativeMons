@@ -105,7 +105,9 @@ fn sav_files(folder: &Path) -> Vec<String> {
 }
 
 /// A verified copy, skipped if the newest backup already holds these bytes. Damaged saves are kept too, and marked.
-pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Result<Option<PathBuf>> {
+pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Result<Option<PathBuf>> { backup_keeping(g, file, reason, None) }
+/// backup, but `keep` (the backup about to be restored) is never one of the old ones cleared out.
+pub fn backup_keeping(g: &GameEntry, file: Option<&Path>, reason: &str, keep: Option<&Path>) -> std::io::Result<Option<PathBuf>> {
     let Some(file) = file.filter(|f| f.is_file()) else { return Ok(None) };
     let folder = backup_folder(g);
     std::fs::create_dir_all(&folder)?;
@@ -127,7 +129,7 @@ pub fn backup(g: &GameEntry, file: Option<&Path>, reason: &str) -> std::io::Resu
     std::fs::rename(&temp, &target)?;
     crate::test_events::emit("backup", &[("damaged", (!mark.is_empty()).into()), ("game", g.id.as_str().into()), ("new", true.into()), ("reason", reason.into()), ("source", crate::test_events::name(file))]);
     // The newest 30 stay. The oldest healthy one is never the last to go, as only extras are removed.
-    for old in sav_files(&folder).into_iter().skip(30) { let _ = std::fs::remove_file(old); }
+    for old in sav_files(&folder).into_iter().skip(30).filter(|f| keep.is_none_or(|k| k.file_name() != Path::new(f).file_name())) { let _ = std::fs::remove_file(old); }
     Ok(Some(target))
 }
 pub fn backups(g: &GameEntry) -> Vec<String> { sav_files(&backup_folder(g)) }

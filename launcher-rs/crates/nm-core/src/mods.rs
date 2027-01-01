@@ -87,6 +87,14 @@ fn manifest_id(folder: &std::path::Path) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()?;
     v.get("id").and_then(|x| x.as_str()).map(String::from)
 }
+/// Where a mod goes: the folder already holding this id, else one of its own name.
+fn same_mod(mods: &std::path::Path, name: &str, id: Option<&str>) -> std::path::PathBuf {
+    let own = mods.join(name);
+    let Some(id) = id else { return own };
+    let same = |f: &std::path::Path| manifest_id(f).is_some_and(|h| h.eq_ignore_ascii_case(id));
+    if same(&own) { return own; }
+    std::fs::read_dir(mods).ok().into_iter().flatten().flatten().map(|d| d.path()).find(|f| f.is_dir() && same(f)).unwrap_or(own)
+}
 /// A move, or a copy then delete when the folders are on different drives.
 fn move_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
     let root = |p: &std::path::Path| p.components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase());
@@ -124,7 +132,8 @@ pub fn extract_mod(zip: &str, expected: Option<&str>) -> Result<String, String> 
             if holds.as_deref().map(|h| h.to_lowercase()) != Some(x.to_lowercase()) { return Ok(format!("That archive holds {}, not {}, so nothing was installed.", holds.as_deref().unwrap_or("a mod with no id"), x)); }
         }
         let name = if root == temp { std::path::Path::new(zip).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default() } else { root.file_name().unwrap().to_string_lossy().into_owned() };
-        let target = mods.join(&name);
+        // The same mod under another folder name (its zip carries a version, say) is the one to update.
+        let target = same_mod(&mods, &name, holds.as_deref());
         // An older copy steps aside first and comes back if the new one can't go in.
         if old.is_dir() { std::fs::remove_dir_all(&old).map_err(e)?; }
         let replacing = target.is_dir();
@@ -142,4 +151,19 @@ pub fn extract_mod(zip: &str, expected: Option<&str>) -> Result<String, String> 
     })();
     if temp.is_dir() { let _ = std::fs::remove_dir_all(&temp); }
     r
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_newer_zip_updates_the_mod_it_holds() {
+        let m = std::env::temp_dir().join(format!("nm-same-mod-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&m);
+        std::fs::create_dir_all(m.join("demo-v1")).unwrap();
+        std::fs::write(m.join("demo-v1").join("manifest.json"), r#"{"id":"demo"}"#).unwrap();
+        assert_eq!(super::same_mod(&m, "demo-v2", Some("Demo")), m.join("demo-v1"));
+        assert_eq!(super::same_mod(&m, "other", Some("other")), m.join("other"));
+        assert_eq!(super::same_mod(&m, "no-id", None), m.join("no-id"));
+        let _ = std::fs::remove_dir_all(&m);
+    }
 }

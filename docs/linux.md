@@ -58,6 +58,9 @@ To start it from Game Mode, add it to Steam as a non-Steam game:
 
 Don't set a compatibility tool (Proton) for it: it is a native Linux program.
 
+Typing, such as naming a save, always uses the launcher's own keyboard on a Steam Deck, and choosing files and folders
+always uses its own file browser, where memory cards and USB drives are listed too.
+
 ## What's in it
 
 - **Engines:** Gen1Recomp, Fulldex, nativeplat, eidos, the GBA player and 3DSrecomp+Zakuro are all

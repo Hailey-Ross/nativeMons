@@ -66,7 +66,8 @@ pub fn init() -> Result<(), String> {
         windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_UNAWARE);
     }
     unsafe {
-        #[cfg(unix)]
+        // Linux only: a Mac has neither, and SDL takes no other driver than the ones named.
+        #[cfg(target_os = "linux")]
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, c"x11,wayland".as_ptr());
         // The pad is read while a game has focus too: the guide button opens the overlay over it. The menus
         // still ignore the pad unless the launcher is focused (Launcher::poll).

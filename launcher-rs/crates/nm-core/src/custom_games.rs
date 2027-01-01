@@ -71,7 +71,7 @@ fn js(s: &Option<String>) -> String {
 fn save(all: &[Entry]) -> std::io::Result<()> {
     std::fs::create_dir_all(config::state())?;
     let items: Vec<String> = all.iter().map(|e| format!("{{\"id\":{},\"title\":{},\"exe\":{},\"rel\":{},\"copy\":{}}}", js(&e.id), js(&e.title), js(&e.exe), js(&e.rel), e.copy)).collect();
-    std::fs::write(config::state().join("pc-games.json"), format!("[{}]", items.join(",")))
+    crate::overlay::write_if_changed(&config::state().join("pc-games.json"), format!("[{}]", items.join(",")).as_bytes())
 }
 
 /// A folder's programs, likeliest first, leaving out installers, crash reporters and runtimes.
@@ -208,7 +208,8 @@ fn new_entry(taken: &[String], exe: &str, fallback: &str) -> Entry {
     let all = all();
     let mut id = format!("pc-{}", slug);
     let mut i = 2;
-    while all.iter().any(|x| x.id.as_deref() == Some(id.as_str())) || taken.contains(&id) {
+    // A folder kept from a removed game holds its saves: never reused.
+    while all.iter().any(|x| x.id.as_deref() == Some(id.as_str())) || taken.contains(&id) || config::here().join("games").join(&id).exists() {
         id = format!("pc-{}-{}", slug, i);
         i += 1;
     }
@@ -272,12 +273,39 @@ pub fn rename(id: &str, title: &str) {
     e.title = Some(title.to_string());
     let _ = save(&a);
 }
-/// Remove: forgets the game; a copy the launcher held is deleted, the player's own never is.
-pub fn remove(id: &str) -> Option<String> {
+/// Remove: forgets the game. The launcher's copy may hold its saves, so its folder goes only when `delete_copy`;
+/// the player's own never does.
+pub fn remove(id: &str, delete_copy: bool) -> Option<String> {
     let mut a = all();
     let i = a.iter().position(|x| x.id.as_deref() == Some(id))?;
     let d = dir(&a[i]);
-    if a[i].copy && d.is_dir() { if let Err(x) = remove_dir(&d) { return Some(format!("Couldn't delete its copy: {}", x)); } }
+    if delete_copy && a[i].copy && d.is_dir() { if let Err(x) = remove_dir(&d) { return Some(format!("Couldn't delete its copy: {}", x)); } }
     a.remove(i);
     save(&a).err().map(|x| x.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn removing_a_game_keeps_its_copy_unless_asked() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-custom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::fs::create_dir_all(&st).unwrap();
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let id = format!("pc-test-{}", std::process::id());
+        let e = Entry { id: Some(id.clone()), title: Some("T".into()), exe: Some("t.exe".into()), rel: Some("t.exe".into()), copy: true };
+        let d = dir(&e);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("save.dat"), b"progress").unwrap();
+        save(std::slice::from_ref(&e)).unwrap();
+        assert_eq!(remove(&id, false), None);
+        assert!(all().is_empty());
+        assert_eq!(std::fs::read(d.join("save.dat")).unwrap(), b"progress");
+        save(&[e]).unwrap();
+        assert_eq!(remove(&id, true), None);
+        assert!(all().is_empty() && !d.exists());
+        let _ = std::fs::remove_dir_all(&st);
+    }
 }

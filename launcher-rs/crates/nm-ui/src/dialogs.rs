@@ -15,8 +15,19 @@ pub fn winforms_filter(f: &str) -> Vec<(String, String)> {
     }).collect()
 }
 
+pub fn pick_request(title: &str, prompt: &str, filter: Option<&str>, then: Then) -> crate::pages::BrowseRequest {
+    crate::pages::BrowseRequest {
+        title: title.into(),
+        hint: prompt.into(),
+        folders: filter.is_none(),
+        groups: filter.map(|f| winforms_filter(f).into_iter().map(|x| x.1).collect()).unwrap_or_default(),
+        then: Some(crate::pages::PickThen(std::rc::Rc::new(std::cell::RefCell::new(Some(then))))),
+        ..Default::default()
+    }
+}
+
 impl Launcher {
-    fn ask(&mut self, e: Effect, then: Then) {
+    pub(crate) fn ask(&mut self, e: Effect, then: Then) {
         // A replay answers from its `answer` lines (none left: Cancel), noted as the C# replay notes it.
         if self.hooks.replay {
             let what = match &e { Effect::PickFolder { title } => format!("PickFolder: {}", title), Effect::PickFile { title, .. } => format!("OpenFile: {}", title), _ => String::new() };
@@ -32,14 +43,26 @@ impl Launcher {
         self.effects.push(e);
     }
     /// PickFolder(prompt).
-    pub fn pick_folder(&mut self, prompt: &str, then: Then) { self.ask(Effect::PickFolder { title: prompt.into() }, then); }
+    pub fn pick_folder(&mut self, prompt: &str, then: Then) {
+        if !self.hooks.replay && self.wants_keys() { self.pick_here("Choose a folder", prompt, None, then); return; }
+        self.ask(Effect::PickFolder { title: prompt.into() }, then);
+    }
     /// OpenFileDialog { Filter, Title }.
-    pub fn pick_file(&mut self, title: &str, filter: &str, then: Then) { self.ask(Effect::PickFile { title: title.into(), filters: winforms_filter(filter) }, then); }
+    pub fn pick_file(&mut self, title: &str, filter: &str, then: Then) {
+        if !self.hooks.replay && self.wants_keys() { self.pick_here("Choose a file", title, Some(filter), then); return; }
+        self.ask(Effect::PickFile { title: title.into(), filters: winforms_filter(filter) }, then);
+    }
+    /// The launcher's own browser, for a controller: the system's picker may not take one.
+    fn pick_here(&mut self, title: &str, prompt: &str, filter: Option<&str>, then: Then) {
+        self.browse(pick_request(title, prompt, filter, then));
+    }
     /// AskText(title, prompt, start): the answer with line breaks as spaces, trimmed; None when canceled.
     pub fn ask_text(&mut self, title: &str, prompt: &str, start: &str, then: Then) {
         // The C# replay notes the box instead of showing it.
         if self.hooks.replay { self.todo(&format!("AskText: {}", title)); return; }
-        self.ask(Effect::AskText { title: title.into(), prompt: prompt.into(), start: start.into() }, Box::new(|l, v| then(l, v.map(|s| s.replace(['\r', '\n'], " ").trim().to_string()))));
+        let then: Then = Box::new(|l, v| then(l, v.map(|s| s.replace(['\r', '\n'], " ").trim().to_string())));
+        if self.wants_keys() { self.open_keys(title, prompt, start, then); return; }
+        self.ask(Effect::AskText { title: title.into(), prompt: prompt.into(), start: start.into() }, then);
     }
     /// The platform's answer to the open dialog (None: canceled or closed).
     pub fn dialog_done(&mut self, answer: Option<String>) {
@@ -81,7 +104,10 @@ impl Launcher {
         if self.hooks.replay { self.todo("RunExport: PickFolder"); return; }
         let Some(g) = self.game(id) else { return };
         let id = id.to_string();
-        self.pick_folder(&format!("Choose a Checkpoint backup of {} from your 3DS", g.title), Box::new(move |l, backup| l.run_export(&id, true, backup)));
+        self.pick_folder(&format!("Choose a Checkpoint backup of {} from your 3DS", g.title), Box::new(move |l, backup| {
+            // Without the backup there is nothing to match, so Cancel stops here.
+            if backup.is_some() { l.run_export(&id, true, backup); }
+        }));
     }
 }
 
@@ -93,5 +119,43 @@ mod tests {
         assert_eq!(winforms_filter("Cartridge save (*.sav)|*.sav|All files (*.*)|*.*"), vec![("Cartridge save (*.sav)".to_string(), "sav".to_string()), ("All files (*.*)".to_string(), "*".to_string())]);
         assert_eq!(winforms_filter("Pictures (*.png, *.jpg)|*.png;*.jpg;*.jpeg"), vec![("Pictures (*.png, *.jpg)".to_string(), "png;jpg;jpeg".to_string())]);
         assert_eq!(winforms_filter("OpenHome|OpenHome*.exe|Programs (*.exe)|*.exe")[0].1, "OpenHome*.exe");
+    }
+    #[test]
+    fn a_controller_picks_a_file_then_a_folder_then_backs_out() {
+        if std::env::var("NATIVEMONS_FONTS_DIR").is_err() { eprintln!("skipped: NATIVEMONS_FONTS_DIR not set"); return; }
+        let d = std::env::temp_dir().join(format!("nm-pick-{}", std::process::id()));
+        std::env::set_var("NATIVEMONS_STATE", d.join("state"));
+        let at = d.join("files");
+        std::fs::create_dir_all(at.join("Sub")).unwrap();
+        std::fs::create_dir_all(d.join("state")).unwrap();
+        for f in ["a-other.exe", "OpenHome 1.2.exe", "notes.txt"] { std::fs::write(at.join(f), b"x").unwrap(); }
+        nm_core::config::write("pick-last.txt", &at.to_string_lossy());
+        let mut l = Launcher::new(600, 1000, crate::launcher::Host::new((1920, 1040)));
+        l.pages = vec![crate::model::Page::new("Asks")];
+        let got = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let (a, b) = (got.clone(), got.clone());
+        l.input.last_from_pad = true;
+        l.pick_file("Where is OpenHome?", "OpenHome|OpenHome*.exe|Programs (*.exe)|*.exe", Box::new(move |l, v| {
+            a.borrow_mut().push(v);
+            l.pick_folder("Where to?", Box::new(move |_, v| b.borrow_mut().push(v)));
+        }));
+        let names = |l: &Launcher| l.pages.last().unwrap().items.iter().map(|i| i.text.clone()).collect::<Vec<_>>();
+        let press = |l: &mut Launcher, name: &str| { let r = l.pages.last().unwrap().items.iter().find(|i| i.text == name).unwrap().run.clone().unwrap(); r.call(l); };
+        // The likeliest file first, other programs after it, nothing else.
+        assert_eq!(names(&l), ["Sub", "OpenHome 1.2.exe", "a-other.exe"]);
+        press(&mut l, "OpenHome 1.2.exe");
+        assert_eq!(*got.borrow(), vec![Some(at.join("OpenHome 1.2.exe").to_string_lossy().into_owned())]);
+        // The folder question opens at the same place, without files; Back walks up and out.
+        assert_eq!(names(&l), ["Use this folder", "Sub"]);
+        assert!(l.pages.last().unwrap().body.as_deref().unwrap().starts_with("Where to?"));
+        for _ in 0..40 { if l.pages.len() > 1 { l.input.last_action.clear(); l.act("back", true); } }
+        assert_eq!(l.pages.len(), 1);
+        assert_eq!(got.borrow().len(), 2);
+        assert_eq!(got.borrow()[1], None);
+        l.pick_folder("Again?", { let c = got.clone(); Box::new(move |_, v| c.borrow_mut().push(v)) });
+        press(&mut l, "Use this folder");
+        assert_eq!(got.borrow()[2], Some(at.to_string_lossy().into_owned()));
+        assert!(l.pages.len() == 1 && !l.effects.iter().any(|e| matches!(e, Effect::PickFile { .. } | Effect::PickFolder { .. })));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

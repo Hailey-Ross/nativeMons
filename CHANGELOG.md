@@ -2,9 +2,42 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
-## Next
+## 0.1.0e
 
+- Typing with a controller: naming a save, renaming, a Nuzlocke area and everything else you type now opens a keyboard in the launcher when you're using a controller, and always on a Steam Deck. With a mouse or a real keyboard you still get the usual text box.
+- Choosing files and folders with a controller: importing a save, adding a mod or a PC game, exporting and the rest open the launcher's own file browser when you're using a controller, and always on a Steam Deck. The likeliest files come first. On Linux it lists memory cards and USB drives too.
+- nativeMons is in winget, and the README says how to install it that way. winget deletes a program's whole folder when it updates or uninstalls it, so a launcher installed by winget now sets itself up in a folder of its own, where your saves stay, and updates itself. If winget gave you 0.1.0c, copy its folder somewhere else before you upgrade or uninstall.
+- Mods: **Enter a download link** takes the whole link. Before, it stopped at 40 characters.
 - Discord status shows even if you open or restart Discord after starting a game, and the timer still counts from when the game started. On Linux, the launcher now also looks for the Flatpak and Snap versions of Discord.
+- If a session was cut off (a crash, a power loss) and you then switch to another save or start a new one, that session's progress now goes to the save you played it on. Before, it could end up in the new save.
+- 3DS games: when a cut-off session's save or save states replace older ones, the older ones go to the backups first.
+- A Nuzlocke run now pauses save sharing with Gen1Recomp only for the save it's on. The game's other saves keep sharing.
+- After a crash or power cut, progress you saved in one engine is brought in before you play that game on another, so you don't reopen an older save.
+- Black and White on eidos: if eidos can't read your save, it starts a new game. That new game no longer replaces your save; it goes to the backups and you're told.
+- PC games: removing a game the launcher holds a copy of now asks whether to keep its folder. Before, the folder was deleted at once, with any saves the game keeps in it.
+- Infinite Fusion: importing the installation you play brings its saves in even if the launcher already had some; the older ones are backed up first. Installing it again keeps the old copy until the new one is in place.
+- Importing another copy's Gen1Recomp save works the first time, also for a game that has to be prepared first.
+- Settings: Screenshots lists Infinite Fusion again, and Updates names the version that's ready. Mod and Pokedex downloads show how far they are.
+- Restoring a backup works when the game's ROM isn't found.
+- 3DS: when an emulator has an update, the buttons on the question before Play work again. Before, they did nothing and the game couldn't start until you updated under Emu.
+- 3DS: saves from an emulator you ran by hand, set aside by the launcher, stay when it's updated or removed.
+- Streamer overlay: FireRed, LeafGreen and Emerald on Gen1Recomp (and Ruby and Sapphire) show the save as you play instead of the one from before the session. A new game on nativeplat or an emulator shows up from its first save.
+- When a game's ROM folder can't be reached (its drive is unplugged, say), the launcher says so and names the folder. A shortcut to a game that can't start says why.
+- Your own wallpaper stays until the picture replacing it has been copied.
+- Exporting to a 3DS matched to a backup: canceling the backup question stops there, instead of going on without the check.
+- The launcher's file browser shows linked folders, and one unreadable file no longer hides the rest of its folder.
+- Setup says why a ROM you added can't be used, and that zips inside a folder aren't opened.
+- Nuzlocke: a run started on a new game now asks about your first catches too. FireRed, LeafGreen and Emerald runs on Gen1Recomp read the save you play there. Finishing with unanswered catches or deaths tells you first, and deleting a run's save ends the run.
+- Deleting one of a 3DS game's saves keeps a last copy in its backups, as promised. Deleting a randomized run also clears its other saves (copied to the backups first), so the same seed starts clean.
+- Move Pokemon checks again that no game is running when you confirm, and if the other game can't take the Pokemon in, the save it left gets it back.
+- Import saves: a damaged save is refused, and your save stays as it was. With several saves or a Nuzlocke run, you're told which save would be replaced.
+- Restoring a game's oldest backup works when it already has 30. Before, that backup was deleted instead.
+- Installing a newer version of a mod from a zip with another name updates it instead of adding it twice. Adding a zip with a new version of a ROM hack now replaces the old one even when both are the same size.
+- Import saves: the save you replace now goes to the game's own **Save backups**, so you can restore it from there. Before, its copy was only in the state folder.
+- Updates unpack everything before they change anything. A full disk or a file in use now leaves your copy as it was, instead of partly updated.
+- If the download of the compiler for 3DS games is cut off while it unpacks, the launcher now gets it again instead of failing every build.
+- macOS: fixed the launcher looking only for Linux's window systems, which kept its window from opening on a Mac.
+- Linux: naming a save works on KDE systems without zenity, and a game that crashes now leaves a crash log for the launcher to ask about, as on Windows.
 
 ## 0.1.0d
 

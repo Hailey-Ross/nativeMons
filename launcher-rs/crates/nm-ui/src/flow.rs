@@ -137,7 +137,7 @@ impl Launcher {
         self.input.browse_ids += 1;
         req.id = self.input.browse_ids;
         self.push(pages::browse_page(&req, None));
-        let last = nm_core::config::read("browse-last.txt", "").trim().to_string();
+        let last = nm_core::config::read(req.last_file(), "").trim().to_string();
         if last.is_empty() || !std::path::Path::new(&last).is_dir() { return; }
         let mut trail = Vec::new();
         let mut d = Some(std::path::PathBuf::from(&last));
@@ -145,7 +145,8 @@ impl Launcher {
         for t in trail { self.push(pages::browse_page(&req, Some(&t))); }
     }
     pub fn browse_finish(&mut self, req: &pages::BrowseRequest, paths: Vec<String>, at: &str) {
-        if !at.is_empty() { nm_core::config::write("browse-last.txt", at); }
+        if !at.is_empty() { nm_core::config::write(req.last_file(), at); }
+        if req.then.is_some() { self.picked(req, paths.into_iter().next()); return; }
         while self.pages.len() > 1 && self.pages.last().unwrap().browse == req.id { self.pages.pop(); }
         match req.done.as_str() {
             "addfolder" => {
@@ -176,6 +177,15 @@ impl Launcher {
             "addrom" => self.take_drop(paths),
             other => match other.strip_prefix("picture:") { Some(id) => self.wallpaper_picked(id, &paths[0]), None => self.todo(&format!("BrowseFinish {}", other)) },
         }
+        self.dirty = true;
+    }
+    /// A picker's answer (None: backed out). Its pages go first, so what the answer opens lands on the page that asked.
+    pub(crate) fn picked(&mut self, req: &pages::BrowseRequest, answer: Option<String>) {
+        while self.pages.len() > 1 && self.pages.last().unwrap().browse == req.id { self.pages.pop(); }
+        let then = req.then.as_ref().and_then(|t| t.0.borrow_mut().take());
+        // A question asked next comes to the controller too.
+        self.input.last_from_pad = true;
+        if let Some(t) = then { t(self, answer); }
         self.dirty = true;
     }
     /// AddFolder.

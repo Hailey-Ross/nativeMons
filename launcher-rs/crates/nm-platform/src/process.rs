@@ -26,11 +26,17 @@ impl Spawner for SystemSpawner {
     }
 }
 
+/// A process a signal ended: 128 + the signal, as shells report it.
+#[cfg(unix)]
+fn signal_code(s: &std::process::ExitStatus) -> i32 { use std::os::unix::process::ExitStatusExt; s.signal().map_or(-1, |n| 128 + n) }
+#[cfg(not(unix))]
+fn signal_code(_: &std::process::ExitStatus) -> i32 { -1 }
+
 impl RunningJob for Job {
     fn id(&self) -> u32 { self.child.id() }
     fn lines(&mut self) -> Vec<String> { self.rx.try_iter().collect() }
     fn exit_code(&mut self) -> Option<i32> {
-        if self.code.is_none() { if let Ok(Some(s)) = self.child.try_wait() { self.code = Some(s.code().unwrap_or(-1)); } }
+        if self.code.is_none() { if let Ok(Some(s)) = self.child.try_wait() { self.code = Some(s.code().unwrap_or_else(|| signal_code(&s))); } }
         self.code
     }
     fn kill(&mut self) { let _ = self.child.kill(); }

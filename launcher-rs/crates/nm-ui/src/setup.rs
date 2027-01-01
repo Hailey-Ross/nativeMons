@@ -34,7 +34,7 @@ pub fn setup_page(c: &Ctx, step: i32, only: bool) -> Page {
             } else if !with_rom.is_empty() {
                 format!("Found ROMs for {}{}, but none can start yet. {}", with_rom.len(), if with_rom.len() == 1 { " game" } else { " games" }, adding::why_not_playable(&c.lib, with_rom[0]))
             } else if folders > 0 {
-                "No games found there yet. Try the folder that holds your ROMs: every folder inside it is searched too.".into()
+                "No games found there yet. Zips inside a folder aren't opened: drop a zip here, or use Add a ROM file. Otherwise try the folder that holds your ROMs: every folder inside it is searched too.".into()
             } else {
                 "Choose the folder with your ROMs. Every folder inside it is searched too, and file names don't matter. You can also drop ROMs here.".into()
             });

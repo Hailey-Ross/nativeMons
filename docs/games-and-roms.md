@@ -9,13 +9,17 @@ dumps.
 
 A game with more than one engine starts on the first one listed in the README's
 [Supported games](../README.md#supported-games) (Fulldex where it has the game); switch engines on its page. Each
-engine accepts certain versions of a ROM, mostly the US release, and the launcher tells you if yours isn't one.
+engine accepts certain versions of a ROM, mostly the US release.
 nativeMons runs on Windows, early on [Linux and the Steam Deck](linux.md), and very early on [macOS](macos.md).
 
 ## Accepted ROMs
 
-**Gen1Recomp, nativeplat and eidos** only run exact dumps, so they check each ROM's SHA-1. If yours is refused, the game's
-page shows the hash it found.
+**Languages:** Game Boy, Game Boy Color, GBA and DS games have to be the English version. Another language isn't found in
+a ROM folder; if you add the file itself, the launcher says it isn't one of the games it runs. 3DS cartridges hold several
+languages, and any region's works.
+
+**Gen1Recomp, nativeplat and eidos** only run exact dumps, so they check each ROM's SHA-1. If an English
+ROM is refused, the game's page shows the hash it found.
 
 | Game | Engine | Accepted SHA-1 |
 |---|---|---|
@@ -76,6 +80,8 @@ SoulSilver, Black, White, Black 2 and White 2) gets its own place in **Games**:
   **Move Pokemon** and PKHeX work with them. It doesn't count in **My Collection**: it has a Pokédex of its own under
   **Romhacks and fan games**.
 - **Widescreen** depends on the hack.
+- **Game Boy and Game Boy Color hacks** don't run: Gen1Recomp only takes the original games, and Fulldex doesn't play Game
+  Boy games. [Mods](mods.md) can change Gen1Recomp's games.
 
 Tested: [Pokémon Rocket Edition](https://rocket-edition.com/) FINAL v1.0.2, a FireRed hack. It opens straight into
 the game and plays with no graphical issues.

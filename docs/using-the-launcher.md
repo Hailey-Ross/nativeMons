@@ -19,6 +19,13 @@ on the home screen shows your companion growing.
 | Keyboard | Arrow keys or WASD | Enter | Esc |
 | Mouse | Hover | Click | Right-click |
 
+**Typing with a controller:** when you need to type something, such as a save's name, a keyboard opens in the launcher
+if you last used a controller. X deletes, Y adds a space, LB and RB move in the text, and Menu is OK (the page shows
+your own controller's names). After a mouse or a real keyboard, you get an ordinary text box instead.
+
+**Choosing a file or folder with a controller** opens the launcher's own file browser. Back goes up a folder, and out of
+the first page it cancels. For a folder, open it and choose **Use this folder**.
+
 With the mouse, you can also click the device's own D-pad and buttons, and drag its shell to move the window.
 
 A few things to look out for:
@@ -44,9 +51,10 @@ OpenHome**. See [Nuzlocke and randomized runs](runs.md).
 ## Adding games by dropping files
 
 Drop files on the window from any menu screen:
-- **A folder** becomes one of your ROM folders.
+- **A folder** becomes one of your ROM folders. Zips inside it aren't opened: drop those on their own.
 - **A ROM** (`.gb`, `.gbc`, `.gba`, `.nds`, `.3ds`, `.cci`) is used where it is, without the rest of its folder.
-- **A `.zip`**: its ROMs are copied into `state\roms`, and the zip itself isn't changed.
+- **A `.zip`**: its ROMs are copied into `state\roms`, and the zip itself isn't changed. Unzip
+  3DS games yourself: they're too big to copy.
 - **A `.sav`** goes to **Import saves**.
 
 Afterward, a page says which game each ROM turned out to be. If a ROM isn't one nativeMons runs, the page says so

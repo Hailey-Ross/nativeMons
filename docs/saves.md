@@ -19,7 +19,8 @@ GBA game is a game of its own, with saves of its own.
 Azahar, Lime3DS and Citra (and the Azahar and Citra Flatpaks on Linux), and any other folders you add, and works out
 which game each one is by reading it. It reads `.sav`, DeSmuME's `.dsv` and RetroArch's `.srm`, and a 3DS game's save
 from the 3DS emulators. **Choose a file** takes one save from anywhere. Your originals aren't changed, and any save
-that gets replaced is backed up first.
+that gets replaced is backed up first: it's under the game's **Save backups**. An import replaces the save in use, and with
+several saves or a Nuzlocke run you're told which one that is before you choose.
 
 ## One save across engines
 
@@ -33,10 +34,13 @@ launcher brings the engines' copies level:
 - **If that fails,** both saves stay as they were, the game still starts, and the launcher tries again next time.
 - **If both saves changed** in a game Gen1Recomp shares, you choose which to keep, and the other goes to your backups.
   nativeplat's and eidos's saves come back after each session, with the save they replace backed up first.
-- **If a session was cut off** (a crash, a power loss), its save comes back the next time you start that engine. If your
-  save changed in the meantime, yours stays in use and the leftover goes to your backups.
+- **If eidos can't read your save**, it starts a new game. Your save stays in use, the new game goes to your backups, and
+  you're told. Play that save on Fulldex.
+- **If a session was cut off** (a crash, a power loss), its save comes back the next time you start the game on any engine, or
+  when you switch to another save, always into the save you played it on. If your save changed in the meantime, yours stays in use and the leftover goes to your backups.
 
-Sharing with Gen1Recomp is off during a [Nuzlocke or randomized run](runs.md) on the game, until you mark the run finished.
+Sharing with Gen1Recomp is off for a save with a [Nuzlocke or randomized run](runs.md) until you mark the run finished. The
+game's other saves keep sharing during a Nuzlocke run.
 
 ## Backups
 

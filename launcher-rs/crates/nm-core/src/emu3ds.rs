@@ -51,6 +51,11 @@ impl Emu3ds {
 pub fn can_download(e: &Emu3ds) -> bool { e.tag.is_some() && e.sha256.is_some() }
 /// An emulator's own data folder ("user" beside it in portable mode) survives updates and removal.
 const KEPT: [&str; 1] = ["user"];
+/// The folders of `dir` an update or a removal keeps: its data, and any the launcher set aside from a run by hand.
+fn kept_in(dir: &std::path::Path) -> Vec<String> {
+    std::fs::read_dir(dir).ok().into_iter().flatten().flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| KEPT.contains(&n.as_str()) || KEPT.iter().any(|k| n.starts_with(&format!("{}.kept-", k)))).collect()
+}
 fn kept_dir(e: &Emu3ds, k: &str) -> PathBuf { config::emulators().join(format!("{}-{}", e.id, k.replace(' ', "-").to_lowercase())) }
 fn sibling(e: &Emu3ds, suffix: &str) -> PathBuf { PathBuf::from(format!("{}{}", e.dir().display(), suffix)) }
 /// Download, check, unpack beside, then swap in. None when done, or why not.
@@ -72,12 +77,18 @@ pub fn install(e: &Emu3ds) -> Option<String> {
         let top = if dirs.len() == 1 && entries.len() == 1 { dirs[0].clone() } else { temp.clone() };
         if !top.join(e.exe).is_file() { return Ok(Some(format!("The download was missing {}.", e.exe))); }
         std::fs::write(top.join("nativemons-tag.txt"), e.tag.unwrap_or("")).map_err(io)?;
-        if old.is_dir() { std::fs::remove_dir_all(&old).map_err(io)?; }
-        if e.dir().is_dir() {
-            std::fs::rename(e.dir(), &old).map_err(io)?;
-            for k in KEPT { if old.join(k).is_dir() { std::fs::rename(old.join(k), top.join(k)).map_err(io)?; } }
+        // A swap cut short left the whole emulator, its data folder too, in .old.
+        if old.is_dir() && !e.dir().is_dir() { std::fs::rename(&old, e.dir()).map_err(io)?; }
+        if old.is_dir() {
+            for k in kept_in(&old) { if !e.dir().join(&k).exists() { std::fs::rename(old.join(&k), e.dir().join(&k)).map_err(io)?; } }
+            std::fs::remove_dir_all(&old).map_err(io)?;
         }
-        std::fs::rename(&top, e.dir()).map_err(io)?;
+        if e.dir().is_dir() { std::fs::rename(e.dir(), &old).map_err(io)?; }
+        if let Err(x) = std::fs::rename(&top, e.dir()) {
+            if old.is_dir() { let _ = std::fs::rename(&old, e.dir()); }
+            return Err(io(x));
+        }
+        for k in kept_in(&old) { std::fs::rename(old.join(&k), e.dir().join(&k)).map_err(io)?; }
         if old.is_dir() { std::fs::remove_dir_all(&old).map_err(io)?; }
         // Data kept from an earlier Remove comes back.
         for k in KEPT { if kept_dir(e, k).is_dir() && !e.dir().join(k).is_dir() { std::fs::rename(kept_dir(e, k), e.dir().join(k)).map_err(io)?; } }
@@ -104,8 +115,8 @@ pub fn remove(e: &Emu3ds) -> Option<String> {
     let r = (|| -> std::io::Result<()> {
         if !e.dir().is_dir() { return Ok(()); }
         crate::ctr3ds_saves::unlink(e)?;
-        for k in KEPT {
-            let (from, to) = (e.dir().join(k), kept_dir(e, k));
+        for k in kept_in(&e.dir()) {
+            let (from, to) = (e.dir().join(&k), kept_dir(e, &k));
             if from.is_dir() && !to.is_dir() { std::fs::rename(&from, &to)?; }
         }
         std::fs::remove_dir_all(e.dir())?;

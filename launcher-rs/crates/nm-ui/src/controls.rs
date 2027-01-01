@@ -7,6 +7,12 @@ use nm_core::game_entry::GameEntry;
 /// The button names shown: Settings' button layout picks them, or the connected controller's maker.
 pub fn family(code: u8) -> Family { bindings::layout().family(match code { 1 => Family::PlayStation, 2 => Family::Nintendo, _ => Family::Xbox }) }
 
+/// What the buttons do on the launcher's keyboard (osk.rs), by their names on this controller.
+pub fn keys_hint(fam: Family) -> String {
+    let (x, y, l, r, start) = match fam { Family::PlayStation => ("Square", "Triangle", "L1", "R1", "Options"), Family::Nintendo => ("Y", "X", "L", "R", "+"), _ => ("X", "Y", "LB", "RB", "Menu") };
+    format!("{} deletes, {} adds a space, {} and {} move in the text, {} is OK.", x, y, l, r, start)
+}
+
 pub fn controls_page(g: &GameEntry, fam: Family) -> Page {
     let mut p = Page::new(&format!("{} controller", g.title));
     p.theme = Some(crate::pages::theme_of(g));

@@ -38,7 +38,8 @@ pub fn save_page(g: &GameEntry, set: &str) -> Page {
 /// The question SavePage's Delete asks.
 pub fn save_delete_page(g: &GameEntry, set: &str) -> Page {
     let mut sure = themed(&format!("Delete {}?", save_sets::name(g, set)), g);
-    sure.body = Some("It leaves this list. A last copy stays in the game's backups folder.".into());
+    let run = nm_core::runs::load(&g.id).is_some_and(|r| r.active() && r.save_set == set);
+    sure.body = Some(format!("It leaves this list. A last copy stays in the game's backups folder.{}", if run { "\n\nYour Nuzlocke run is on this save: deleting it ends the run." } else { "" }));
     sure.items.push(Item::new("Keep it", "", true).icon('\u{E711}').run(|l| { l.pages.pop(); }));
     sure.items.push(Item::new("Delete it", "", true).icon('\u{E74D}').run({ let (id, set) = (g.id.clone(), set.to_string()); move |l| { let set = set.clone(); l.save_action(&id, "Deleting the save", move |_, g| nm_core::saves::delete_save(g, Some(&set)), 3) } }));
     sure

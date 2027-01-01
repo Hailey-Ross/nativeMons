@@ -43,6 +43,9 @@ pub fn built(g: &GameEntry) -> bool { g.ctr.is_some() && library_of(g).is_file()
 fn work() -> PathBuf { dir().join("work") }
 fn cache() -> PathBuf { dir().join("cache") }
 fn zig_home() -> PathBuf { crate::ctr3ds_saves::root().join(format!("zig-{}", ZIG_VERSION)) }
+/// There while Zig unpacks: an unpacking cut short isn't taken for an installed Zig.
+fn zig_unpacking() -> PathBuf { plus(&zig_home(), ".unpacking") }
+pub fn zig_ready() -> bool { zig_exe().is_file() && !zig_unpacking().is_file() }
 pub fn zig_exe() -> PathBuf { zig_home().join(zig_archive().map_or("zig", |a| a.0)).join(crate::config::paths().exe("zig")) }
 pub fn fast() -> bool { config::read("3ds-build-speed.txt", "fast") != "quiet" }
 pub fn set_fast(on: bool) { config::write("3ds-build-speed.txt", if on { "fast" } else { "quiet" }); }
@@ -271,18 +274,19 @@ pub fn ensure_zig() -> Option<String> {
     let (zip, temp) = (plus(&zig_home(), &format!(".download{ext}")), plus(&zig_home(), ".new"));
     let r = (|| -> Result<Option<String>, String> {
         let io = |x: std::io::Error| x.to_string();
-        if zig_exe().is_file() { return Ok(None); }
+        if zig_ready() { return Ok(None); }
         std::fs::create_dir_all(crate::ctr3ds_saves::root()).map_err(io)?;
         crate::net::download_file(&format!("https://ziglang.org/download/{ZIG_VERSION}/{name}{ext}"), &zip, None, &mut |_| {})?;
         if crate::save_guard::hash_of(&zip).to_lowercase() != sha { return Ok(Some("The download wasn't the expected file, so it wasn't used.".into())); }
         // Unpacked in place: a virus scanner still reading the new files blocks moving their folder.
+        std::fs::write(zig_unpacking(), "").map_err(io)?;
         if zig_home().is_dir() { std::fs::remove_dir_all(zig_home()).map_err(io)?; }
         if ext == ".zip" { crate::zips::extract_all(&s(&zip), &zig_home())?; } else {
             std::fs::create_dir_all(zig_home()).map_err(io)?;
             let ok = std::process::Command::new("tar").arg("-xJf").arg(&zip).arg("-C").arg(zig_home()).status().map_err(|x| format!("tar could not start, {x}"))?.success();
             if !ok { return Err("tar could not unpack Zig.".into()); }
         }
-        if zig_exe().is_file() { return Ok(None); }
+        if zig_exe().is_file() { std::fs::remove_file(zig_unpacking()).map_err(io)?; return Ok(None); }
         let _ = std::fs::remove_dir_all(zig_home());
         Ok(Some(format!("The download was missing {}.", crate::config::paths().exe("zig"))))
     })();
@@ -450,7 +454,7 @@ pub fn improve_quietly(g: &GameEntry) {
     improve_quietly_as(g, false);
 }
 fn improve_quietly_as(g: &GameEntry, first: bool) {
-    if busy() || !zig_exe().is_file() { return; }
+    if busy() || !zig_ready() { return; }
     let st = state(g);
     if st != if first { state(g) } else { "old".to_string() } { return; }
     if first && crate::ctr_header_fix::needs(&plain(g)) { return; }
@@ -507,8 +511,8 @@ pub fn swap_in(g: &GameEntry) {
         let (raw, pruned) = (covers.next().unwrap_or_default(), covers.next().unwrap_or_default());
         let used = used_shared(&n);
         std::fs::create_dir_all(dir())?;
-        std::fs::copy(&n, library_of(g))?;
-        std::fs::remove_file(&n)?;
+        // Moved over the old one in a single step: a full drive leaves the old one working.
+        std::fs::rename(&n, library_of(g))?;
         let used = settle_key(g, used);
         if covers_f.exists() { std::fs::remove_file(&covers_f)?; }
         config::write_all_lines(&stamp_of(g), &[rom_key(g), raw, used, pruned])

@@ -402,12 +402,17 @@ pub fn save_file(g: &GameEntry) -> Option<PathBuf> {
     None
 }
 
-/// The save the running game writes as it plays: eidos plays a copy in its profile until it closes.
+/// The save the running game writes as it plays: eidos plays a copy in its profile until it closes, and Gen1Recomp
+/// its own slot even where the save is shared. Asks Gen1Recomp: off the UI thread.
 pub fn live_save_file(g: &GameEntry) -> Option<PathBuf> {
     if g.engine() == "eidos" { return Some(crate::play_prep::eidos_slot(g)); }
     if g.engine() == "nativeplat" {
-        let s = crate::play_prep::nativeplat_slot(g);
-        if s.is_file() && !crate::save_guard::is_blank(&s) { return Some(s); }
+        // Named before the first save too: the overlay asks once per session.
+        return Some(crate::play_prep::nativeplat_slot(g));
+    }
+    if crate::saves::exports_slot(g) {
+        let slot = crate::saves::gen1_slot(g, &format!("active {}", g.gen1.clone().unwrap_or_default()));
+        if let Some(f) = crate::saves::gen1_slot_file(g, slot.as_deref()) { return Some(f); }
     }
     save_file(g)
 }
@@ -420,6 +425,13 @@ pub fn bridge_read(file: &Path) -> Option<SaveRead> {
     SaveRead::from_bridge(&o)
 }
 
+/// The playing game's save read; a GBA game's Gen1Recomp slot through an export of it.
+pub fn read_live(g: &GameEntry, file: &Path, work: &Path) -> Option<(SaveRead, Option<DexGame>)> {
+    if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("lua")) && crate::saves::exports_slot(g) {
+        return read_save(Path::new(&crate::saves::gen1_export(g).0?), work);
+    }
+    read_save(file, work)
+}
 /// Reads a save for the overlay from a copy in `work`, deleted after. None when it doesn't read (half written, empty).
 pub fn read_save(file: &Path, work: &Path) -> Option<(SaveRead, Option<DexGame>)> {
     std::fs::create_dir_all(work).ok()?;

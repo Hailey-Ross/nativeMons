@@ -193,7 +193,8 @@ pub fn settings_page(c: &Ctx) -> Page {
         l.rebuild_top(false, settings_page);
     }));
     crate::more_pages::report_rows(&mut p, settings_page);
-    p.items.push(Item::new("Updates", "", true).icon('\u{E895}').info("Keeps the launcher and every engine up to date from this project's releases. Your saves and settings stay as they are.").run(|l| l.open_updates()));
+    let updates = if nm_core::updater::ready() { format!("Updates: {} ready", nm_core::updater::upper(&nm_core::updater::latest_label())) } else { "Updates".to_string() };
+    p.items.push(Item::new(&updates, "", true).icon('\u{E895}').info("Keeps the launcher and every engine up to date from this project's releases. Your saves and settings stay as they are.").run(|l| l.open_updates()));
     p.items.push(Item::new("Credits", "", true).icon('\u{E946}').info("The projects this is built from.").run(|l| l.push(credits_page())));
     p.items.push(Item::new("Last session", "", true).icon('\u{E81C}').info("How the last game ended.").run(|l| { let s = config::read("last-session.txt", "No session yet."); l.show_text("Last session", &s); }));
     p
@@ -565,7 +566,7 @@ pub fn screenshots_page(c: &Ctx) -> Page {
     let mut p = Page::new("Screenshots");
     let mut list: Vec<(String, PathBuf)> = Vec::new();
     if config::nativeplat().is_file() { list.push(("nativeplat".into(), config::nativeplat().parent().map(|d| d.to_path_buf()).unwrap_or_default().join("userdata").join("screenshots"))); }
-    let _ = c;
+    for g in c.lib.games.iter().filter(|g| nm_core::pc_games::is_fusion(g) && nm_core::pc_games::installed(g)) { list.push((g.title.clone(), nm_core::pc_games::save_dir(g))); }
     for (key, dir) in list {
         let n = std::fs::read_dir(&dir).map(|r| r.flatten().filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("png"))).count()).unwrap_or(0);
         let k = if key == "nativeplat" { "F12" } else { "F8" };
@@ -823,7 +824,7 @@ pub fn option_pick_page(g: Option<&GameEntry>, o: &GameOption) -> Page {
 pub fn folder_added_page(c: &Ctx, folder: &str) -> Page {
     let games = &c.lib.games;
     let have = games.iter().filter(|g| g.playable()).count();
-    let roms = games.iter().filter(|g| g.fulldex_rom.is_some() || g.found_unsupported.is_some()).count();
+    let roms = games.iter().filter(|g| g.fulldex_rom.is_some() || g.ctr_rom.is_some() || g.found_unsupported.is_some()).count();
     let mut p = Page::new("Folder added");
     let finish = Item::new(if c.first_setup { "Complete setup" } else { "Done" }, "Go to the main screen.", true).icon('\u{E73E}').run(|l| l.finish_folders());
     let another = Item::new(if have > 0 { "Add another folder" } else { "Try another folder" }, "Choose a folder.", true).icon('\u{E710}').run(|l| l.add_folder());
@@ -832,7 +833,7 @@ pub fn folder_added_page(c: &Ctx, folder: &str) -> Page {
         p.items.push(finish);
         p.items.push(another);
     } else {
-        p.body = Some(format!("{}{}", folder, if roms > 0 { format!("\n\nFound ROMs for {}{}, but none can start. Games shows the reason for each one.", roms, if roms == 1 { " game" } else { " games" }) } else { "\n\nNo games found. nativeMons looks through this folder and every folder inside it for .gb, .gbc, .gba and .nds ROMs.".to_string() }));
+        p.body = Some(format!("{}{}", folder, if roms > 0 { format!("\n\nFound ROMs for {}{}, but none can start. Games shows the reason for each one.", roms, if roms == 1 { " game" } else { " games" }) } else { "\n\nNo games found. nativeMons looks through this folder and every folder inside it for .gb, .gbc, .gba, .nds and .3ds ROMs. Zips inside it aren't opened: drop a zip on this window instead.".to_string() }));
         p.items.push(another);
         p.items.push(finish);
     }
@@ -844,7 +845,7 @@ fn shares(g: &GameEntry) -> bool { g.has_both() && mon_bridge() }
 pub fn engine_page(g: &GameEntry) -> Page {
     let engine = g.engine();
     let engines = g.engines();
-    let in_run = shares(g) && nm_core::runs::active(&g.id);
+    let in_run = shares(g) && nm_core::runs::on_save(g);
     let in_rando = shares(g) && nm_core::variants::run_active(g);
     let share = (shares(g) && !in_run && !in_rando) || g.nativeplat.is_some() || g.on_eidos();
     let mut p = Page::new("Engine");
@@ -878,7 +879,7 @@ pub fn recomp_ask_page(games: &[&GameEntry], play: Option<&GameEntry>) -> Page {
     let names = games.iter().map(|g| g.title.as_str()).collect::<Vec<_>>().join(", ");
     p.body = Some(format!("{}{} natively with 3DSrecomp+Zakuro after a one-time build of {} code, made on this PC from your own dump. The build never leaves this PC.\n\nAbout {} minutes {}here ({} in Settings), at the lowest priority, so you can keep using your PC.{}",
         names, if one { " plays" } else { " play" }, if one { "its" } else { "their" }, min, if one { "" } else { "per game " }, if recomp::fast() { "Fast" } else { "Quiet" },
-        if recomp::zig_exe().is_file() { String::new() } else { format!(" The first build downloads Zig, the C compiler it uses (about {} MB).", recomp::zig_download_mb()) }));
+        if recomp::zig_ready() { String::new() } else { format!(" The first build downloads Zig, the C compiler it uses (about {} MB).", recomp::zig_download_mb()) }));
     let ids: Vec<String> = games.iter().map(|g| g.id.clone()).collect();
     let play_id = play.map(|g| g.id.clone());
     p.items.push(Item::new(if play.is_some() { "Build, then play" } else { "Build now" }, "", true).icon('\u{E896}').info("Esc or B stops a build; it starts over next time.")
@@ -991,9 +992,23 @@ pub fn emu_update_ask_page(e: &emu3ds::Emu3ds, g: &GameEntry, quiet: bool) -> Pa
     let size = emu_info(e.id).1;
     let tag = e.tag.unwrap_or("");
     p.body = Some(format!("A newer nativeMons build of {} is ready: {} (you have {}). It downloads {}. Your saves aren't touched either way.", e.short, tag, e.installed_tag().unwrap_or_else(|| "an older one".into()), size));
-    p.items.push(Item::new("Update, then play", "", true).icon('\u{E896}').info(&format!("Gets the new build, checks it, puts it in place, then starts {}.", g.title)));
-    p.items.push(Item::new("Play without updating", "", true).icon('\u{E768}').info(if quiet { "You won't be asked about this update again. A later one asks again." } else { "You'll be asked again next time." }));
-    p.items.push(Item::new(&format!("Do not remind me of this update: {}", if quiet { "On" } else { "Off" }), "", true).icon('\u{E708}').info(&format!("Turn on, then choose Play without updating, to stop being asked about {}. You can still update from Emu at any time.", tag)));
+    p.items.push(Item::new("Update, then play", "", true).icon('\u{E896}').info(&format!("Gets the new build, checks it, puts it in place, then starts {}.", g.title))
+        .run({ let (id, e) = (g.id.clone(), *e); move |l| {
+            l.pages.pop();
+            let id = id.clone();
+            l.busy(&format!("Updating {}", e.short), move || Ok(emu3ds::install(&e)), move |l, r| {
+                if let Some(x) = r.unwrap_or_else(Some) { l.show_text("Not updated", &format!("{}\n\n{} stays as it was. Press Play again to play with it.", x, e.short)); return; }
+                if let Some(g) = l.game(&id) { l.play_3ds_now(&g, e); }
+            });
+        } }));
+    p.items.push(Item::new("Play without updating", "", true).icon('\u{E768}').info(if quiet { "You won't be asked about this update again. A later one asks again." } else { "You'll be asked again next time." })
+        .run({ let (id, e) = (g.id.clone(), *e); move |l| {
+            if quiet { config::write(&format!("emu-update-skipped-{}.txt", e.id), e.tag.unwrap_or("")); }
+            l.pages.pop();
+            if let Some(g) = l.game(&id) { l.play_3ds_now(&g, e); }
+        } }));
+    p.items.push(Item::new(&format!("Do not remind me of this update: {}", if quiet { "On" } else { "Off" }), "", true).icon('\u{E708}').info(&format!("Turn on, then choose Play without updating, to stop being asked about {}. You can still update from Emu at any time.", tag))
+        .run({ let (id, e) = (g.id.clone(), *e); move |l| l.rebuild_game(&id, true, |_, g| emu_update_ask_page(&e, g, !quiet)) }));
     p
 }
 
@@ -1009,6 +1024,27 @@ pub struct BrowseRequest {
     /// Which pages are this request's (Page.Browse == req), and what Done does ("addfolder", "addrom", "picture:<id>").
     pub id: u32,
     pub done: String,
+    /// A file or folder picker's request: who gets the answer, and its filter groups (the likeliest files first).
+    pub then: Option<PickThen>,
+    pub groups: Vec<String>,
+}
+#[derive(Clone)]
+pub struct PickThen(pub std::rc::Rc<std::cell::RefCell<Option<crate::dialogs::Then>>>);
+impl std::fmt::Debug for PickThen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("PickThen") }
+}
+impl BrowseRequest {
+    /// Where the last folder is remembered: pickers apart from the ROM pages.
+    pub fn last_file(&self) -> &'static str { if self.then.is_some() { "pick-last.txt" } else { "browse-last.txt" } }
+    /// The place of a file in the list (its filter group), None when it isn't shown.
+    fn rank(&self, path: &str) -> Option<usize> {
+        if self.then.is_none() { return self.kinds.contains(&ext_lower(path).as_str()).then_some(0); }
+        let name = file_name(path).to_lowercase();
+        self.groups.iter().position(|g| g.to_lowercase().split(';').any(|p| match p.split_once('*') {
+            Some((a, b)) => name.len() >= a.len() + b.len() && name.starts_with(a) && name.ends_with(b),
+            None => name.ends_with(&format!(".{}", p)),
+        }))
+    }
 }
 pub const ROM_KINDS: [&str; 7] = [".gb", ".gbc", ".gba", ".nds", ".3ds", ".cci", ".zip"];
 
@@ -1024,12 +1060,14 @@ pub fn browse_page(req: &BrowseRequest, dir: Option<&str>) -> Page {
     let mut p = Page::new(&match dir { None => req.title.clone(), Some(d) => folder_name(d) });
     p.fit_body = true;
     p.browse = req.id;
+    let picking = req.then.is_some();
     let open = |to: String| { let r = req.clone(); move |l: &mut crate::launcher::Launcher| l.push(browse_page(&r, Some(&to))) };
     let Some(dir) = dir else {
         p.body = Some(req.hint.clone());
+        if picking { let r = req.clone(); p.on_back = Some(crate::model::Act::new(move |l| l.picked(&r, None))); }
         for (name, path) in nm_core::places::known_folders() {
             if path.is_empty() || !std::path::Path::new(&path).is_dir() { continue; }
-            let icon = match name { "Desktop" => ICO_DESKTOP, "Documents" => ICO_DOCS, "Downloads" => ICO_DOWN, _ => ICO_PICS };
+            let icon = match name { "Desktop" => ICO_DESKTOP, "Documents" => ICO_DOCS, "Downloads" => ICO_DOWN, "Home" => ICO_FOLDER, _ => ICO_PICS };
             let mut it = Item::new(name, "", true).icon(icon).info(&path).run(open(path.clone()));
             it.tile_hint = path.clone();
             p.items.push(it);
@@ -1048,31 +1086,35 @@ pub fn browse_page(req: &BrowseRequest, dir: Option<&str>) -> Page {
     let read = || -> std::io::Result<(Vec<String>, Vec<String>)> {
         let (mut subs, mut files) = (Vec::new(), Vec::new());
         for e in std::fs::read_dir(dir)? {
-            let e = e?;
+            // One that can't be read is left out, not the whole folder.
+            let Ok(e) = e else { continue };
             let path = e.path().to_string_lossy().into_owned();
-            let md = e.metadata()?;
-            if md.is_dir() {
+            let Ok(md) = e.metadata() else { continue };
+            if md.is_dir() || md.is_symlink() && std::path::Path::new(&path).is_dir() {
                 #[cfg(windows)]
-                { use std::os::windows::fs::MetadataExt; if md.file_attributes() & 0x6 != 0 { continue; } }
+                { use std::os::windows::fs::MetadataExt; if md.file_attributes() & if picking { 0x4 } else { 0x6 } != 0 { continue; } }
                 subs.push(path);
-            } else if req.kinds.contains(&ext_lower(&path).as_str()) {
+            } else if req.rank(&path).is_some() {
                 files.push(path);
             }
         }
         let ci = |a: &String, b: &String| a.to_uppercase().cmp(&b.to_uppercase());
         subs.sort_by(ci);
-        files.sort_by(ci);
+        files.sort_by(|a, b| req.rank(a).cmp(&req.rank(b)).then(ci(a, b)));
         Ok((subs, files))
     };
+    // A picker's question stays in sight: the next one may open in this same folder.
+    let place = if picking { format!("{}\n\n{}", req.hint, dir) } else { dir.to_string() };
     let (subs, files) = match read() {
         Ok(v) => v,
-        Err(e) => { p.body = Some(format!("{}\n\nCan't look inside: {}", dir, e)); return p; }
+        Err(e) => { p.body = Some(format!("{}\n\nCan't look inside: {}", place, e)); return p; }
     };
-    p.body = Some(dir.to_string());
+    p.body = Some(place.clone());
     if req.folders {
         let (r, at) = (req.clone(), dir.to_string());
         let mut it = Item::new("Use this folder", "", true).icon(ICO_USE).info(&format!("Every folder inside {} is searched too.", folder_name(dir))).run(move |l| l.browse_finish(&r, vec![at.clone()], &at));
-        it.tile_hint = if files.is_empty() { "No ROMs right here; folders inside are searched too.".into() } else { format!("{}{}, and folders inside are searched too.", files.len(), if files.len() == 1 { " ROM here" } else { " ROMs here" }) };
+        if picking { it.info = dir.to_string(); }
+        it.tile_hint = if picking { String::new() } else if files.is_empty() { "No ROMs right here; folders inside are searched too.".into() } else { format!("{}{}, and folders inside are searched too.", files.len(), if files.len() == 1 { " ROM here" } else { " ROMs here" }) };
         p.items.push(it);
     }
     if req.multi && !req.picked.is_empty() {
@@ -1096,7 +1138,7 @@ pub fn browse_page(req: &BrowseRequest, dir: Option<&str>) -> Page {
         it.info = if req.folders { format!("{}\n\nPick the folder to use every ROM in it.", f) } else { format!("{}{}", f, if size.is_empty() { String::new() } else { format!("\n\n{}", size) }) };
         p.items.push(it);
     }
-    if subs.is_empty() && files.is_empty() { p.body = Some(format!("{}\n\nNothing here to pick.", dir)); }
+    if subs.is_empty() && files.is_empty() && !(picking && req.folders) { p.body = Some(format!("{}\n\nNothing here to pick.", place)); }
     if p.items.len() > 40 { p.jump = 10; }
     p
 }
@@ -1106,4 +1148,17 @@ pub fn import_page(c: &Ctx) -> Page {
     let mut p = Page::new("Import saves");
     for one in crate::import_saves::find_slots(&c.lib.games) { p.items.push(crate::import_saves::save_row(&c.lib.games, &one)); }
     p
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_choice_of_the_emulator_update_question_does_something() {
+        let g = super::GameEntry { id: "x".into(), title: "Pokemon X".into(), ..Default::default() };
+        for quiet in [false, true] {
+            let p = super::emu_update_ask_page(&super::emu3ds::ALL[0], &g, quiet);
+            assert_eq!(p.items.len(), 3);
+            assert!(p.items.iter().all(|i| i.on && i.run.is_some()));
+        }
+    }
 }

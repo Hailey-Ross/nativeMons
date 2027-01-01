@@ -39,11 +39,14 @@ intro again.
 ## Updates
 
 **Updates** checks for new releases when the launcher starts and every 6 hours while it's open. When a new build is
-ready, a banner shows for a few seconds and Settings gets a badge. Nothing downloads until you choose to.
+ready, a banner shows for a few seconds and Settings gets a badge, with the new version named on **Updates**. Nothing downloads until you choose to.
 - **Stable or Dev:** the same page switches between them, and names what you have: a stable build as "version 0.1.0,
   build N", a dev build as "build N, after version 0.1.0".
 - **One checked download** replaces the launcher and every engine together, changing only the files that differ.
   Your saves, ROM copies, wallpapers, Pokédex data, settings and anything in `games\` stay as they are.
+- If RecompLauncher or Quiver installed nativeMons, that program updates it, and the launcher doesn't check.
+- If winget installed it, the launcher runs from a folder of its own (`%LOCALAPPDATA%\Programs\nativeMons`) and updates
+  itself there.
 - A copy built from source shows as a local build, and any release counts as newer until you build again.
 
 ## Discord status
@@ -61,9 +64,8 @@ only one shows. Turn it off in Settings.
   **Resume**, **Pokedex** (when [Pokédex while you play](#pokédex-while-you-play) is on), **Settings** (the button
   layout and Pokédex hints), **Controls** (that game's keys) and **Close game** (asked twice). DS games on Fulldex
   have a menu of their own on that button instead.
-- **Screenshots** opens the folder where nativeplat (F12) puts your screenshots. Infinite Fusion has a screenshot key
-  too (F8), but its folder isn't listed there. Fulldex and
-  Gen1Recomp have no screenshot key, but Windows + Shift + S works in any game.
+- **Screenshots** opens the folders where nativeplat (F12) and Infinite Fusion (F8) put your screenshots, for the ones
+  you have installed. Fulldex and Gen1Recomp have no screenshot key, but Windows + Shift + S works in any game.
 
 ## Button layout
 
@@ -105,8 +107,8 @@ from the launcher. It hatches after 30 minutes of play, can evolve at 3 and 8 ho
 
 Both go only to nativeMons' own submission service, submit.hails.app, and only from published releases: a copy you
 build yourself never sends anything.
-- **Send crash logs:** when nativeMons closes because of a problem, **Ask** (to start) shows the crash log at the next
-  start and asks before sending it, **Always** sends it without asking, and **Never** keeps it. Passwords, tokens and
+- **Send crash logs:** when nativeMons or a game it started crashes, **Ask** (to start) shows the crash log at the next
+  start and asks before sending it, **Always** sends it without asking, and **Never** deletes it unsent. Passwords, tokens and
   keys are taken out first.
 - **Send usage counts** (off to start): once a day, numbers only: games started (in total, and on most engines), minutes played, the
   Pokédex opened, Pokémon moved. No game names, saves or anything about you.

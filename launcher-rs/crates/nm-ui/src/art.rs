@@ -616,7 +616,7 @@ pub fn browse_tint(icon: char) -> Option<Color> {
 /// FileIcon.
 pub fn file_icon(file: &str) -> char {
     let ext = std::path::Path::new(file).extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
-    match ext.as_str() { ".gb" => ICO_GB, ".gbc" => ICO_GBC, ".gba" => ICO_GBA, ".nds" => ICO_NDS, ".3ds" | ".cci" => ICO_3DS, ".zip" => ICO_ZIP, _ => ICO_PIC }
+    match ext.as_str() { ".gb" => ICO_GB, ".gbc" => ICO_GBC, ".gba" => ICO_GBA, ".nds" => ICO_NDS, ".3ds" | ".cci" => ICO_3DS, ".zip" => ICO_ZIP, ".png" | ".jpg" | ".jpeg" | ".bmp" | ".gif" => ICO_PIC, _ => ICO_DOCS }
 }
 
 fn browse_pen(c: Color, w: f32) -> Pen {

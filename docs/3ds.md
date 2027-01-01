@@ -19,7 +19,8 @@ optional fallback, for encrypted dumps or if you'd rather use one.
   with the same rules as the other games). After a move, that slot's save states go to its backups, so loading an
   old one can't undo the move.
 - **Import saves** (in Settings) brings in a 3DS game's save from Azahar, Lime3DS or Citra (and the Azahar and Citra
-  Flatpaks on Linux), backing up the old one first. **Not yet:** exporting 3DS saves.
+  Flatpaks on Linux), backing up the old one first. **Export save** on the game's
+  page saves it as a plain `.sav`.
 - **Randomized runs:** **Randomize** on a game's page makes a randomized run of it, a game of its own with its own
   saves; a randomized dump in your ROM folders becomes a game of its own too (see
   [Nuzlocke and randomized runs](runs.md#randomized-runs)).

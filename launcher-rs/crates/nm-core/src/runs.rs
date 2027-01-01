@@ -155,7 +155,7 @@ impl Run {
         let now_sigs: Vec<String> = mons.iter().map(|m| sig(m, family)).collect();
         let mut news = 0;
         // A read without the boxes can't be compared with one that had them: catches wait for a like read.
-        if let Some(prev) = self.seen.clone().filter(|_| self.seen_boxes == boxes) {
+        if let Some(prev) = self.seen.clone().filter(|s| s.is_empty() || self.seen_boxes == boxes) {
             let mut left = prev.clone();
             let mut added: Vec<&Mon> = Vec::new();
             for (m, s) in mons.iter().zip(&now_sigs) {
@@ -174,7 +174,7 @@ impl Run {
                 news += 1;
             }
         }
-        if self.seen.is_none() || self.seen_boxes == boxes {
+        if self.seen.as_ref().is_none_or(|s| s.is_empty()) || self.seen_boxes == boxes {
             self.seen = Some(now_sigs);
             self.seen_boxes = boxes;
         }
@@ -263,8 +263,10 @@ pub fn load(game_id: &str) -> Option<Run> {
 }
 /// Written to a temporary name, then moved over the old one.
 pub fn save(r: &Run) -> std::io::Result<()> { crate::overlay::write_if_changed(&file(&r.game_id), serde_json::to_string_pretty(&r.to_json()).unwrap_or_default().as_bytes()) }
-/// A run in progress keeps Move Pokemon and save sharing off for its game.
+/// A run in progress keeps Move Pokemon off for its game, and save sharing off for its save (on_save).
 pub fn active(game_id: &str) -> bool { file(game_id).is_file() && load(game_id).is_some_and(|r| r.active()) }
+/// The save in use is the one the run in progress is on.
+pub fn on_save(g: &GameEntry) -> bool { file(&g.id).is_file() && load(&g.id).is_some_and(|r| r.active() && (r.save_set.is_empty() || r.save_set == crate::save_sets::active(g))) }
 /// Starts a new run; a finished one before it is kept beside it as run-<started>.json.
 pub fn start(r: &Run) -> std::io::Result<()> {
     if let Some(old) = load(&r.game_id) {
@@ -339,12 +341,38 @@ pub fn read_save(file: &Path, work: &Path) -> Option<(Vec<Mon>, bool)> {
     Some((mons, had_boxes))
 }
 
+/// The save the run is played on, and whether that's known for sure (None and true: a new game, nothing saved yet).
+/// A GBA game on Gen1Recomp is read from its slot there, not the save Fulldex plays: sharing is off during a run. Asks Gen1Recomp: off the UI thread.
+fn run_save(g: &GameEntry) -> (Option<PathBuf>, bool) {
+    let some = |f: PathBuf| Some(f).filter(|f| f.is_file() && !crate::save_guard::is_blank(f));
+    if crate::saves::exports_slot(g) {
+        let (f, why) = crate::saves::gen1_export(g);
+        return (f.map(PathBuf::from).and_then(some), why.is_none());
+    }
+    match crate::overlay::save_file(g) {
+        Some(f) => (some(f), true),
+        None => (None, g.gen1.is_some() && crate::saves::gen1_slot(g, &format!("active {}", g.gen1.clone().unwrap_or_default())).is_some_and(|s| s.is_empty() || s == "nil")),
+    }
+}
+/// The first look at a run's save: what's in it isn't a catch. In a new game, everything from now on is.
+pub fn baseline(r: &mut Run, g: &GameEntry) {
+    match run_save(g) {
+        (Some(f), _) => { if let Some((mons, boxes)) = read_save(&f, &config::state().join("runs-work")) { r.reconcile(&mons, boxes, &family_of); } }
+        (None, true) => r.seen = Some(Vec::new()),
+        _ => {}
+    }
+}
+/// The run on a save that's being deleted ends with it.
+pub fn end_with_save(game_id: &str, set: &str) -> std::io::Result<()> {
+    match load(game_id).filter(|r| r.active() && r.save_set == set) { Some(mut r) => { r.finish("lost"); save(&r) } None => Ok(()) }
+}
+
 /// After a session: the run's save read and reconciled. Some(note) when there's something for the player.
 pub fn after_play(g: &GameEntry) -> Option<String> {
     let mut r = load(&g.id).filter(|r| r.active())?;
     // Where two engines share a save, sharing is off during the run: only the run's engine's save is its own.
     if r.save_set != crate::save_sets::active(g) || (g.has_both() && !r.engine.is_empty() && r.engine != g.engine()) { return None; }
-    let f = crate::overlay::save_file(g).filter(|f| f.is_file())?;
+    let f = run_save(g).0?;
     let (mons, boxes) = read_save(&f, &config::state().join("runs-work"))?;
     let news = r.reconcile(&mons, boxes, &family_of);
     save(&r).ok()?;
@@ -456,6 +484,18 @@ mod tests {
     }
 
     #[test]
+    fn a_new_games_first_pokemon_are_proposed() {
+        for boxes in [true, false] {
+            let mut r = Run::new("black", "classic", "1", "fulldex");
+            r.seen = Some(Vec::new());
+            let mut r = Run::from_json(&r.to_json()).unwrap();
+            assert_eq!(r.reconcile(&[mon(25, "Pikachu", "", 5, 20, true), mon(16, "Pidgey", "", 3, 15, true)], boxes, &fam), 2);
+            assert_eq!(r.reconcile(&[mon(25, "Pikachu", "", 6, 20, true), mon(16, "Pidgey", "", 3, 15, true)], boxes, &fam), 0);
+            assert_eq!(r.pending.len(), 2);
+        }
+    }
+
+    #[test]
     fn party_only_reads_dont_make_catches_from_the_boxes() {
         let mut r = Run::new("red", "classic", "1", "gen1");
         r.reconcile(&[mon(25, "Pikachu", "", 5, -1, true), mon(16, "Pidgey", "", 3, -1, false)], true, &fam);
@@ -498,6 +538,25 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir_);
     }
 
+    #[test]
+    fn sharing_pauses_only_for_the_runs_own_save() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-run-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let g = GameEntry { id: "emerald".into(), ..Default::default() };
+        assert!(!on_save(&g));
+        let mut r = Run::new("emerald", "classic", "1", "fulldex");
+        save(&r).unwrap();
+        assert!(on_save(&g) && active("emerald"));
+        crate::save_sets::set_active(&g, "2").unwrap();
+        assert!(!on_save(&g) && active("emerald"));
+        // A run that never recorded its save pauses them all.
+        r.save_set.clear();
+        save(&r).unwrap();
+        assert!(on_save(&g));
+        let _ = std::fs::remove_dir_all(&st);
+    }
     #[test]
     fn bridge_rows_read() {
         let rows = "0\t0\tPidgey\tPIDGEY\t3\tRED\t16\tnormal\r\n0\t1\tRattata\tRATTY\t4\tRED\t19\tshiny\nbad line\n";

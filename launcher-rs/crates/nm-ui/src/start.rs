@@ -191,7 +191,7 @@ impl Launcher {
         if let Some(id) = self.jobs.play_direct.clone() {
             match self.game(&id) {
                 Some(g) if g.playable() => { let slot = self.jobs.direct_slot.clone(); self.play_with_slot(&id, slot.as_deref(), Some(crate::model::Act::new(|l| l.request_close()))); return; }
-                _ => { self.show_text(&format!("Can't start {}", id), "That game is not in the list, or its ROM was not found."); if let Some(p) = self.pages.last_mut() { p.on_back = Some(crate::model::Act::new(|l| l.request_close())); } return; }
+                _ => { self.cant_start(&id); if let Some(p) = self.pages.last_mut() { p.on_back = Some(crate::model::Act::new(|l| l.request_close())); } return; }
             }
         }
         if let Some(id) = self.jobs.choose.take() { let slot = self.jobs.direct_slot.clone(); self.request("show", &id, slot.as_deref()); }

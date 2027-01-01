@@ -505,7 +505,8 @@ pub fn run_loop<S: Surface>(l: &mut nm_ui::launcher::Launcher, win: &mut S, plac
             }
         }
         if instance.is_some_and(|i| i.rang()) { if let Some(r) = instance::take_request(&state) { pending = Some(r); } }
-        if !l.starting { if let Some(r) = pending.take() { if !l.job { l.request(&r.what, &r.id, r.slot.as_deref()); } } }
+        // Something being typed isn't thrown away: a second start waits until it's done.
+        if !l.starting && !l.keys_open() { if let Some(r) = pending.take() { if !l.job { l.request(&r.what, &r.id, r.slot.as_deref()); } } }
         // Light mode follows the Settings switch, read every 2 s instead of every tick.
         if light_read.elapsed() >= Duration::from_secs(2) {
             light_read = Instant::now();

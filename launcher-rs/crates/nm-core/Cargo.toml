@@ -6,6 +6,7 @@ publish.workspace = true
 description = "The launcher's logic without a window: config, library, saves, CLI modes (ported from the C# static classes)."
 
 [dependencies]
+crc32fast = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 sha1 = "0.10"
 regex = "1"

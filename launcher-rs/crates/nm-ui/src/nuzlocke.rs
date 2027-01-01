@@ -48,7 +48,7 @@ pub fn nuzlocke_page(_c: &Ctx, g: &GameEntry) -> Page {
     let counts = r.summary().trim_start_matches(&format!("{}, ", r.preset_name())).to_string();
     let mut body = format!("{} run, started {}.\n{}{}.", r.preset_name(), when(r.started), counts[..1].to_uppercase(), &counts[1..]);
     body += &format!("\n\n{}", if r.block { "Blocking is on: Play stays off while a rule break the launcher saw is open." } else { "Advice only: rule breaks are shown, nothing is stopped." });
-    body += "\nMove Pokemon and save sharing are off for this game until the run is finished.";
+    body += "\nUntil the run is finished, Move Pokemon is off for this game and save sharing is off for the run's save.";
     if g.has_both() && !r.engine.is_empty() { body += &format!(" Keep playing with {}: only its save is read.", engine_short(&r.engine, Some(g))); }
     if r.save_set != nm_core::save_sets::active(g) { body += &format!("\n\nThe run is on the save \"{}\", not the one in use. Switch back to it on the Saves page to keep tracking.", nm_core::save_sets::name(g, &r.save_set)); }
     p.body = Some(body);
@@ -203,7 +203,9 @@ pub fn rules_page(g: &GameEntry) -> Page {
 
 pub fn finish_page(g: &GameEntry) -> Page {
     let mut p = themed("Finish the run?", g);
-    p.body = Some(format!("The run is kept in the runs folder. Move Pokemon and save sharing come back for {}.", g.title));
+    let open = runs::load(&g.id).map_or(0, |r| r.pending.len());
+    let left = if open == 0 { String::new() } else { format!("{} from your last session still {} an answer, and won't be in the run's record. Keep going to answer first.\n\n", if open == 1 { "1 catch or death".to_string() } else { format!("{} catches or deaths", open) }, if open == 1 { "needs" } else { "need" }) };
+    p.body = Some(format!("{}The run is kept in the runs folder. Move Pokemon and save sharing come back for {}.", left, g.title));
     for (outcome, label, hint) in [("won", "We won", "Beat the game with the rules kept."), ("lost", "We lost", "A wipe, or you called it.")] {
         let id = g.id.clone();
         p.items.push(Item::new(label, hint, true).icon('\u{E73E}').run(move |l| {
@@ -236,9 +238,7 @@ impl Launcher {
         let id = g.id.clone();
         self.busy("Starting your run", move || {
             let mut r = r;
-            if let Some((mons, boxes)) = nm_core::overlay::save_file(&g).filter(|f| f.is_file()).and_then(|f| runs::read_save(&f, &nm_core::config::state().join("runs-work"))) {
-                r.reconcile(&mons, boxes, &runs::family_of);
-            }
+            runs::baseline(&mut r, &g);
             runs::start(&r).map_err(|e| e.to_string())
         }, move |l, res| {
             if let Err(e) = res { l.show_text("Couldn't start the run", &e); return; }
@@ -257,7 +257,7 @@ impl Launcher {
             let Some(area) = a.filter(|a| !a.trim().is_empty()) else { return };
             let id = id.clone();
             l.ask_text("Add an encounter", "Which Pokemon? (may be left empty)", "", Box::new(move |l, name| {
-                let name = name.unwrap_or_default();
+                let Some(name) = name else { return };
                 let species = nm_core::overlay::species_names().into_iter().find(|(_, n)| nm_core::overlay::name_key(n) == nm_core::overlay::name_key(&name)).map_or(0, |(i, _)| i);
                 let Some(g) = l.game(&id) else { return };
                 l.push(missed_page(&g, &area, &name, species));

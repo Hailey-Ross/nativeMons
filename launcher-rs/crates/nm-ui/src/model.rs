@@ -161,6 +161,8 @@ pub struct Page {
     /// "Press a button": the action it changes, and whether every button was let go since it opened.
     pub capture: Option<String>,
     pub capture_armed: bool,
+    /// The launcher's own keyboard (osk.rs), for typing with a controller.
+    pub keys: Option<crate::osk::Keys>,
 }
 
 /// Page.Gallery and Page.Picture: the results shown as a grid, or the downloaded picture above the buttons.

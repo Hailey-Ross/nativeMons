@@ -14,7 +14,7 @@ param(
   [switch]$Retest, [switch]$List, [switch]$Keep, [switch]$Full, [int]$Jobs = 2,
   [ValidateSet('Idle','BelowNormal','Normal')][string]$Priority = 'Idle',   # what the launchers and games it starts run at
   [string[]]$Only = @(),   # play only these games (ids), on every engine they have
-  [string[]]$Engines = @(),   # play only on these engines (gen1, fulldex, nativeplat, port, recomp, azahar, azaharplus, pc)
+  [string[]]$Engines = @(),   # play only on these engines (gen1, fulldex, nativeplat, eidos, port, recomp, azahar, azaharplus, pc)
   # Optional extras the package doesn't carry, copied in (originals only read): an emulators folder (azahar, azaharplus),
   # a games folder (infinitefusion...), built 3DS libraries (a state\3ds\recomp folder), 3DS saves (<game>.main) and
   # PC game saves (<game>\*.rxdata).
@@ -428,6 +428,49 @@ if (On 'recomp') {
 }
 # ---------- saves ----------
 if (On 'saves') {
+  # A session on one engine, then play on another: the save hand-overs themselves, on copies, with no game started.
+  foreach ($pair in @(@('platinum','nativeplat','Pt'), @('black','eidos','B'))) {
+    $id, $en, $ver = $pair; $mine = Join-Path $saves "$id.sav"; $putBack = "$Work\keep-$id.sav"; $o = "$Work\hand.txt"; $name = "$id, $en then another engine"
+    # This run's own copy of a real save when there is one (put back after), else a made-up one: the bridge makes none for Gen 3 and 4.
+    if (Test-Path -LiteralPath $mine) { Copy-Item -LiteralPath $mine $putBack -Force }
+    if (-not (Test-Path $putBack) -or (IsBlank $mine) -or (Bridge check $mine).Code -ne 0) {
+      if ((Bridge fixture $mine $ver 'intl').Code -ne 0) { T saves "${name}: save hand-overs" 'skip' 'no healthy save of this game to try it with'; if (Test-Path $putBack) { Move-Item -LiteralPath $putBack $mine -Force }; continue }
+    }
+    function Hand([string[]]$verb) { Remove-Item $o -ErrorAction SilentlyContinue; [void](Launcher (@('--saves',$id,$o) + $verb) 180); if (Test-Path $o) { (Get-Content $o -Raw).Split("`n")[0].Trim() } else { 'no result' } }
+    function Kept([string]$hash) { [bool]@(Get-ChildItem "$st\save-backups\$id" -Recurse -Filter *.sav -File -ErrorAction SilentlyContinue | Where-Object { (Sha $_.FullName) -eq $hash }).Count }
+    # As if the player had saved: a byte the game doesn't use, so the save still checks out.
+    function Played([string]$f, [int]$n) { $d = [IO.File]::ReadAllBytes($f); $d[$d.Length - 1] = ($d[$d.Length - 1] + $n) -band 0xFF; [IO.File]::WriteAllBytes($f, $d); Sha $f }
+    $wasParallel = $env:NATIVEMONS_TEST_PARALLEL; $env:NATIVEMONS_TEST_PARALLEL = '1'
+    $a = Sha $mine; $r = Hand 'hand',$en; $slot = if (Test-Path "$o.slot") { (Get-Content "$o.slot" -Raw).Trim() } else { '' }
+    $given = $slot -and (Test-Path -LiteralPath $slot) -and (Sha $slot) -eq $a
+    T saves "${name}: $en is given the shared save" $given $r
+    if ($given) {
+      $b = Played $slot 1; $r = Hand 'take',$en
+      T saves "${name}: what it saved becomes the shared save, the one before is kept" ((Sha $mine) -eq $b -and (Kept $a)) $r
+      [void](Hand 'hand',$en); $c = Played $slot 2; $r = Hand 'before-play'
+      T saves "${name}: after a cut-off session, its save comes in before the next game" ((Sha $mine) -eq $c -and (Kept $b)) $r
+      [void](Hand 'before-play'); T saves "${name}: a second time changes nothing" ((Sha $mine) -eq $c)
+      [void](Hand 'hand',$en); $d = Played $slot 3; $e2 = Played $mine 4; $r = Hand 'before-play'
+      T saves "${name}: a newer shared save stays, and the cut-off one is kept" ((Sha $mine) -eq $e2 -and (Kept $d)) $r
+      [void](Hand 'hand',$en); $x = [IO.File]::ReadAllBytes($slot); for ($i = 0; $i -lt $x.Length; $i += 7) { $x[$i] = $x[$i] -bxor 0x5A }; [IO.File]::WriteAllBytes($slot, $x); $x = Sha $slot; $r = Hand 'take',$en
+      T saves "${name}: a damaged save never goes into use, and is kept" ((Sha $mine) -eq $e2 -and (Kept $x)) $r
+      Remove-Item -LiteralPath $slot -ErrorAction SilentlyContinue
+      # Importing over it: one wrong byte (it still opens, its checksum doesn't match) is refused, a healthy file goes in, and the replaced save can be restored.
+      $in = "$Work\import-$id.sav"; $x = [IO.File]::ReadAllBytes($mine); $x[0x100] = $x[0x100] -bxor 1; [IO.File]::WriteAllBytes($in, $x)
+      $opens = (Bridge info $in).Code -eq 0; $r = Hand 'import-file',$in
+      T saves "${name}: importing a damaged save that still opens is refused" ($opens -and (Sha $mine) -eq $e2 -and $r -match 'failed its check') "opens=$opens $r"
+      Copy-Item -LiteralPath $mine $in -Force; $i2 = Played $in 5; $r = Hand 'import-file',$in
+      T saves "${name}: importing a healthy save replaces it, and keeps the one before" ((Sha $mine) -eq $i2 -and (Kept $e2) -and (Sha $in) -eq $i2) $r
+      $old = @(Get-ChildItem "$st\save-backups\$id" -Filter *.sav -File | Where-Object { (Sha $_.FullName) -eq $e2 })[0]
+      if ($old) { $r = Hand 'restore',$old.FullName } else { $r = 'no backup in the game''s own folder' }
+      T saves "${name}: restoring that backup brings it back" ((Sha $mine) -eq $e2 -and (Kept $i2)) $r
+      Remove-Item -LiteralPath $in -ErrorAction SilentlyContinue
+    }
+    $env:NATIVEMONS_TEST_PARALLEL = $wasParallel
+    Remove-Item -LiteralPath $mine, $o, "$o.slot" -ErrorAction SilentlyContinue
+    Remove-Item "$st\save-sync\$id-$en.txt" -ErrorAction SilentlyContinue
+    if (Test-Path $putBack) { Move-Item -LiteralPath $putBack $mine -Force }
+  }
   $sv = @(Get-ChildItem $saves -Filter *.sav -File -ErrorAction SilentlyContinue)
   if ($sv.Count -eq 0) { T saves 'save tests' 'skip' 'no -SaveFolder' } else {
     $official = @((Get-Content (Join-Path $app 'games.json') -Raw -Encoding UTF8 | ConvertFrom-Json) | ForEach-Object { $_.save } | Where-Object { $_ })
@@ -557,6 +600,7 @@ if (On 'play') {
     if ($m.Groups[1].Value) { $matrix += ,@($id, 'fulldex', $enc) }
     if ($m.Groups[2].Value) { $matrix += ,@($id, 'gen1', $false) }
     if ($m.Groups[3].Value) { $matrix += ,@($id, 'nativeplat', $false) }
+    if ($l -match '\| eidos=[^|\s]') { $matrix += ,@($id, 'eidos', $false) }
     if ($id -eq 'platinum' -and $m.Groups[1].Value) { $matrix += ,@($id, 'port', $false) }
   }
   # PC games the launcher keeps in its games folder.
@@ -579,6 +623,12 @@ if (On 'play') {
   # gets a fresh launcher, closed after its check (user, 2026-11-27), and is handed its game the way a shortcut started
   # while the launcher is open does: --play to a second start in the same state folder, which passes it on and exits. Never one game twice at once: its engines
   # share a save.
+  # eidos only loads a save whose footer names its size, as the game writes it; the bridge's fixture leaves that empty.
+  foreach ($row in @($matrix | Where-Object { $_[1] -eq 'eidos' })) {
+    $f = Join-Path $saves "$($gameInfo[$row[0]].save)"; if (Test-Path -LiteralPath $f) { continue }
+    if ((Bridge fixture $f $(if ($row[0] -eq 'white') { 'W' } else { 'B' }) 'intl').Code -ne 0) { continue }
+    $d = [IO.File]::ReadAllBytes($f); [BitConverter]::GetBytes([uint32]0x23F9C).CopyTo($d, 0x23F90); [IO.File]::WriteAllBytes($f, $d)
+  }
   ClearGames
   $todo = New-Object Collections.ArrayList; foreach ($row in $matrix) { [void]$todo.Add($row) }
   $lanes = New-Object Collections.ArrayList
@@ -610,11 +660,18 @@ if (On 'play') {
   function SaveState([object]$l, [string]$id, [string]$en) {
     $s = @{ Kind = ''; Hash = $null; Files = @{}; Notices = (Notices $l); Hurt = $false }
     if ($en -in 'recomp','azahar','azaharplus') { $s.Kind = '3ds'; $f = "$($l.Dir)\state\3ds\saves\$id\data\main"; if (Test-Path -LiteralPath $f) { $s.Hash = Sha $f } }
+    elseif ($en -eq 'eidos') { $s.Kind = 'eidos'; $f = Join-Path $saves "$($gameInfo[$id].save)"; if (Test-Path -LiteralPath $f) { $s.Hash = Sha $f; $s.Bytes = [IO.File]::ReadAllBytes($f); $s.File = $f } }
     elseif ($en -eq 'pc') { $s.Kind = 'pc'; Get-ChildItem "$($l.Dir)\state\saves\$id" -Filter *.rxdata -File -ErrorAction SilentlyContinue | ForEach-Object { $s.Files[$_.Name] = Sha $_.FullName } }
     $s
   }
   # While the game runs, its emulator's copy of the save is damaged, as a bad write would: it must never come back into use.
   function HurtCopy([object]$l) {
+    # eidos: its slot gets a save that differs in the unused last byte, as if the player had saved. It must come back into use.
+    if ($l.Before.Kind -eq 'eidos' -and $l.Before.Hash) {
+      $f = Join-Path $app "engines\eidos\userdata\profiles\$($gameInfo[$l.Id].eidos)\saves\pokeblack.sav"; if (-not (Test-Path -LiteralPath $f)) { return }
+      $l.Before.Same = (Sha $f) -eq $l.Before.Hash
+      $d = [IO.File]::ReadAllBytes($f); $d[$d.Length - 1] = $d[$d.Length - 1] -bxor 1; [IO.File]::WriteAllBytes($f, $d); $l.Before.New = Sha $f; return
+    }
     if ($l.Before.Kind -ne '3ds' -or -not $l.Before.Hash) { return }
     $f = EmuCopy $l $l.Id $l.En; if (-not $f -or -not (Test-Path -LiteralPath $f)) { return }
     $d = [IO.File]::ReadAllBytes($f); for ($i = 0x100; $i -lt 0x1100; $i++) { $d[$i] = $d[$i] -bxor 0x5A }; [IO.File]::WriteAllBytes($f, $d); $l.Before.Hurt = $true
@@ -640,6 +697,14 @@ if (On 'play') {
       $session = "$($l.Dir)\state\3ds\emu\$e\nativemons-session.txt"; $link = if ($l.En -eq 'recomp') { $null } else { Join-Path $app "emulators\$($l.En)\user" }
       $linked = $link -and (Test-Path -LiteralPath $link)
       [void]$out.Add(@("${name}: backed up before play, hand-off cleaned up", (@($files | Where-Object { $_ -like '*before-play*' }).Count -gt 0 -and -not (Test-Path -LiteralPath $session) -and -not $linked), "session marker $(if (Test-Path -LiteralPath $session) { 'left' } else { 'gone' }), link $(if ($linked) { 'left' } else { 'gone' })"))
+    } elseif ($b.Kind -eq 'eidos') {
+      if (-not $b.Hash) { [void]$out.Add(@("${name}: shared save test", 'skip', 'no save for this game')); return }
+      if (-not $b.New) { [void]$out.Add(@("${name}: eidos kept the save it was given", $false, 'its slot was empty while it ran')); return }
+      $now = Sha $b.File; $old = @(Get-ChildItem $bk -Recurse -File -Filter '*before-*' -ErrorAction SilentlyContinue | Where-Object { (Sha $_.FullName) -eq $b.Hash })
+      [void]$out.Add(@("${name}: it was given the shared save", $b.Same, ''))
+      [void]$out.Add(@("${name}: what it saved is the shared save now", ($now -eq $b.New), ''))
+      [void]$out.Add(@("${name}: the save from before is in the backups", ($old.Count -gt 0), "$($old.Count) found"))
+      [IO.File]::WriteAllBytes($b.File, $b.Bytes)
     } elseif ($b.Kind -eq 'pc' -and $b.Files.Count) {
       $copied = @(Get-ChildItem $bk -Recurse -Filter *.rxdata -File -ErrorAction SilentlyContinue | ForEach-Object Name | Select-Object -Unique)
       [void]$out.Add(@("${name}: its saves were backed up before the session", (@($b.Files.Keys | Where-Object { $copied -notcontains $_ }).Count -eq 0), "$($copied.Count) of $($b.Files.Count)"))
@@ -671,7 +736,7 @@ if (On 'play') {
       $l.Before = SaveState $l $id $en; $l.Note = ''
       $hand = Spawn "--play $id" $l.Dir; [void]$hand.WaitForExit(20000)
       $l.Busy = $true; $l.Id = $id; $l.En = $en; $l.Name = $name; $l.T = Get-Date; $l.Took = 0; $l.Title = ''; $l.Picture = 0; $l.Steady = $null; $l.Game = $null; $l.Shot = $null; $l.Closing = $null
-      $l.Limit = if ($en -eq 'gen1') { 420 } elseif ($en -in 'port','recomp','azahar','azaharplus','pc') { 240 } else { 120 }
+      $l.Limit = if ($en -in 'gen1','eidos') { 420 } elseif ($en -in 'port','recomp','azahar','azaharplus','pc') { 240 } else { 120 }
     }
     Start-Sleep -Milliseconds 500
     # Each lane's own processes: everything started from its launcher, even after a parent has gone.

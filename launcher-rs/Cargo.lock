@@ -860,6 +860,7 @@ name = "nm-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "crc32fast",
  "libc",
  "p256",
  "rand_core",

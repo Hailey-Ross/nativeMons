@@ -544,6 +544,7 @@ enum Msg { Save(Option<PathBuf>), Read(Option<(ov::SaveRead, Option<nm_core::sav
 /// The overlay of one game session.
 pub struct Run {
     game_id: String,
+    game: nm_core::game_entry::GameEntry,
     theme: Theme,
     started: Instant,
     pub data: Data,
@@ -576,7 +577,7 @@ impl Launcher {
             let gg = g.clone();
             std::thread::spawn(move || { let _ = names(); let _ = tx.send(Msg::Save(ov::live_save_file(&gg))); });
             let data = Data { game: g.title.clone(), game_id: g.id.clone(), console: g.console.clone().unwrap_or_default(), playing: true, ..Data::default() };
-            self.jobs.overlay.run = Some(Run { game_id: g.id.clone(), theme: crate::pages::theme_of(&g), started: Instant::now(), data, save: None, seen: None, rx: Some(rx), checked: None, written: String::new(), arrived: 0, waiting: false });
+            self.jobs.overlay.run = Some(Run { game_id: g.id.clone(), game: g.clone(), theme: crate::pages::theme_of(&g), started: Instant::now(), data, save: None, seen: None, rx: Some(rx), checked: None, written: String::new(), arrived: 0, waiting: false });
         }
         let Some(r) = self.jobs.overlay.run.as_mut() else { return };
         if let Some(rx) = r.rx.as_ref() {
@@ -598,7 +599,8 @@ impl Launcher {
                 if let Some(now) = now.filter(|n| Some(*n) != r.seen && settled(SystemTime::now(), n.0)) {
                     r.seen = Some(now);
                     let (tx, rx) = std::sync::mpsc::channel();
-                    std::thread::spawn(move || { let _ = names(); let _ = tx.send(Msg::Read(ov::read_save(&f, &ov::work_folder()))); });
+                    let g = r.game.clone();
+                    std::thread::spawn(move || { let _ = names(); let _ = tx.send(Msg::Read(ov::read_live(&g, &f, &ov::work_folder()))); });
                     r.rx = Some(rx);
                 }
             }

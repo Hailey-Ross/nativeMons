@@ -254,6 +254,10 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
         "import" => push.push(import_page(c)),
         "browse" => push.push(browse_page(&BrowseRequest { title: "Choose your ROM folder".into(), folders: true, kinds: ROM_KINDS.to_vec(), hint: "Open the folder that holds your ROMs, then choose Use this folder.".into(), ..Default::default() }, None)),
         "browsedir" => { if let Some(d) = &preview_id { push.push(browse_page(&BrowseRequest { title: "Choose your ROM folder".into(), folders: true, kinds: ROM_KINDS.to_vec(), ..Default::default() }, Some(d))); } }
+        "pickfile" => {
+            let r = crate::dialogs::pick_request("Choose a file", "Choose a save", Some("Cartridge save (*.sav;*.dsv;*.srm)|*.sav;*.dsv;*.srm|All files (*.*)|*.*"), Box::new(|_, _| {}));
+            push.push(browse_page(&r, preview_id.as_deref()));
+        }
         "browsefiles" => {
             if let Some(d) = &preview_id {
                 let mut rq = BrowseRequest { title: "Choose ROMs".into(), multi: true, kinds: ROM_KINDS.to_vec(), ..Default::default() };
@@ -293,6 +297,8 @@ pub(crate) fn setup(screen: &str, w: i32, h: i32, host: Host, anim_t0: Option<f3
             l.progress = 0.62;
             l.log = vec!["Reading the ROM".into(), "Decoding maps".into(), "Decoding Pokemon graphics".into()];
         }
+        "keyboard" => push.push(crate::osk::keys_page("New save", "Name for the new save:", "", Box::new(|_, _| {}))),
+        "keyboardname" => push.push(crate::osk::keys_page("Rename", "Name for this game:", "Pokemon FireRed Rocket Edition", Box::new(|_, _| {}))),
         "screenshots" => push.push(screenshots_page(c)),
         "folder-added" => {
             let first = nm_core::config::rom_folders().first().cloned().unwrap_or_default();

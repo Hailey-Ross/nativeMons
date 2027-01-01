@@ -60,7 +60,10 @@ mod sdl {
 #[cfg(feature = "sdl")]
 pub use sdl::show;
 
-/// AskText: a modal box titled `title` with `prompt`, a one-line box holding `start` (at most 40 characters), OK and
+/// A download link is longer than any name.
+fn limit(prompt: &str) -> usize { if prompt.contains("https://") { 500 } else { 40 } }
+
+/// AskText: a modal box titled `title` with `prompt`, a one-line box holding `start` (at most 40 characters, a link 500), OK and
 /// Cancel; Enter is OK, Escape is Cancel. None when canceled.
 #[cfg(windows)]
 pub fn ask_text(parent: isize, title: &str, prompt: &str, start: &str) -> Option<String> {
@@ -106,7 +109,7 @@ pub fn ask_text(parent: isize, title: &str, prompt: &str, start: &str) -> Option
         };
         make("STATIC", prompt, 0, 0, 0, (12, 12, 316, 23));
         let edit = make("EDIT", start, (ES_AUTOHSCROLL as u32) | WS_TABSTOP, WS_EX_CLIENTEDGE, 3, (12, 36, 316, 20));
-        SendMessageW(edit, 0x00C5, 40, 0); // EM_LIMITTEXT
+        SendMessageW(edit, 0x00C5, limit(prompt), 0); // EM_LIMITTEXT
         make("BUTTON", "OK", (BS_DEFPUSHBUTTON as u32) | WS_TABSTOP, 0, 1, (172, 72, 75, 23));
         make("BUTTON", "Cancel", (BS_PUSHBUTTON as u32) | WS_TABSTOP, 0, 2, (253, 72, 75, 23));
         *RESULT.lock().unwrap() = None;
@@ -119,7 +122,7 @@ pub fn ask_text(parent: isize, title: &str, prompt: &str, start: &str) -> Option
             if IsDialogMessageW(dlg, &msg) == 0 { TranslateMessage(&msg); DispatchMessageW(&msg); }
         }
         let ok = *RESULT.lock().unwrap() == Some(1);
-        let mut buf = [0u16; 64];
+        let mut buf = vec![0u16; GetWindowTextLengthW(edit).max(0) as usize + 1];
         let n = GetWindowTextW(edit, buf.as_mut_ptr(), buf.len() as i32);
         EnableWindow(parent, 1);
         DestroyWindow(dlg);
@@ -127,12 +130,13 @@ pub fn ask_text(parent: isize, title: &str, prompt: &str, start: &str) -> Option
         if ok { Some(String::from_utf16_lossy(&buf[..n.max(0) as usize])) } else { None }
     }
 }
-/// Linux: zenity's entry box when it's there (the Deck's code-drawn prompt is a later screen).
+/// Linux: zenity's entry box, or KDE's kdialog where there's no zenity (the Deck's code-drawn prompt is a later screen).
 #[cfg(unix)]
 pub fn ask_text(_parent: isize, title: &str, prompt: &str, start: &str) -> Option<String> {
-    let out = std::process::Command::new("zenity").args(["--entry", "--title", title, "--text", prompt, "--entry-text", start]).output().ok()?;
+    let run = |program: &str, args: &[&str]| std::process::Command::new(program).args(args).output().ok();
+    let out = run("zenity", &["--entry", "--title", title, "--text", prompt, "--entry-text", start]).or_else(|| run("kdialog", &["--title", title, "--inputbox", prompt, start]))?;
     if !out.status.success() { return None; }
-    Some(String::from_utf8_lossy(&out.stdout).trim_end_matches('\n').chars().take(40).collect())
+    Some(String::from_utf8_lossy(&out.stdout).trim_end_matches('\n').chars().take(limit(prompt)).collect())
 }
 
 #[cfg(test)]

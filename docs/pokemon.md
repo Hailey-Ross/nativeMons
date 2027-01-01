@@ -82,11 +82,12 @@ flagged as not legal, and its form, ball and origin may change. Its original dat
 Pokémon returns to its own generation. This part is experimental: try a moved Pokémon in battle before relying on it.
 
 **Open in PKHeX** and **Open in OpenHome** on a game's page open its save in your own copy of either.
+For a game on Gen1Recomp it's an exported copy: when you're done, choose **Bring back the edited save** on the same page.
 
 ## Pokémon pictures
 
 Pictures come from [pogo.hails.app](https://pogo.hails.app) ([hailsDotGO](https://github.com/Hailey-Ross/hailsDotGO))
 and are kept in `state\sprite-cache`, refreshed after 30 days. The launcher fetches a Pokémon along with its whole
-evolution line, and works fine without them. **Settings > Download Pokedex** fetches every picture (Generations 1
-to 5, normal and shiny) and every entry at once, for offline play. Run it again any time: it only fetches what's
+evolution line, and works fine without them. **Settings > Download Pokedex** fetches every picture (all
+1,025 Pokémon, normal and shiny) and every entry at once, for offline play. Run it again any time: it only fetches what's
 missing.

@@ -4,6 +4,7 @@
 [![Bleeding Edge](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/bleeding-edge.yml?branch=dev&label=Bleeding%20Edge&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/tag/bleeding-edge)
 [![Release](https://img.shields.io/github/actions/workflow/status/Hailey-Ross/nativeMons/release.yml?branch=main&label=Release&style=for-the-badge)](https://github.com/Hailey-Ross/nativeMons/releases/latest)
 <a href="https://quiverlauncher.com/apps/nativemons"><img src="https://cdn.quiverlauncher.com/v1/badges/nativemons/status.svg" alt="Quiver Launcher status" height="28"></a>
+[![winget](https://img.shields.io/winget/v/HaileyRoss.nativeMons?style=for-the-badge&label=winget)](#install-with-winget)
 
 > [!NOTE]
 > **The launcher is now written in Rust.** It came to everyone in 0.0.9 through the normal update: nothing to
@@ -12,7 +13,7 @@
 
 **nativeMons** lets you play every Pokémon generation, from Red to Ultra Moon, as native PC games. Pick a game from
 one menu with a controller, keyboard or mouse, and it starts on its own engine. It runs on Windows, with early support
-for [Linux and the Steam Deck](docs/linux.md).
+for [Linux and the Steam Deck](docs/linux.md). On Windows, it's also [available in winget](#install-with-winget).
 
 - **Native ports, not emulation.** Each game runs on a PC port of it. Most engines are forks that keep pulling their
   upstream updates; eidos is its project's own release.
@@ -84,16 +85,38 @@ The first engine listed is the default; a game's page switches it to another.
      has no paid signing certificate, so Windows doesn't know it yet.
 4. **Add your games.** Choose **Add a folder** and pick the folder your ROMs are in, or drag that folder onto the
    window. You can add more later under **ROMs**.
-   - It finds Game Boy, Game Boy Color, GBA and DS games (`.gb`, `.gbc`, `.gba`, `.nds`, or a `.zip` of them) and
-     3DS games (`.3ds`, `.cci`). File names don't matter: it reads each ROM to tell which game it is.
+   - It finds Game Boy, Game Boy Color, GBA and DS games (`.gb`, `.gbc`, `.gba`, `.nds`) and 3DS games (`.3ds`,
+     `.cci`), in English except on 3DS. A zipped ROM in the folder isn't found: drag that `.zip` onto the window. File
+     names don't matter: it reads each ROM to tell which game it is.
    - 3DS games set themselves up: the launcher asks once, then builds each one in the background while you use it.
 5. **Give it a minute the first time** while it gets your games ready. After that it opens in about a second.
 6. **Play.** Choose **Games**, pick a game, and press **Play**.
+
+### Install with winget
+
+nativeMons is in winget, the package manager that comes with Windows 11 and current Windows 10. In Terminal:
+
+```
+winget install HaileyRoss.nativeMons
+```
+
+Then open a new Terminal window, type `nativemons` to start it, and carry on from step 4 above. winget can be a release
+behind the download on this page.
+
+winget deletes a program's whole folder when it updates or uninstalls it. So from 0.1.0e, the launcher sets itself up in
+`%LOCALAPPDATA%\Programs\nativeMons` the first time you start it. Your saves stay there, and it updates itself. To remove
+nativeMons completely, uninstall it in winget and delete that folder too.
+
+> [!WARNING]
+> **If winget gave you 0.1.0c, don't run `winget upgrade` or `winget uninstall` on it yet:** they delete your saves with
+> it. First copy the `nativeMons` folder out of `%LOCALAPPDATA%\Microsoft\WinGet\Packages\HaileyRoss.nativeMons_...`, and
+> play from that copy. `winget upgrade --all` counts too.
 
 **Saves from another emulator?** **Settings > Import saves** brings them in and leaves the originals as they are.
 
 **A DS game that won't start?** Some DS ROMs need a small fix first (their secure area decrypted), and the launcher
 offers it when it finds one. The fix is built into the launcher, so nothing else needs installing.
+The first time, it downloads DeSmuME to read the key table the fix needs from it.
 
 ## Guides
 

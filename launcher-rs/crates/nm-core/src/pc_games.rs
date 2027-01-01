@@ -173,15 +173,17 @@ fn rxdata(dir: &Path) -> Vec<PathBuf> {
     v.sort();
     v
 }
-/// BringSaves: saves already in the game's usual folder are copied in; the originals stay.
-fn bring_saves(g: &GameEntry) -> std::io::Result<Option<String>> {
+/// BringSaves: saves already in the game's usual folder are copied in; the originals stay. `played`: the player was
+/// playing that installation, so its saves go over older ones here, which are backed up first.
+fn bring_saves(g: &GameEntry, played: bool) -> std::io::Result<Option<String>> {
     let (from, to) = (game_save_dir(g), save_dir(g));
     std::fs::create_dir_all(&to)?;
-    if !from.is_dir() || !rxdata(&to).is_empty() { return Ok(None); }
     let files = rxdata(&from);
+    if files.is_empty() || (!played && !rxdata(&to).is_empty()) { return Ok(None); }
+    crate::play_prep::pc_backup(g)?;
     for f in &files { std::fs::copy(f, to.join(f.file_name().unwrap()))?; }
     let n = files.len();
-    Ok(if n == 0 { None } else { Some(format!("{} copied in from {}; the originals are still there.", if n == 1 { "1 save was".to_string() } else { format!("{} saves were", n) }, from.display())) })
+    Ok(Some(format!("{} copied in from {}; the originals are still there.", if n == 1 { "1 save was".to_string() } else { format!("{} saves were", n) }, from.display())))
 }
 /// Install: from GitHub (source None), a .zip or a folder, into <own>.installing, which replaces the old copy only once
 /// complete. (problem, what happened to the saves: PcGames.Saved). `report` gets each step and the share done (-1).
@@ -258,11 +260,20 @@ fn install_into(g: &GameEntry, pf: &Profile, source: Option<&str>, target: &str,
     }
     if !work.join(pf.exe).is_file() { return fail(format!("{} didn't arrive, so nothing was changed.", pf.exe)); }
     report("Finishing", 1.0);
-    if Path::new(target).is_dir() { remove(Path::new(target)).map_err(e)?; }
-    std::fs::rename(work, target).map_err(e)?;
+    // The old copy goes only once the new one is in its place.
+    let old = PathBuf::from(format!("{}.old", target));
+    if old.is_dir() { remove(&old).map_err(e)?; }
+    let had = Path::new(target).is_dir();
+    if had { std::fs::rename(target, &old).map_err(e)?; }
+    if let Err(x) = std::fs::rename(work, target) {
+        if had { let _ = std::fs::rename(&old, target); }
+        return Err(e(x));
+    }
+    if had { let _ = remove(&old); }
+    let played = is_existing(g);
     // From now on the launcher's copy is the one played, with its saves in the launcher's folder.
     forget(g);
-    Ok((None, bring_saves(g).map_err(e)?))
+    Ok((None, bring_saves(g, played).map_err(e)?))
 }
 /// Update: a shallow fetch and hard reset, as the game's own updater does. Only the launcher's own copy.
 pub fn update(g: &GameEntry, line: &mut dyn FnMut(&str)) -> Option<String> {
@@ -276,4 +287,33 @@ pub fn update(g: &GameEntry, line: &mut dyn FnMut(&str)) -> Option<String> {
     if run_git(&format!("fetch --depth=1 --progress origin {}", pf.branch), Some(&dir), line).unwrap_or(-1) != 0 { return Some("Couldn't reach the game's GitHub. Nothing was changed.".into()); }
     if run_git(&format!("reset --hard origin/{}", pf.branch), Some(&dir), line).unwrap_or(-1) != 0 { return Some("The update didn't apply cleanly. Install it again to repair it.".into()); }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn importing_the_installation_you_play_brings_its_newer_saves() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-fusion-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        std::env::set_var("NATIVEMONS_TEST_PC_SAVES", st.join("roaming"));
+        let g = GameEntry { id: "infinitefusion".into(), pc: Some("infinitefusion".into()), ..Default::default() };
+        let (from, to) = (game_save_dir(&g), save_dir(&g));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(from.join("File A.rxdata"), b"newer").unwrap();
+        std::fs::write(to.join("File A.rxdata"), b"older").unwrap();
+        // Another installation's saves never replace the ones in use here.
+        assert_eq!(bring_saves(&g, false).unwrap(), None);
+        assert_eq!(std::fs::read(to.join("File A.rxdata")).unwrap(), b"older");
+        assert!(bring_saves(&g, true).unwrap().is_some());
+        assert_eq!(std::fs::read(to.join("File A.rxdata")).unwrap(), b"newer");
+        assert_eq!(std::fs::read(from.join("File A.rxdata")).unwrap(), b"newer");
+        let kept = crate::library::files_under(&st.join("save-backups").to_string_lossy());
+        assert!(kept.iter().any(|f| std::fs::read(f).unwrap() == b"older"));
+        std::env::remove_var("NATIVEMONS_TEST_PC_SAVES");
+        let _ = std::fs::remove_dir_all(&st);
+    }
 }

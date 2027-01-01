@@ -53,8 +53,13 @@ pub mod wallpaper {
     pub fn set(id: &str, file: &str) -> Option<String> {
         if load_picture(Path::new(file)).is_none() { return Some("That file isn't a picture nativeMons can show. PNG, JPG, BMP and GIF work.".into()); }
         let ext = Path::new(file).extension().map(|x| format!(".{}", x.to_string_lossy().to_lowercase())).unwrap_or_default();
-        remove(id);
-        let r = std::fs::create_dir_all(dir()).and_then(|_| std::fs::copy(file, dir().join(format!("{}{}", id, ext))));
+        // The one in use goes only once the new one is here.
+        let part = dir().join(format!("{}.part", id));
+        let r = std::fs::create_dir_all(dir()).and_then(|_| std::fs::copy(file, &part)).and_then(|_| {
+            remove(id);
+            std::fs::rename(&part, dir().join(format!("{}{}", id, ext)))
+        });
+        if r.is_err() { let _ = std::fs::remove_file(&part); }
         r.err().map(|e| format!("Couldn't keep a copy of it: {}", e))
     }
     pub fn remove(id: &str) {
@@ -368,8 +373,9 @@ impl Launcher {
     pub fn get_all_sprites(&mut self) {
         if self.note_flow("GetAllSprites") { return; }
         self.busy_reporting("Downloading the Pokedex", |report| {
-            let summary = crate::sprites::get_all(&mut |done, total, _, _| { report("", done as f32 / total as f32); });
-            let dex = crate::dex::get_all_infos(crate::sprites::MAX_DEX, &mut |done, total, _, _| { report("", done as f32 / total as f32); });
+            let summary = crate::sprites::get_all(&mut |done, total, _, _| { report(&if done % 25 == 0 || done == total { format!("{} of {} pictures checked", done, total) } else { String::new() }, done as f32 / total as f32); });
+            report("Pictures done. Now the Pokedex entries.", 0.0);
+            let dex = crate::dex::get_all_infos(crate::sprites::MAX_DEX, &mut |done, total, _, _| { report(&if done % 25 == 0 || done == total { format!("{} of {} entries", done, total) } else { String::new() }, done as f32 / total as f32); });
             Ok((summary, dex))
         }, |l, r| {
             match r {

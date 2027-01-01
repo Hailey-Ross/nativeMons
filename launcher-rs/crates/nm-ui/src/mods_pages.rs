@@ -145,9 +145,9 @@ impl crate::launcher::Launcher {
     }
         /// DepPage's install(what, work): on a Busy card, then back to the list, read again (this one done, and anything
     /// it asks for in turn).
-    pub fn dep_install(&mut self, gid: &str, what: &str, work: impl FnOnce() -> Result<String, String> + Send + 'static) {
+    pub fn dep_install(&mut self, gid: &str, what: &str, work: impl FnOnce(&mut dyn FnMut(f32)) -> Result<String, String> + Send + 'static) {
         let gid = gid.to_string();
-        self.busy_reporting(&format!("Installing {}", what), move |_| work(), move |l, r| {
+        self.busy_reporting(&format!("Installing {}", what), move |report| work(&mut |at| report("", at)), move |l, r| {
             while !l.pages.is_empty() && l.pages.last().unwrap().title != "Needs other mods" { l.pages.pop(); }
             if !l.pages.is_empty() { l.pages.pop(); }
             let result = match r { Ok(x) => x, Err(e) => e };
@@ -307,7 +307,7 @@ pub fn mod_entry_page(g: &GameEntry, m: &Entry, installed: &[(String, String)]) 
         // ModIndex.Install notes a replay instead of downloading (unless NATIVEMONS_TEST_FLOWS runs it).
         let noted = l.note_flow("InstallFromIndex");
         let (e, gid) = (entry.clone(), gid.clone());
-        l.busy_reporting(&format!("Installing {}", e.title), move |_| Ok(if noted { "a replay".to_string() } else { mod_index::install(&e) }), move |l, r| {
+        l.busy_reporting(&format!("Installing {}", e.title), move |report| Ok(if noted { "a replay".to_string() } else { mod_index::install(&e, &mut |at| report("", at)) }), move |l, r| {
             let msg = match r { Ok(m) => m, Err(x) => x };
             l.after_mod_install(&gid, &msg);
         });
@@ -376,9 +376,9 @@ pub fn dep_page(g: &GameEntry, d: &Dep, index: &[Entry]) -> Page {
         let (gid, e) = (g.id.clone(), l.clone());
         p.items.push(hint(Item::new("From the mod index", "", true).icon('\u{E721}').info("The release the Gen1Recomp community mod index lists for it.").run(move |l| {
             // ModIndex.Install notes a replay instead of downloading (unless NATIVEMONS_TEST_FLOWS runs it).
-            if l.note_flow("InstallFromIndex") { let (gid, t) = (gid.clone(), e.title.clone()); l.dep_install(&gid, &t, move || Ok("a replay".to_string())); return; }
+            if l.note_flow("InstallFromIndex") { let (gid, t) = (gid.clone(), e.title.clone()); l.dep_install(&gid, &t, move |_| Ok("a replay".to_string())); return; }
             let e = e.clone();
-            l.dep_install(&gid, &e.title.clone(), move || Ok(mod_index::install(&e)));
+            l.dep_install(&gid, &e.title.clone(), move |p| Ok(mod_index::install(&e, p)));
         }),
             &format!("{}, version {} by {}", l.title, l.version.clone().unwrap_or_default(), l.author.clone().unwrap_or_default())));
     }
@@ -386,9 +386,9 @@ pub fn dep_page(g: &GameEntry, d: &Dep, index: &[Entry]) -> Page {
         let (gid, id, gh) = (g.id.clone(), d.id.clone(), d.github.clone());
         p.items.push(hint(Item::new("From its GitHub releases", "", true).icon('\u{E774}').info(&format!("The newest release there with a .zip, as {} names it.", d.mod_name)).run(move |l| {
             let (id2, gh) = (id.clone(), gh.clone());
-            l.dep_install(&gid, &id, move || Ok(match mod_index::github_zip(&gh, &id2)? {
+            l.dep_install(&gid, &id, move |p| Ok(match mod_index::github_zip(&gh, &id2)? {
                 None => format!("{} has no release with a .zip to install.", gh),
-                Some((url, _, version)) => mod_index::install_from(Some(&url), &id2, &format!("{} {}", id2, version)),
+                Some((url, _, version)) => mod_index::install_from(Some(&url), &id2, &format!("{} {}", id2, version), p),
             }));
         }), &format!("github.com/{}", d.github)));
     }
@@ -398,7 +398,7 @@ pub fn dep_page(g: &GameEntry, d: &Dep, index: &[Entry]) -> Page {
         l.pick_file(&format!("Choose the .zip for {}", id), "Mod archive (*.zip)|*.zip", Box::new(move |l, zip| {
             let Some(zip) = zip else { return };
             let id2 = id.clone();
-            l.dep_install(&gid, &id, move || Ok(mods::extract_mod(&zip, Some(&id2)).unwrap_or_else(|e| format!("Could not install it: {}", e))));
+            l.dep_install(&gid, &id, move |_| Ok(mods::extract_mod(&zip, Some(&id2)).unwrap_or_else(|e| format!("Could not install it: {}", e))));
         }));
     }), "One you already downloaded"));
     let (gid, id) = (g.id.clone(), d.id.clone());
@@ -407,7 +407,7 @@ pub fn dep_page(g: &GameEntry, d: &Dep, index: &[Entry]) -> Page {
         l.ask_text("Download link", &format!("Link to the .zip of {} (https://):", id), "", Box::new(move |l, url| {
             let Some(url) = url.filter(|u| !u.trim().is_empty()) else { return };
             let (url, id2) = (url.trim().to_string(), id.clone());
-            l.dep_install(&gid, &id, move || Ok(mod_index::install_from(Some(&url), &id2, &id2)));
+            l.dep_install(&gid, &id, move |p| Ok(mod_index::install_from(Some(&url), &id2, &id2, p)));
         }));
     }), "A link to its .zip"));
     if !d.required {

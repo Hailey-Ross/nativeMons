@@ -249,6 +249,18 @@ fn create_gba(base: &GameEntry, opts: &Options, seed: u64) -> Result<Variant, St
 
 /// Deletes a ROM-file run: its save and parked saves go to its backups first, then its cartridge, any copy Fulldex
 /// made of it, and its folder.
+/// Its other saves go to its backups, and its Nuzlocke run ends: a new run of the same seed starts clean.
+fn drop_saves_and_run(g: &GameEntry) -> Result<(), String> {
+    let io = |e: std::io::Error| e.to_string();
+    let sets = crate::save_sets::root(g);
+    if sets.is_dir() {
+        let to = crate::save_guard::backup_folder(g).join(format!("deleted-run-saves-{}", crate::save_guard::now("yyyyMMdd-HHmmss")));
+        crate::ctr3ds_saves::copy_dir(&sets, &to).map_err(io)?;
+        std::fs::remove_dir_all(&sets).map_err(io)?;
+    }
+    if let Some(mut r) = crate::runs::load(&g.id).filter(|r| r.active()) { r.finish("lost"); crate::runs::save(&r).map_err(io)?; }
+    Ok(())
+}
 fn remove_rom_variant(g: &GameEntry, v: &Variant) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
     let master = crate::saves::master_of(g);
@@ -256,12 +268,7 @@ fn remove_rom_variant(g: &GameEntry, v: &Variant) -> Result<(), String> {
         crate::save_guard::backup(g, Some(&master), "deleted-run").map_err(io)?;
         std::fs::remove_file(&master).map_err(io)?;
     }
-    let sets = crate::save_sets::root(g);
-    if sets.is_dir() {
-        let to = crate::save_guard::backup_folder(g).join(format!("deleted-run-saves-{}", crate::save_guard::now("yyyyMMdd-HHmmss")));
-        crate::ctr3ds_saves::copy_dir(&sets, &to).map_err(io)?;
-        std::fs::remove_dir_all(&sets).map_err(io)?;
-    }
+    drop_saves_and_run(g)?;
     let copy = config::fulldex_dir().join("roms").join(&v.rom);
     if copy.is_file() && crate::library::sha1_of(&copy.to_string_lossy()).ok().as_deref() == Some(v.rom_sha1.as_str()) { std::fs::remove_file(&copy).map_err(io)?; }
     let d = dir(&g.id);
@@ -310,6 +317,7 @@ pub fn delete(g: &GameEntry) -> Result<(), String> {
         crate::ctr3ds_saves::copy_dir(&saves, &to).map_err(io)?;
         std::fs::remove_dir_all(&saves).map_err(io)?;
     }
+    drop_saves_and_run(g)?;
     let d = dir(&g.id);
     if d.is_dir() { std::fs::remove_dir_all(&d).map_err(io)?; }
     Ok(())

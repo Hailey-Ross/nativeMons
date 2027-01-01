@@ -104,19 +104,19 @@ pub fn fits(e: &Entry, version: Option<&str>) -> bool {
     e.games.is_empty() || e.games.iter().any(|x| x.eq_ignore_ascii_case(v) || x.eq_ignore_ascii_case(generation(v)))
 }
 /// Downloads the release .zip as <id>.zip and installs it.
-pub fn install(e: &Entry) -> String {
+pub fn install(e: &Entry, progress: &mut dyn FnMut(f32)) -> String {
     if e.zip_size > MAX_ZIP { return format!("{} is {} MB, larger than nativeMons installs from the index.", e.title, e.zip_size / (1024 * 1024)); }
-    install_from(e.zip_url.as_deref(), &e.id, &e.title)
+    install_from(e.zip_url.as_deref(), &e.id, &e.title, progress)
 }
 /// Any https link to a mod's .zip, checked to be the mod named id before it goes in.
-pub fn install_from(url: Option<&str>, id: &str, title: &str) -> String {
+pub fn install_from(url: Option<&str>, id: &str, title: &str, progress: &mut dyn FnMut(f32)) -> String {
     let dir = config::state().join("mod-downloads");
     let zip = dir.join(format!("{}.zip", id));
     let part = std::path::PathBuf::from(format!("{}.part", zip.display()));
     let _ = std::fs::create_dir_all(&dir);
     let r = (|| -> Result<String, String> {
         let Some(url) = url.filter(|u| u.to_lowercase().starts_with("https://")) else { return Ok("Only https:// links are used.".into()) };
-        crate::net::download_file(url, &part, Some(MAX_ZIP as u64), &mut |_| {})?;
+        crate::net::download_file(url, &part, Some(MAX_ZIP as u64), progress)?;
         if zip.is_file() { std::fs::remove_file(&zip).map_err(|e| e.to_string())?; }
         std::fs::rename(&part, &zip).map_err(|e| e.to_string())?;
         crate::mods::extract_mod(&zip.to_string_lossy(), Some(id))

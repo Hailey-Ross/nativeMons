@@ -51,7 +51,7 @@ pub fn why_not_playable(lib: &Library, g: &GameEntry) -> String {
     if g.pc.as_deref() == Some("custom") { return "Its program has moved or been deleted.".into(); }
     if g.pc.is_some() { return "Not installed yet. Select it to install.".into(); }
     if g.ctr.is_some() {
-        let Some(rom) = &g.ctr_rom else { return "No ROM found. Add the folder with your .3ds dump under ROM folders.".into() };
+        let Some(rom) = &g.ctr_rom else { return folder_gone().unwrap_or_else(|| "No ROM found. Add the folder with your .3ds dump under ROM folders.".into()) };
         if !emu3ds::enabled() { return format!("Found {}. Turn on 3DS games under Emu on the home screen to play it.", file_name(rom)); }
         if g.ctr_encrypted && emu3ds::default().is_some() { return format!("Found {}, an encrypted dump. Azahar can't open it, but AzaharPlus can: install AzaharPlus under Emu on the home screen, and this game plays with it.", file_name(rom)); }
         return format!("Found {}. Install an emulator under Emu on the home screen to play it.", file_name(rom));
@@ -59,8 +59,13 @@ pub fn why_not_playable(lib: &Library, g: &GameEntry) -> String {
     let rom = g.fulldex_rom.as_ref().or(g.found_unsupported.as_ref());
     let can_run = (g.gen1.is_some() && lib.gen1_found) || (g.fulldex_code.is_some() && config::fulldex().is_file()) || (g.nativeplat.is_some() && config::nativeplat().is_file());
     if let Some(r) = rom { if !can_run { return format!("Found {}, but this copy of nativeMons doesn't have the engine to run it. Use the full download from the Releases page.", file_name(r)); } }
-    if let Some(u) = &g.found_unsupported { return format!("Found {}, but it is not a version this game's engine accepts. Its SHA-1 is {}. The README lists the accepted ones.", file_name(u), g.found_sha1.as_deref().unwrap_or("")); }
-    "No ROM found. Add its folder under ROM folders.".into()
+    if let Some(u) = &g.found_unsupported { return format!("Found {}, but it is not a version this game's engine accepts. Its SHA-1 is {}. The \"Games and ROMs\" guide on nativeMons's GitHub page lists the accepted ones.", file_name(u), g.found_sha1.as_deref().unwrap_or("")); }
+    folder_gone().unwrap_or_else(|| "No ROM found. Add its folder under ROM folders.".into())
+}
+/// A ROM folder that can't be reached (its drive is unplugged, or it was moved) explains a missing ROM better.
+fn folder_gone() -> Option<String> {
+    config::rom_folders().into_iter().find(|f| !Path::new(f).is_dir())
+        .map(|f| format!("No ROM found, and your ROM folder {} can't be reached. Connect its drive and start the launcher again, or if it moved, add it again under ROM folders.", f))
 }
 
 /// Which game a ROM turned out to be, or why it can't be used, with its SHA-1 when nothing knows it.
@@ -79,9 +84,25 @@ pub fn what_rom_is(lib: &Library, file: &str) -> String {
     for g in &lib.games {
         if let Some(same) = g.roms.iter().find(|r| r.sha1 == sha) { return format!("{}. You already have this exact ROM: {}", g.title, same.file); }
     }
-    format!("not one of the games nativeMons runs{}, so it wasn't added. The README lists the versions each engine accepts.", if !sha.is_empty() { format!(" (SHA-1 {})", sha) } else { String::new() })
+    format!("not one of the games nativeMons runs{}, so it wasn't added. Game Boy, GBA and DS games have to be the English versions. The \"Games and ROMs\" guide on nativeMons's GitHub page lists the ones that work.", if !sha.is_empty() { format!(" (SHA-1 {})", sha) } else { String::new() })
 }
 
+fn crc_of(file: &Path) -> Option<u32> {
+    use std::io::Read;
+    let (mut f, mut h, mut b) = (std::fs::File::open(file).ok()?, crc32fast::Hasher::new(), vec![0u8; 1 << 20]);
+    loop { match f.read(&mut b).ok()? { 0 => return Some(h.finalize()), n => h.update(&b[..n]) } }
+}
+/// A ROM whose only copy is in an engine's folder, moved to state\kept-roms and listed with the player's ROM files.
+pub fn keep_rom(file: &str, sha1: &str) -> Option<String> {
+    let dir = config::state().join("kept-roms");
+    std::fs::create_dir_all(&dir).ok()?;
+    let to = dir.join(format!("{}-{}", sha1.get(..8).unwrap_or(sha1), Path::new(file).file_name()?.to_string_lossy()));
+    std::fs::rename(file, &to).ok()?;
+    let to = to.to_string_lossy().into_owned();
+    let mut l = config::rom_files();
+    if !l.iter().any(|x| x.eq_ignore_ascii_case(&to)) { l.push(to.clone()); config::save_rom_files(&l); }
+    Some(to)
+}
 /// Copies a zip's ROMs out into state\roms\<zip name>. Other files in it are left alone.
 fn unzip(zip: &str, added: &mut Vec<String>) -> Option<String> {
     let r = (|| -> Result<usize, String> {
@@ -99,7 +120,8 @@ fn unzip(zip: &str, added: &mut Vec<String>) -> Option<String> {
             let target = to.join(&name);
             n += 1;
             added.push(target.to_string_lossy().into_owned());
-            if target.is_file() && std::fs::metadata(&target).map(|m| m.len()).unwrap_or(0) == entry.size() { continue; }
+            // The same size isn't enough: a hack's new version often has its old one's.
+            if target.is_file() && std::fs::metadata(&target).map(|m| m.len()).unwrap_or(0) == entry.size() && crc_of(&target) == Some(entry.crc32()) { continue; }
             let part = std::path::PathBuf::from(format!("{}.part", target.display()));
             drop(entry);
             crate::zips::extract_entry(&mut archive, i, &part)?;

@@ -29,7 +29,7 @@ pub fn prepare_3ds(lib: &Library, stage: &dyn Fn(&str)) {
     let found = new_3ds(&lib.games);
     if found.is_empty() { return; }
     stage("Getting your 3DS games ready");
-    if !recomp::zig_exe().is_file() { stage("Getting your 3DS games ready (downloading Zig)"); let _ = recomp::ensure_zig(); }
+    if !recomp::zig_ready() { stage("Getting your 3DS games ready (downloading Zig)"); let _ = recomp::ensure_zig(); }
     for g in &found { let _ = ctr_header_fix::needs(g.ctr_plain_rom.as_deref().unwrap_or("")); }
 }
 pub fn refresh_shared_hints(games: &[GameEntry]) {
@@ -123,7 +123,7 @@ impl Launcher {
             self.push(crate::more_pages::header_fix_page(&unfixed, Some(then)));
             return;
         }
-        if !recomp::zig_exe().is_file() {
+        if !recomp::zig_ready() {
             self.busy("Getting Zig", || Ok(recomp::ensure_zig()), move |l, r| {
                 if let Err(x) | Ok(Some(x)) = r { l.show_text("Couldn't get Zig", &format!("{}\n\nNothing was built. Your games still play with an emulator.", x)); return; }
                 l.build_recomp(ids, play);

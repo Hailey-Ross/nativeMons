@@ -31,8 +31,8 @@ pub struct SyncResult {
 
 // ---------- one save for both engines ----------
 pub fn master_of(g: &GameEntry) -> PathBuf { if g.ctr.is_some() { ctr3ds_saves::main(g) } else { config::fulldex_dir().join("saves").join(g.save.as_deref().unwrap_or("")) } }
-/// Off while a Nuzlocke run or a randomized run is in progress on the game, back once the player marks it finished.
-pub fn shares(g: &GameEntry) -> bool { g.has_both() && config::mon_bridge().is_file() && !crate::runs::active(&g.id) && !crate::variants::run_active(g) && !crate::gb_runs::in_run(g) }
+/// Off while a Nuzlocke run (on the save in use) or a randomized run is in progress, back once the player marks it finished.
+pub fn shares(g: &GameEntry) -> bool { g.has_both() && config::mon_bridge().is_file() && !crate::runs::on_save(g) && !crate::variants::run_active(g) && !crate::gb_runs::in_run(g) }
 fn sync_file(g: &GameEntry) -> PathBuf { config::state().join("save-sync").join(format!("{}.txt", g.id)) }
 pub(crate) fn read_sync(g: &GameEntry) -> HashMap<String, String> {
     let mut d = HashMap::new();
@@ -51,7 +51,9 @@ pub(crate) fn write_sync(g: &GameEntry, master: &str, gen1: &str, slot: &str) ->
 }
 fn gen1_gen(g: &GameEntry) -> &str { g.gen1.as_deref().unwrap_or("") }
 /// Gen1Recomp's save as a cartridge file. None when it has none yet; "why" is set only when something went wrong.
-fn gen1_export(g: &GameEntry) -> (Option<String>, Option<String>) {
+/// Gen1Recomp keeps a GBA game's slot in a layout of its own, so reading it takes an export.
+pub fn exports_slot(g: &GameEntry) -> bool { g.engine() == "gen1" && g.console.as_deref() == Some("Game Boy Advance") }
+pub fn gen1_export(g: &GameEntry) -> (Option<String>, Option<String>) {
     let mut psi = gen1_start("");
     psi.set_env("NATIVEMONS_CLI", &format!("export {}", gen1_gen(g)));
     let (o, code) = run_capture(&psi, 90);
@@ -306,6 +308,8 @@ pub fn switch_save(games: &[GameEntry], g: &GameEntry, target: &str) -> Option<S
     wait_quick_drop();
     let running = running_games(games);
     if !running.is_empty() { return Some(format!("Close {} first, so nothing is writing to the save.", running)); }
+    // A cut-off session's save belongs to the save being left, so it comes in before another takes its place.
+    if let Err(x) = crate::play_prep::collect_left(g).and_then(|()| ctr3ds_saves::collect_left(g)) { return Some(format!("The last session's save couldn't be brought in first, so nothing was changed. {}", x)); }
     let first = (|| -> R<()> {
         if has_master(g) { io(save_guard::backup(g, Some(&master_of(g)), "before-switch"))?; }
         park(g, &from)
@@ -332,7 +336,9 @@ fn roll_back(g: &GameEntry, from: &str) -> R<()> {
 pub fn recover_switches(games: &[GameEntry]) {
     for g in games {
         if !save_sets::journal(g).is_file() { continue; }
-        let from = save_sets::read_trim(&save_sets::journal(g)).unwrap_or_default();
+        // An empty journal is from before anything moved: the save in use is still the right one.
+        let from = save_sets::read_trim(&save_sets::journal(g)).filter(|f| !f.is_empty()).unwrap_or_else(|| save_sets::active(g));
+        if !save_sets::dir(g, &from).is_dir() { let _ = std::fs::remove_file(save_sets::journal(g)); continue; }
         let _ = roll_back(g, &from);
     }
 }
@@ -384,6 +390,14 @@ pub fn delete_save(g: &GameEntry, set: Option<&str>) -> Option<String> {
             io(std::fs::create_dir_all(&folder))?;
             io(save_guard::write_in_place(&parked, &folder.join(format!("{}-deleted.sav", stamp))))?;
         }
+        // A 3DS game's: its save as a backup like the others, and the whole folder beside it.
+        let ctr = save_sets::dir(g, set).join("3ds");
+        if g.ctr.is_some() && ctr.is_dir() {
+            io(std::fs::create_dir_all(&folder))?;
+            let main = ctr.join("data").join("main");
+            if main.is_file() { io(save_guard::write_in_place(&main, &folder.join(format!("{}-deleted.sav", stamp))))?; }
+            io(ctr3ds_saves::copy_dir(&ctr, &folder.join(format!("{}-deleted-3ds", stamp))))?;
+        }
         let mut slot = if has_gen1_slots(g) { read_slot(g, set) } else { None };
         if let Some(s) = slot.clone() {
             // Never the slot in use, nor one another save still points at.
@@ -397,6 +411,7 @@ pub fn delete_save(g: &GameEntry, set: Option<&str>) -> Option<String> {
             if gen1_slot(g, &format!("delete {} {}", gen1_gen(g), s)).is_none() { return Ok(Some("Gen1Recomp couldn't delete that save's slot, so nothing was deleted.".into())); }
         }
         io(std::fs::remove_dir_all(save_sets::dir(g, set)))?;
+        io(crate::runs::end_with_save(&g.id, set))?;
         Ok(None)
     })();
     r.unwrap_or_else(Some)
@@ -506,6 +521,39 @@ pub fn import_back(g: &GameEntry, file: Option<&str>, trim: bool) -> (Option<Str
     drop(plain);
     if code == 3 { return (Some("This save has extra bytes after the game's 32 KB, so it wasn't imported.".into()), true); }
     if code == 0 { (None, false) } else { (Some(if !o.trim().is_empty() { o.trim().to_string() } else { "Gen1Recomp could not take the save back.".into() }), false) }
+}
+/// An outside save into the one in use: the old one goes to the game's backups first, and the file itself isn't changed.
+pub fn import_file(g: &GameEntry, file: &str) -> R<()> {
+    let target = master_of(g);
+    // A DeSmuME .dsv carries a footer after the save itself; Fulldex keeps the plain save.
+    let data = io(std::fs::read(file))?;
+    let data = crate::emu_saves::without_footer(&data);
+    io(std::fs::create_dir_all(target.parent().unwrap()))?;
+    let temp = PathBuf::from(format!("{}.import", target.display()));
+    io(std::fs::write(&temp, data))?;
+    let bad = save_guard::problem_for(Some(g), &temp);
+    let _ = std::fs::remove_file(&temp);
+    if let Some(bad) = bad { return Err(format!("That save failed its check ({}), so it wasn't imported. Your save wasn't changed.", bad.trim_end_matches('.'))); }
+    io(save_guard::backup(g, Some(&target), "replaced"))?;
+    io(save_guard::write_bytes_in_place(data, &target))
+}
+/// A backup back into use, once it has passed its check; the save in use is backed up first. None when done, or why not.
+pub fn restore(g: &GameEntry, file: &str) -> Option<String> {
+    let r = (|| -> R<Option<String>> {
+        if let Some(p) = save_guard::problem_for(Some(g), Path::new(file)) { return Ok(Some(format!("That backup failed its check: {}", p))); }
+        // engine() says Gen1Recomp for any game whose ROM isn't found: only its own games have a slot there.
+        let slot = g.engine() == "gen1" && g.gen1.is_some();
+        let current = if slot { save_of(g).0.map(PathBuf::from) } else { Some(master_of(g)) };
+        io(save_guard::backup_keeping(g, current.as_deref(), "before-restore", Some(Path::new(file))))?;
+        // A 3DS slot's newer states go to the backups too, so loading one can't undo the restore.
+        if g.ctr.is_some() { let _ = ctr3ds_saves::stash_states(g, "before-restore"); }
+        if !slot || shares(g) { io(save_guard::write_in_place(Path::new(file), &master_of(g)))?; }
+        let mut problem = None;
+        if slot { problem = import_back(g, Some(file), false).0; }
+        if problem.is_none() && shares(g) { let s = sync_save(g, Some("fulldex")); problem = if s.failed { s.note } else { None }; }
+        Ok(problem)
+    })();
+    r.unwrap_or_else(Some)
 }
 pub fn prepare_now(g: &GameEntry, workers: i32) -> bool {
     let mut psi = gen1_start("");
@@ -622,3 +670,82 @@ pub fn dex_in_all_saves(games: &[GameEntry], g: &GameEntry) -> Option<DexGame> {
     if any { Some(all) } else { None }
 }
 pub fn caught_in_all_saves(games: &[GameEntry], g: &GameEntry) -> Option<Vec<i32>> { dex_in_all_saves(games, g).map(|d| d.caught.into_iter().collect()) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn deleting_a_3ds_save_keeps_a_copy_and_ends_its_run() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-del3ds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        let g = GameEntry { id: "nmtest-del3ds".into(), title: "X".into(), ctr: Some("x".into()), console: Some("Nintendo 3DS".into()), ..Default::default() };
+        let data = save_sets::dir(&g, "2").join("3ds").join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("main"), [7u8; 9]).unwrap();
+        crate::runs::start(&crate::runs::Run::new(&g.id, "classic", "2", "3ds")).unwrap();
+        assert_eq!(delete_save(&g, Some("2")), None);
+        assert!(!save_sets::dir(&g, "2").exists());
+        let folder = save_guard::backup_folder_of(&g, "2");
+        let names: Vec<PathBuf> = std::fs::read_dir(&folder).unwrap().flatten().map(|e| e.path()).collect();
+        assert!(names.iter().any(|f| f.is_file() && std::fs::read(f).unwrap() == [7u8; 9]), "{:?}", names);
+        assert!(names.iter().any(|f| f.join("data").join("main").is_file()), "{:?}", names);
+        assert!(!crate::runs::active(&g.id));
+        let _ = std::fs::remove_dir_all(&st);
+    }
+    #[test]
+    fn import_and_restore_keep_what_they_replace() {
+        let _turn = config::state_test_lock();
+        let st = std::env::temp_dir().join(format!("nm-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&st);
+        std::fs::create_dir_all(&st).unwrap();
+        std::env::set_var("NATIVEMONS_STATE", &st);
+        // A stand-in for Fulldex, so the game counts as one of its games.
+        let exe = config::fulldex();
+        let made = !exe.exists();
+        if made { std::fs::create_dir_all(exe.parent().unwrap()).unwrap(); std::fs::write(&exe, b"").unwrap(); }
+        let g = GameEntry { fulldex_rom: Some(st.join("black.nds").to_string_lossy().into_owned()), id: "nmtest-import".into(), title: "Black".into(), save: Some("nmtest-import.sav".into()), fulldex_code: Some("IRBO".into()), console: Some("Nintendo DS".into()), ..Default::default() };
+        assert_eq!(g.engine(), "fulldex");
+        let (used, theirs) = (master_of(&g), st.join("theirs.sav"));
+        let _ = std::fs::remove_file(&used);
+        let (old, new) = (vec![1u8, 2, 3, 4], vec![5u8, 6, 7, 8]);
+        // The first import has nothing to keep.
+        std::fs::write(&theirs, &old).unwrap();
+        assert_eq!(import_file(&g, &theirs.to_string_lossy()), Ok(()));
+        assert_eq!(std::fs::read(&used).unwrap(), old);
+        assert!(save_guard::backups(&g).is_empty());
+        // The next one keeps the old save where the game's Save backups page looks, and leaves the file alone.
+        std::fs::write(&theirs, &new).unwrap();
+        assert_eq!(import_file(&g, &theirs.to_string_lossy()), Ok(()));
+        assert_eq!((std::fs::read(&used).unwrap(), std::fs::read(&theirs).unwrap()), (new.clone(), new.clone()));
+        let kept = save_guard::backups(&g);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(std::fs::read(&kept[0]).unwrap(), old);
+        // A file that can't be read changes nothing.
+        assert!(import_file(&g, &st.join("none.sav").to_string_lossy()).is_err());
+        assert_eq!(std::fs::read(&used).unwrap(), new);
+        // Back to that backup: it's in use, and the save it replaced is a backup now.
+        assert_eq!(restore(&g, &kept[0]), None);
+        assert_eq!(std::fs::read(&used).unwrap(), old);
+        assert!(save_guard::backups(&g).iter().any(|b| std::fs::read(b).unwrap() == new));
+        // The same when its ROM isn't found: the save it replaces is still kept.
+        let lost = GameEntry { fulldex_rom: None, ..g.clone() };
+        for b in save_guard::backups(&g) { if b != kept[0] { std::fs::remove_file(b).unwrap(); } }
+        std::fs::write(&used, &new).unwrap();
+        assert_eq!(restore(&lost, &kept[0]), None);
+        assert_eq!(std::fs::read(&used).unwrap(), old);
+        assert!(save_guard::backups(&g).iter().any(|b| std::fs::read(b).unwrap() == new));
+        // With 30 kept, going back to the oldest must not clear it out first.
+        for b in save_guard::backups(&g) { std::fs::remove_file(b).unwrap(); }
+        let folder = st.join("save-backups").join(&g.id);
+        for i in 0..30u8 { std::fs::write(folder.join(format!("20200101-0000{:02}-000-x.sav", i)), [9, 9, 9, i]).unwrap(); }
+        let oldest = save_guard::backups(&g).pop().unwrap();
+        assert_eq!(restore(&g, &oldest), None);
+        assert_eq!(std::fs::read(&used).unwrap(), vec![9, 9, 9, 0]);
+        assert!(Path::new(&oldest).is_file());
+        let _ = std::fs::remove_file(&used);
+        if made { let _ = std::fs::remove_file(&exe); }
+        let _ = std::fs::remove_dir_all(&st);
+    }
+}

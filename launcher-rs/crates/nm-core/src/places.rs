@@ -63,7 +63,7 @@ pub fn known_folders() -> Vec<(&'static str, String)> {
     {
         let home = std::env::var("HOME").unwrap_or_default();
         let at = |d: &str| if home.is_empty() { String::new() } else { PathBuf::from(&home).join(d).to_string_lossy().into_owned() };
-        vec![("Desktop", at("Desktop")), ("Documents", at("Documents")), ("Downloads", at("Downloads")), ("Pictures", at("Pictures"))]
+        vec![("Home", home.clone()), ("Desktop", at("Desktop")), ("Documents", at("Documents")), ("Downloads", at("Downloads")), ("Pictures", at("Pictures"))]
     }
 }
 
@@ -94,6 +94,31 @@ pub fn drives() -> Vec<Drive> {
     #[cfg(not(windows))]
     {
         out.push(Drive { name: "/".into(), label: String::new(), removable: false, space: None });
+        // Memory cards and USB drives: what's mounted in the usual places.
+        let mut mounts = mounted(&std::fs::read_to_string("/proc/mounts").unwrap_or_default());
+        if let Ok(v) = std::fs::read_dir("/Volumes") { mounts.extend(v.flatten().map(|e| e.path().to_string_lossy().into_owned())); }
+        mounts.sort();
+        mounts.dedup();
+        for m in mounts {
+            let label = m.rsplit('/').next().unwrap_or("").to_string();
+            out.push(Drive { name: m, label, removable: true, space: None });
+        }
     }
     out
+}
+
+/// The mount points under /run/media, /media and /mnt in /proc/mounts, where a space is written \040.
+#[cfg(any(not(windows), test))]
+fn mounted(table: &str) -> Vec<String> {
+    table.lines().filter_map(|l| l.split(' ').nth(1)).map(|m| m.replace("\\040", " "))
+        .filter(|m| ["/run/media/", "/media/", "/mnt/"].iter().any(|p| m.starts_with(p))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn cards_and_usb_drives_on_linux() {
+        let t = "/dev/sda1 / ext4 rw 0 0\n/dev/mmcblk0p1 /run/media/deck/My\\040Card ext4 rw 0 0\ntmpfs /run tmpfs rw 0 0\n/dev/sdb1 /media/u/USB vfat rw 0 0\n";
+        assert_eq!(super::mounted(t), ["/run/media/deck/My Card", "/media/u/USB"]);
+    }
 }

@@ -15,6 +15,8 @@ you can switch later:
   GitHub (that one needs [Git for Windows](https://git-scm.com)).
   - The launcher keeps the game in `games\infinitefusion` and its saves in `state\saves\infinitefusion`, both inside
     the launcher's folder. Saves you already have in `%APPDATA%\infinitefusion` are copied in, and the originals stay.
+    If you were playing an installation you added and then import it, its saves replace older ones in the launcher,
+    which are backed up first.
   - **Update** gets the newest release, the same way the game's own `INSTALL_OR_UPDATE` does.
   - **Uninstall** removes the game's files and keeps its saves.
 - **Add an existing installation.** The launcher runs your own copy where it is and never changes its files, and the
@@ -50,5 +52,5 @@ more than one. The game is named after its program (rename it on its page) and g
 These games go without the extras: no captured title screen or wallpaper, and no save handling, since the launcher
 can't know where such a game keeps its saves. The launcher starts the game, shows it on Discord, and waits for it to
 close. If the program only hands over to another one in its folder and quits, the session lasts until that one closes
-too. **Remove from the launcher** forgets the game, and deletes the launcher's copy if it made one; your own folder
-and saves are never touched.
+too. **Remove from the launcher** forgets the game. If the launcher made a copy, it asks whether to keep that folder:
+many games keep their saves in it. Your own folder is never touched.

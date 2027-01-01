@@ -139,18 +139,34 @@ pub fn custom_game_page(g: &GameEntry) -> Page {
     let ds = dir.to_string_lossy().into_owned();
     p.items.push(Item::new("Open its folder", "", dir.is_dir()).icon('\u{E8B7}').info(&ds).run(move |l| l.effects.push(crate::input::Effect::OpenFolder(ds.clone()))));
     let (id, title) = (g.id.clone(), g.title.clone());
-    p.items.push(Item::new("Remove from the launcher", if c.copy { "Deletes the launcher's copy. Saves stay." } else { "Forgets it. Nothing is deleted." }, true).icon('\u{E74D}').run(move |l| {
-        let running = nm_core::saves::running_games(&l.ctx().lib.games);
-        if !running.is_empty() { l.show_text("Close your game first", &format!("Already running: {}.", running)); return; }
-        let id = id.clone();
-        l.busy(&format!("Removing {}", title), { let id = id.clone(); move || Ok(custom_games::remove(&id)) }, move |l, r| {
-            let problem = match r { Ok(p) => p, Err(e) => Some(e) };
-            if let Some(p) = problem { l.show_text("Not removed", &p); return; }
-            if config::read("last-game.txt", "") == id { config::write("last-game.txt", ""); }
-            rescan(l, |l| { l.back_to_main(); l.push_with(|c| crate::pages::games_page(c, None)); l.replace_main(); });
-        });
+    let copy = c.copy;
+    p.items.push(Item::new("Remove from the launcher", if copy { "You choose whether its folder stays." } else { "Forgets it. Nothing is deleted." }, true).icon('\u{E74D}').run(move |l| {
+        if !copy { remove_custom(l, &id, &title, false); return; }
+        if let Some(g) = l.game(&id) { let p = custom_remove_page(&g); l.push(p); }
     }));
     p
+}
+/// A game the launcher holds a copy of: its saves may be in that folder, so deleting it is a choice of its own.
+pub fn custom_remove_page(g: &GameEntry) -> Page {
+    let mut p = themed(&format!("Remove {}?", g.title), g);
+    let dir = custom_games::find(&g.id).map(|c| custom_games::dir(&c).display().to_string()).unwrap_or_default();
+    p.body = Some(format!("The launcher's copy is in {}.\n\nMany games keep their saves in their own folder. If you delete it, those saves are gone.", dir));
+    let (a, b) = ((g.id.clone(), g.title.clone()), (g.id.clone(), g.title.clone()));
+    p.items.push(Item::new("Remove, keep its folder", "Your saves stay.", true).icon('\u{E73E}').run(move |l| remove_custom(l, &a.0, &a.1, false)));
+    p.items.push(Item::new("Delete its folder too", "Saves in it are deleted.", true).icon('\u{E74D}').run(move |l| remove_custom(l, &b.0, &b.1, true)));
+    p.items.push(Item::new("Don't remove it", "", true).icon('\u{E711}').run(|l| { l.pages.pop(); }));
+    p
+}
+fn remove_custom(l: &mut crate::launcher::Launcher, id: &str, title: &str, delete_copy: bool) {
+    let running = nm_core::saves::running_games(&l.ctx().lib.games);
+    if !running.is_empty() { l.show_text("Close your game first", &format!("Already running: {}.", running)); return; }
+    let id = id.to_string();
+    l.busy(&format!("Removing {}", title), { let id = id.clone(); move || Ok(custom_games::remove(&id, delete_copy)) }, move |l, r| {
+        let problem = match r { Ok(p) => p, Err(e) => Some(e) };
+        if let Some(p) = problem { l.show_text("Not removed", &p); return; }
+        if config::read("last-game.txt", "") == id { config::write("last-game.txt", ""); }
+        rescan(l, |l| { l.back_to_main(); l.push_with(|c| crate::pages::games_page(c, None)); l.replace_main(); });
+    });
 }
 
 /// PcGamePage: a PC game of its own (Infinite Fusion). Installing, updating and the folder pickers come with step 5.
@@ -309,7 +325,7 @@ pub fn setup_3ds_page(games: &[&GameEntry]) -> Page {
             if let Err(x) | Ok(Some(x)) = r { l.show_text("Not set up", &format!("{}\n\nNothing was built. The emulators can still play them.", x)); return; }
             rescan(l, move |l| {
                 fn games(l: &Launcher, ids: &[String]) -> Vec<GameEntry> { l.ctx().lib.games.iter().filter(|g| ids.contains(&g.id)).cloned().collect() }
-                if nm_core::recomp::zig_exe().is_file() { let gs = games(l, &ids); l.build_quietly(&gs); return; }
+                if nm_core::recomp::zig_ready() { let gs = games(l, &ids); l.build_quietly(&gs); return; }
                 l.busy("Getting Zig", || Ok(nm_core::recomp::ensure_zig()), move |l, r| {
                     if let Err(y) | Ok(Some(y)) = r { l.show_text("Couldn't get Zig", &format!("{}\n\nNothing was built.", y)); return; }
                     let gs = games(l, &ids);

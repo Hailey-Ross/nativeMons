@@ -161,6 +161,7 @@ impl Launcher {
         let b = pad;
         let prev = self.input.prev_pad;
         let pressed = b & !prev;
+        if self.keys_open() { self.keys_pad(b, prev); self.input.prev_pad = b; return draw || self.dirty; }
         let boxes = self.top_boxes();
         if pressed & A != 0 { self.act("ok", true); }
         else if pressed & B != 0 { self.act("back", true); }
@@ -194,6 +195,11 @@ impl Launcher {
     pub fn key(&mut self, k: Key) -> bool {
         if self.job && matches!(k, Key::Escape | Key::Back) && self.job_cancel_key() { return true; }
         if self.job || self.starting { return false; }
+        if self.keys_open() {
+            let a = match k { Key::Up => "up", Key::Down => "down", Key::Left => "left", Key::Right => "right", Key::Enter => "ok", Key::Escape => "back", Key::Back => "delete", Key::Space => "space", _ => return false };
+            self.act(a, false);
+            return true;
+        }
         let a = match k {
             Key::Up | Key::W => "up",
             Key::Down | Key::S => "down",
@@ -333,6 +339,8 @@ impl Launcher {
         } else if a == "back" {
             match self.pages[top].on_back.clone() { Some(f) => f.call(self), None => { self.pages.pop(); } }
             if self.pages.is_empty() { let m = self.main_page_now(); self.pages.push(m); }
+        } else if self.pages[top].keys.is_some() {
+            self.keys_act(a);
         } else if self.pages[top].boxes.is_some() {
             self.box_act(a);
         } else if self.pages[top].dex_id > 0 {

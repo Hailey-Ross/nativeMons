@@ -127,8 +127,7 @@ pub fn live_main(g: &GameEntry) -> PathBuf {
     let emus = std::iter::once(&crate::emu3ds::ZAKURO).chain(crate::emu3ds::ALL.iter());
     for e in emus {
         if crate::save_sets::read_trim(&session_file(e)).is_some_and(|id| id == g.id) {
-            let f = emu_save(e, g).join("main");
-            if f.is_file() { return f; }
+            return emu_save(e, g).join("main");
         }
     }
     main(g)
@@ -145,16 +144,27 @@ pub fn collect_leftover(games: &[GameEntry], e: &Emu3ds) -> Option<String> {
             return Ok(None);
         };
         // Collect removes the marker once done, a refused damaged save included; only a real failure keeps it.
-        let why = collect(e, g);
+        let why = collect_from(e, g, true);
         if f.is_file() { return Ok(why); }
         if let Some(n) = why { crate::play_prep::add_left_note(&n); }
         Ok(None)
     })();
     r.unwrap_or_else(|x| Some(x.to_string()))
 }
+/// What any emulator still has of this game's cut-off session, into the save in use. Err: it couldn't be brought in.
+pub(crate) fn collect_left(g: &GameEntry) -> Result<(), String> {
+    for e in std::iter::once(&crate::emu3ds::ZAKURO).chain(crate::emu3ds::ALL.iter()) {
+        if crate::save_sets::read_trim(&session_file(e)).is_none_or(|id| id != g.id) { continue; }
+        let why = collect_from(e, g, true);
+        if session_file(e).is_file() { return Err(why.unwrap_or_default()); }
+        if let Some(n) = why { crate::play_prep::add_left_note(&n); }
+    }
+    Ok(())
+}
 /// Before play: link the emulator to its data, back up, and hand it this slot's save and states.
 pub fn prepare(games: &[GameEntry], e: &Emu3ds, g: &GameEntry) -> std::io::Result<()> {
     if let Some(left) = collect_leftover(games, e) { return Err(io_err(format!("The last session's save couldn't be collected first: {}", left))); }
+    crate::play_prep::collect_before_play(games, g);
     if e.native {
         std::fs::create_dir_all(emu_data(e))?;
         // A randomized run's files are in the mods folder for its own session only; the original never plays with them.
@@ -171,8 +181,6 @@ pub fn prepare(games: &[GameEntry], e: &Emu3ds, g: &GameEntry) -> std::io::Resul
         }
         make_link(&l, &emu_data(e))?;
     }
-    std::fs::write(session_save(e), save_mark(g))?;
-    std::fs::write(session_file(e), &g.id)?;
     if e.native { write_zakuro_config(e, g)?; } else { write_citra_config(e, g)?; }
     if main(g).is_file() { save_guard::backup(g, Some(&main(g)), "before-play")?; }
     let save = emu_save(e, g);
@@ -196,10 +204,14 @@ pub fn prepare(games: &[GameEntry], e: &Emu3ds, g: &GameEntry) -> std::io::Resul
     std::fs::create_dir_all(&states)?;
     for f in states_of(&states, g, e.native) { std::fs::remove_file(f)?; }
     for f in states_of(&kept_states(e, g), g, e.native) { save_guard::write_in_place(&f, &states.join(f.file_name().unwrap()))?; }
-    Ok(())
+    // The marker goes last: a preparation cut short is no session of this game's.
+    std::fs::write(session_save(e), save_mark(g))?;
+    std::fs::write(session_file(e), &g.id)
 }
 /// After play: take the save and states back, then unlink. None when done, or why the save stayed where it was.
-pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
+pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> { collect_from(e, g, false) }
+/// `left`: a session the launcher never saw end, so what it replaces is kept in the backups.
+fn collect_from(e: &Emu3ds, g: &GameEntry, left: bool) -> Option<String> {
     let r = (|| -> std::io::Result<Option<String>> {
         let mut note = None;
         let save = emu_save(e, g);
@@ -212,7 +224,8 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
         let mine = save_mark(g);
         let newer = main_.is_file() && mine != theirs && handed.as_deref().is_some_and(|h| crate::play_prep::moved_on(&main(g), &mine, Some(h)));
         if let Some(bad) = bad {
-            let _ = save_guard::backup(g, Some(&main_), &format!("from-{}", e.id));
+            // Without its backup (a full drive) it stays where it is, for the next try.
+            save_guard::backup(g, Some(&main_), &format!("from-{}", e.id))?;
             std::fs::remove_dir_all(&save)?;
             if emu_meta(e, g).is_file() { std::fs::remove_file(emu_meta(e, g))?; }
             // With no earlier save there is nothing to protect: a new game closed before its first save writes one
@@ -225,6 +238,7 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
                 note = Some(crate::play_prep::kept_newer(e.short, &g.title));
             }
         } else if save.is_dir() && main_.is_file() {
+            if left && mine != theirs && main(g).is_file() { save_guard::backup(g, Some(&main(g)), &format!("before-{}", e.id))?; }
             mirror(Some(&save), &master(g).join("data"))?;
             if emu_meta(e, g).is_file() { save_guard::write_in_place(&emu_meta(e, g), &master(g).join("metadata"))?; }
         }
@@ -232,6 +246,11 @@ pub fn collect(e: &Emu3ds, g: &GameEntry) -> Option<String> {
         std::fs::create_dir_all(&kept)?;
         // States of a save that isn't in use would bring it back: they go to the backups with it.
         let kept = if newer { save_guard::backup_folder(g).join(format!("states-{}-from-{}", save_guard::now("yyyyMMdd-HHmmss-fff"), e.id)) } else { kept };
+        if left && !newer {
+            let old: Vec<PathBuf> = states_of(&kept, g, e.native).into_iter().filter(|f| save_guard::hash_of(f) != save_guard::hash_of(&states.join(f.file_name().unwrap()))).collect();
+            let to = save_guard::backup_folder(g).join(format!("states-{}-before-{}", save_guard::now("yyyyMMdd-HHmmss-fff"), e.id));
+            for f in old { save_guard::write_in_place(&f, &to.join(f.file_name().unwrap()))?; }
+        }
         for f in states_of(&kept, g, e.native) { std::fs::remove_file(f)?; }
         for f in states_of(&states, g, e.native) { save_guard::write_in_place(&f, &kept.join(f.file_name().unwrap()))?; }
         if e.native { crate::variants::unlay(&emu_data(e), &ctr(g))?; }
@@ -455,6 +474,29 @@ mod tests {
         std::fs::remove_file(session_save(&e)).unwrap();
         assert_eq!(collect_leftover(&games, &e), None);
         assert_eq!(read(&main(&g)), 9);
+        // What it replaced is in the backups, states too.
+        assert!(save_guard::backups(&g).iter().any(|b| read(Path::new(b)) == 8));
+        assert!(std::fs::read_dir(save_guard::backup_folder(&g)).unwrap().flatten().any(|d| d.file_name().to_string_lossy().contains("-before-") && d.path().join("1.state").is_file()));
+        // Another save is about to take its place: collected into the one it was played on.
+        session(4);
+        assert_eq!(collect_left(&g), Ok(()));
+        assert_eq!(read(&main(&g)), 4);
+        assert!(!session_file(&e).exists());
+        // Through a real switch: the new save starts empty, and the old one has the session's progress.
+        session(3);
+        assert_eq!(crate::saves::new_save(&games, &g, None), None);
+        assert!(!main(&g).is_file());
+        assert_eq!(crate::saves::switch_save(&games, &g, "1"), None);
+        assert_eq!(read(&main(&g)), 3);
+        // A switch cut off before its journal was written: the save in use stays in use.
+        std::fs::write(crate::save_sets::journal(&g), "").unwrap();
+        crate::saves::recover_switches(&games);
+        assert_eq!(read(&main(&g)), 3);
+        assert!(!crate::save_sets::journal(&g).exists());
+        // Another engine is about to play: what this one still has comes in first.
+        session(2);
+        crate::play_prep::collect_before_play(&games, &g);
+        assert_eq!((read(&main(&g)), session_file(&e).exists()), (2, false));
         let _ = std::fs::remove_dir_all(&st);
     }
 }

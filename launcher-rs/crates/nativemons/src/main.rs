@@ -29,6 +29,9 @@ mod live;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    // Before anything is saved: winget's folder doesn't keep it.
+    #[cfg(windows)]
+    if let Some(code) = nm_core::winget::start_own_copy(&a[1..]) { std::process::exit(code); }
     nm_core::config::load();
     nm_ui::play_snaps::set_hooks(nm_ui::play_snaps::Hooks { grab: nm_platform::snaps::grab_client, waiter: nm_platform::snaps::exit_waiter, lower: nm_platform::snaps::lower_this_thread });
     if let Some(code) = cli(&a[1..]) { std::process::exit(code); }
@@ -309,7 +312,7 @@ fn cli(argv: &[String]) -> Option<i32> {
                 let game = lib.games.iter().find(|x| x.id == argv[1]);
                 match (one, game) {
                     (None, _) => "not in the index".to_string(),
-                    (Some(o), Some(g)) if mod_index::fits(o, g.gen1.as_deref()) => mod_index::install(o),
+                    (Some(o), Some(g)) if mod_index::fits(o, g.gen1.as_deref()) => mod_index::install(o, &mut |_| {}),
                     _ => "not for that game".to_string(),
                 }
             }
@@ -378,6 +381,7 @@ now {}
         for g in &lib.games {
             let chosen = g.chosen_rom().map_or("-".to_string(), |c| format!("{} {}", c.label(), file_name(&c.file)));
             let mut line = format!("{} found={} chosen={} | fulldex={} | gen1={} | nativeplat={} | refused={}", g.id, g.roms.len(), chosen, fname(&g.fulldex_rom), fname(&g.gen1_rom), fname(&g.nativeplat_rom), fname(&g.found_unsupported));
+            if g.eidos.is_some() { line += &format!(" | eidos={}", fname(&g.eidos_rom)); }
             if g.ctr.is_some() {
                 let emu = nm_core::emu3ds::for_game(Some(g)).map_or("-", |e| e.id);
                 line += &format!(" | 3ds={} enc={} emu={}", fname(&g.ctr_rom), tf(g.ctr_encrypted), emu);
@@ -388,7 +392,7 @@ now {}
         let _ = nm_core::config::write_all_lines(Path::new(&argv[1]), &o);
         return Some(0);
     }
-    // For tests: --saves <game> <result file> list | new [name] | use <n> | copy <n> | delete <n> | recover | prepare | import|import-trim <file>
+    // For tests: --saves <game> <result file> list | new [name] | use <n> | copy <n> | delete <n> | recover | prepare | import|import-trim|import-file|restore <file> | hand|take <engine> | before-play
     if n >= 4 && is("--saves") {
         use nm_core::{save_sets, saves};
         let mut lib = scan()?;
@@ -412,6 +416,21 @@ now {}
                 outcome = if footer { Some(format!("footer: {}", o.unwrap_or_default())) } else { o };
             }
             "recover" => saves::recover_switches(&games),
+            "import-file" => outcome = saves::import_file(saved, arg.unwrap_or("")).err(),
+            "restore" => outcome = saves::restore(saved, arg.unwrap_or("")),
+            // A session's save hand-over without the game: hand | take <nativeplat|eidos>, and what comes in before any play.
+            "hand" | "take" => {
+                use nm_core::play_prep as pp;
+                let eidos = arg == Some("eidos");
+                if !eidos && arg != Some("nativeplat") { return Some(crash("hand or take: nativeplat or eidos")); }
+                if verb == "take" { outcome = if eidos { pp::save_from_eidos(saved) } else { pp::save_from_nativeplat(saved) }; }
+                else {
+                    outcome = (if eidos { pp::eidos_give(saved) } else { pp::nativeplat_give(saved) }).err();
+                    let slot = if eidos { pp::eidos_slot(saved) } else { pp::nativeplat_slot(saved) };
+                    let _ = std::fs::write(format!("{}.slot", argv[2]), slot.to_string_lossy().as_bytes());
+                }
+            }
+            "before-play" => nm_core::play_prep::collect_before_play(&games, saved),
             "art" => outcome = nm_ui::capture::capture(saved),
             "town" => outcome = nm_ui::capture::capture_town(saved),
             "port-in" | "port-out" => outcome = Some(format!("{} is not ported yet", verb)),

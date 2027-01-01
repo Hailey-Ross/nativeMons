@@ -44,4 +44,6 @@ pub mod test_events;
 pub mod test_hooks;
 pub mod updater;
 pub mod variants;
+#[cfg(windows)]
+pub mod winget;
 pub mod zips;

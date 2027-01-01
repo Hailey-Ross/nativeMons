@@ -271,6 +271,12 @@ jobs:
           ./NativeMonsLauncher --snapshot "$RUNNER_TEMP/main.png" main 600x1000
           [ -s "$RUNNER_TEMP/main.png" ] && echo "main screen: $(stat -f %z "$RUNNER_TEMP/main.png") bytes"
           perl -e 'alarm 120; exec @ARGV' ./NativeMonsLauncher --live-headless 5
+          # Its real window too: it's still running after 10 seconds, or its error is in the log.
+          ./NativeMonsLauncher > "$RUNNER_TEMP/window.log" 2>&1 & pid=$!
+          sleep 10
+          kill -0 $pid 2>/dev/null || { cat "$RUNNER_TEMP/window.log"; echo "::error::The launcher's window didn't open"; exit 1; }
+          kill $pid; wait $pid 2>/dev/null || true
+          echo "window: open for 10 s"
           love/love.app/Contents/MacOS/love --version
           tools/openhome/node --version
           rm -rf "$NATIVEMONS_STATE" "$HOME"

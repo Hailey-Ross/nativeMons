@@ -143,9 +143,19 @@ fn panic_log(thread: &str, at: &str, msg: &str, backtrace: &str, recent: &[Strin
     o
 }
 
-/// A game's exit code that only a crash gives (Windows exception codes); None for anything else.
+/// A game's exit code that only a crash gives (Windows exception codes, 128 + the signal elsewhere); None for anything else.
 pub fn crash_code(code: i32) -> Option<&'static str> {
-    if !cfg!(windows) { return None; }
+    if !cfg!(windows) {
+        return Some(match code {
+            132 => "illegal instruction",
+            134 => "aborted",
+            136 => "arithmetic error",
+            135 if cfg!(target_os = "linux") => "bus error",
+            138 if cfg!(target_os = "macos") => "bus error",
+            139 => "segmentation fault",
+            _ => return None,
+        });
+    }
     Some(match code as u32 {
         0xC000_0005 => "access violation",
         0xC000_0006 => "in-page error",
@@ -510,6 +520,7 @@ mod tests {
         let os = os_name();
         assert!(["windows-10", "windows-11", "linux", "steamos", "macos"].contains(&os.as_str()), "{}", os);
         if cfg!(windows) { assert_eq!(crash_code(0xC000_0005u32 as i32), Some("access violation")); }
+        if !cfg!(windows) { assert_eq!((crash_code(139), crash_code(143)), (Some("segmentation fault"), None)); }
         assert_eq!(crash_code(1), None);
         assert_eq!(crash_code(-1), None);
     }

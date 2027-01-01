@@ -811,7 +811,8 @@ impl Launcher {
             }
             self.sel_ease = ease((t - self.sel_at) / 0.12);
             let mut p = self.pages.pop().unwrap();
-            if p.gallery { self.render_gallery(g, &mut p, w, h, m, top, bottom, t, th); }
+            if p.keys.is_some() { self.render_keys(g, &mut p, w, h, m, top, bottom, t, th); }
+            else if p.gallery { self.render_gallery(g, &mut p, w, h, m, top, bottom, t, th); }
             else if p.picture { self.render_preview(g, &mut p, w, h, m, top, bottom, t, th); }
             else if p.main { crate::home::render_main(self, g, &mut p, w, h, m, top, bottom, t, th); } else { self.render_page(g, &mut p, w, h, m, top, bottom, t, th); }
             self.pages.push(p);

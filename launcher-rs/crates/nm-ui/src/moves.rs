@@ -245,12 +245,20 @@ impl Launcher {
         let (file, target, name, to_title) = (m.file.clone(), m.target.clone(), m.name.clone(), to.title.clone());
         let args = format!("move \"{}\" {} {} \"{}\" \"{}\" {}{}", m.file, m.bx, m.slot, m.target, backups(), options, m.at.as_ref().map(|a| format!(" {}", a)).unwrap_or_default());
         let after = m.after;
+        // A game started since the page opened would save over the move.
+        let running = saves::running_games(self.games());
+        if !running.is_empty() { self.show_text("Close the game first", &format!("Already running: {}. Saves can't change while it plays.", running)); return; }
         self.busy(&format!("Moving {}", m.name), move || {
+            let before = std::fs::read(&file).map_err(|e| e.to_string())?;
             let (o, code) = ui_bridge(&args);
             let t = o.trim().to_string();
             let f: Vec<&str> = t.split('\t').collect();
             if code != 0 { return Ok((false, false, if f.len() > 1 { f[1].to_string() } else { t.clone() })); }
-            let back = saves::import_back(&to, Some(&target), false).0.or_else(|| saves::import_back(&from, Some(&file), false).0);
+            let back = match saves::import_back(&to, Some(&target), false).0 {
+                // It never arrived: the save it left gets it back.
+                Some(x) => Some(match nm_core::save_guard::write_bytes_in_place(&before, std::path::Path::new(&file)) { Ok(()) => x, Err(e) => format!("{}\n\nThe save it left couldn't be put back ({}). A copy from before the move is in save-backups.", x, e) }),
+                None => saves::import_back(&from, Some(&file), false).0,
+            };
             let ok = back.is_none();
             // ok, name, legal or not-legal, restored (or empty), and what PKHeX's legality check found
             let restored = f.len() > 3 && f[3] == "restored";

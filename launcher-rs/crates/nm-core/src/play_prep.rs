@@ -217,6 +217,22 @@ pub fn take_left_note() -> Option<String> {
     n
 }
 
+/// What nativeplat or eidos still has of a cut-off session, into the save in use. Err: it couldn't be brought in.
+pub(crate) fn collect_left(g: &GameEntry) -> Result<(), String> {
+    let mut notes = Vec::new();
+    if g.nativeplat.is_some() { notes.push(nativeplat_take(g, &nativeplat_slot(g), &saves::master_of(g), &nativeplat_record(g))?); }
+    if g.eidos.is_some() { notes.push(eidos_take_back(g, &eidos_slot(g), &saves::master_of(g), &eidos_record(g))?); }
+    for n in notes.into_iter().flatten() { add_left_note(&n); }
+    Ok(())
+}
+/// Before any engine opens this game's save: progress a cut-off session left in another one comes in first.
+pub fn collect_before_play(games: &[GameEntry], g: &GameEntry) {
+    if !saves::running_games(games).is_empty() { return; }
+    if let Err(x) = collect_left(g).and_then(|()| crate::ctr3ds_saves::collect_left(g)) {
+        add_left_note(&format!("An earlier session's save of {} couldn't be brought in, so you played the save that was in use. {}", g.title, x));
+    }
+}
+
 // ---------- nativeplat ----------
 pub const NATIVEPLAT_SLOT_NAME: &str = "nativemons";
 const DS_SAVE_BYTES: u64 = 0x80000;
@@ -241,34 +257,34 @@ pub fn nativeplat_options_file() -> PathBuf { nativeplat_dir().join("userdata").
 /// None when all is well, or what the player should know. The shared save only changes once nativeplat's has passed.
 pub fn save_from_nativeplat(g: &GameEntry) -> Option<String> { nativeplat_take_back(g, &nativeplat_slot(g), &saves::master_of(g), &nativeplat_record(g)) }
 fn nativeplat_take_back(g: &GameEntry, save: &Path, master: &Path, record: &Path) -> Option<String> {
-    let run = || -> Result<Option<String>, String> {
-        let len = std::fs::metadata(save).map(|m| m.len()).unwrap_or(0);
-        let (left, handed) = (save_guard::hash_of(save), read_record(record));
-        if !save.is_file() || len == 0 || save_guard::is_blank(save) || Some(&left) == handed.as_ref() { return Ok(None); }
-        if let Some(problem) = save_guard::problem(save) {
-            io(save_guard::backup(g, Some(save), "nativeplat"))?;
-            return Ok(Some(format!("nativeplat's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
-        }
-        let shared = std::fs::read(master).unwrap_or_default();
-        // Its own form: no clock after the 128 KB.
-        let now = save_guard::hash_of_bytes(if g.is_ds() { &shared } else { gba_slot_part(&shared).unwrap_or(&shared) });
-        if now == left { io(write_record(record, &left))?; return Ok(None); }
-        if moved_on(master, &now, handed.as_deref()) {
-            io(save_guard::backup(g, Some(save), "nativeplat"))?;
-            io(write_record(record, &left))?;
-            return Ok(Some(kept_newer("nativeplat", &g.title)));
-        }
-        io(std::fs::create_dir_all(parent(master)))?;
-        let old = if g.is_ds() { Vec::new() } else { shared };
-        io(save_guard::backup(g, Some(master), "before-nativeplat"))?;
+    nativeplat_take(g, save, master, record).unwrap_or_else(|x| Some(format!("nativeplat's save wasn't brought back, and it'll try again next time. {}", x)))
+}
+fn nativeplat_take(g: &GameEntry, save: &Path, master: &Path, record: &Path) -> Result<Option<String>, String> {
+    let len = std::fs::metadata(save).map(|m| m.len()).unwrap_or(0);
+    let (left, handed) = (save_guard::hash_of(save), read_record(record));
+    if !save.is_file() || len == 0 || save_guard::is_blank(save) || Some(&left) == handed.as_ref() { return Ok(None); }
+    if let Some(problem) = save_guard::problem(save) {
         io(save_guard::backup(g, Some(save), "nativeplat"))?;
-        let data = gba_with_clock(io(std::fs::read(save))?, &old);
-        io(save_guard::write_bytes_in_place(&data, master))?;
-        if save_guard::hash_of_bytes(&data) != save_guard::hash_of(master) { return Ok(Some("nativeplat's save didn't copy correctly. Both are in your backups.".into())); }
+        return Ok(Some(format!("nativeplat's save didn't pass its check, so your shared save wasn't changed. A copy is in your backups.\n\nWhy: {}", problem)));
+    }
+    let shared = std::fs::read(master).unwrap_or_default();
+    // Its own form: no clock after the 128 KB.
+    let now = save_guard::hash_of_bytes(if g.is_ds() { &shared } else { gba_slot_part(&shared).unwrap_or(&shared) });
+    if now == left { io(write_record(record, &left))?; return Ok(None); }
+    if moved_on(master, &now, handed.as_deref()) {
+        io(save_guard::backup(g, Some(save), "nativeplat"))?;
         io(write_record(record, &left))?;
-        Ok(None)
-    };
-    run().unwrap_or_else(|x| Some(format!("nativeplat's save wasn't brought back, and it'll try again next time. {}", x)))
+        return Ok(Some(kept_newer("nativeplat", &g.title)));
+    }
+    io(std::fs::create_dir_all(parent(master)))?;
+    let old = if g.is_ds() { Vec::new() } else { shared };
+    io(save_guard::backup(g, Some(master), "before-nativeplat"))?;
+    io(save_guard::backup(g, Some(save), "nativeplat"))?;
+    let data = gba_with_clock(io(std::fs::read(save))?, &old);
+    io(save_guard::write_bytes_in_place(&data, master))?;
+    if save_guard::hash_of_bytes(&data) != save_guard::hash_of(master) { return Ok(Some("nativeplat's save didn't copy correctly. Both are in your backups.".into())); }
+    io(write_record(record, &left))?;
+    Ok(None)
 }
 /// Its copy follows the dump in use, or a change of version would have no effect.
 pub fn nativeplat_rom_copy(g: &GameEntry) -> Result<PathBuf, String> {
@@ -290,6 +306,10 @@ pub fn prepare_nativeplat(g: &GameEntry) -> Result<(), String> {
     let marker = nativeplat_dir().join("portable.txt");
     if !marker.is_file() { io(std::fs::write(&marker, ""))?; }
     nativeplat_rom_copy(g)?;
+    nativeplat_give(g)
+}
+/// The shared save into nativeplat's slot, after what the last session left there.
+pub fn nativeplat_give(g: &GameEntry) -> Result<(), String> {
     let (note, save, master) = (save_from_nativeplat(g), nativeplat_slot(g), saves::master_of(g));
     if note.is_some() && save.is_file() { io(save_guard::backup(g, Some(&save), "nativeplat-leftover"))?; }
     if let Some(n) = &note { add_left_note(n); }
@@ -380,11 +400,23 @@ fn eidos_hand_over(g: &GameEntry, master: &Path, slot: &Path) -> Result<(), Stri
     }
     Ok(())
 }
+/// eidos moves a save it can't load to unreadable/ and starts a new game: whether it did that to the one handed over.
+fn eidos_set_aside(slot: &Path, handed: Option<&str>) -> bool {
+    let Some(handed) = handed else { return false };
+    std::fs::read_dir(parent(slot).join("unreadable")).is_ok_and(|d| d.flatten().any(|f| f.path().is_file() && save_guard::hash_of(&f.path()) == handed))
+}
 /// eidos's slot back into the shared save, once it has passed; on a bad copy the shared save is put back as it was.
 fn eidos_take_back(g: &GameEntry, slot: &Path, master: &Path, record: &Path) -> Result<Option<String>, String> {
     let len = std::fs::metadata(slot).map(|m| m.len()).unwrap_or(0);
     let (left, handed) = (save_guard::hash_of(slot), read_record(record));
-    if !slot.is_file() || len == 0 || save_guard::is_blank(slot) || Some(&left) == handed.as_ref() { return Ok(None); }
+    let nothing = !slot.is_file() || len == 0 || save_guard::is_blank(slot);
+    if !nothing && Some(&left) == handed.as_ref() { return Ok(None); }
+    // What it has now is a new game, not this save played on.
+    if eidos_set_aside(slot, handed.as_deref()) {
+        if nothing { io(std::fs::remove_file(record))?; } else { io(save_guard::backup(g, Some(slot), "eidos"))?; io(write_record(record, &left))?; }
+        return Ok(Some(format!("eidos couldn't read your save of {}, so it started a new game. Your save stays in use as it was{}. Play it on Fulldex.", g.title, if nothing { "" } else { ", and the new game is in this game's backups" })));
+    }
+    if nothing { return Ok(None); }
     let problem = if len != DS_SAVE_BYTES { Some(format!("It's {} bytes, not 512 KB.", len)) } else { save_guard::problem(slot) };
     if let Some(problem) = problem {
         io(save_guard::backup(g, Some(slot), "eidos"))?;
@@ -419,12 +451,17 @@ pub fn prepare_eidos(g: &GameEntry) -> Result<PathBuf, String> {
     if !marker.is_file() { io(std::fs::write(&marker, ""))?; }
     let made = std::fs::read_to_string(eidos_stamp(g)).ok();
     let data = match eidos_data(g) { Some(d) if made.as_deref() == Some(eidos_made_by().as_str()) => d, _ => eidos_extract(g)? };
+    eidos_give(g)?;
+    Ok(data)
+}
+/// The shared save into eidos's slot, after what the last session left there.
+pub fn eidos_give(g: &GameEntry) -> Result<(), String> {
     let (note, slot, master) = (save_from_eidos(g), eidos_slot(g), saves::master_of(g));
     if note.is_some() && slot.is_file() { io(save_guard::backup(g, Some(&slot), "eidos-leftover"))?; }
     if let Some(n) = &note { add_left_note(n); }
     eidos_hand_over(g, &master, &slot)?;
     if slot.is_file() { io(write_record(&eidos_record(g), &save_guard::hash_of(&slot)))?; } else { let _ = std::fs::remove_file(eidos_record(g)); }
-    Ok(data)
+    Ok(())
 }
 /// Game options as eidos's own flags, for this run only (eidos never writes them back): an option left to the
 /// engine passes nothing. Widescreen is its one-screen layout.
@@ -805,6 +842,19 @@ mod tests {
         assert_eq!(std::fs::read(&master).unwrap(), newer);
         assert!(save_guard::backups(&g).iter().any(|b| std::fs::read(b).unwrap() == left));
         assert_eq!(eidos_take_back(&g, &slot, &master, &record).unwrap(), None);
+        // eidos couldn't read the save and started a new game: that never replaces it, and it's told once.
+        let aside = slot.parent().unwrap().join("unreadable");
+        std::fs::create_dir_all(&aside).unwrap();
+        std::fs::write(aside.join("slot1.sav"), &newer).unwrap();
+        for new_game in [false, true] {
+            write_record(&record, &save_guard::hash_of(&master)).unwrap();
+            if new_game { left[9] = 3; std::fs::write(&slot, &left).unwrap(); } else { std::fs::remove_file(&slot).unwrap(); }
+            assert!(eidos_take_back(&g, &slot, &master, &record).unwrap().is_some_and(|n| n.contains("couldn't read")));
+            assert_eq!(std::fs::read(&master).unwrap(), newer);
+            assert_eq!(eidos_take_back(&g, &slot, &master, &record).unwrap(), None);
+        }
+        assert!(save_guard::backups(&g).iter().any(|b| std::fs::read(b).unwrap() == left));
+        std::fs::remove_dir_all(&aside).unwrap();
         // Copied back but cut off before the record: nothing moved on.
         std::fs::write(&master, &left).unwrap();
         write_record(&record, "x").unwrap();

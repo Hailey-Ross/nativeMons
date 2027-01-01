@@ -208,7 +208,8 @@ impl Launcher {
     fn drain_reports(&mut self) {
         let Some(rx) = self.jobs.reports.as_ref() else { return };
         let got: Vec<(String, f32)> = rx.try_iter().collect();
-        for (what, at) in got { if at >= 0.0 { self.progress = at; } self.add_line(&format!("nativemons: {}", what)); self.dirty = true; }
+        for (what, at) in got { if at >= 0.0 { self.progress = at; }
+            if !what.is_empty() { self.add_line(&format!("nativemons: {}", what)); } self.dirty = true; }
     }
     /// Each tick: a Busy card's end, the job's output and end, and (every 250 ms) WatchGame and the waiting game.
     pub fn job_tick(&mut self) {
@@ -296,11 +297,18 @@ impl Launcher {
             _ => self.before_game(&g, Box::new(move |l| l.play_gen1(&id))),
         }
     }
+    /// A shortcut's game that can't start, and why.
+    pub(crate) fn cant_start(&mut self, id: &str) {
+        match self.game(id) {
+            Some(g) => { let why = nm_core::adding::why_not_playable(&self.ctx().lib, &g); self.show_text(&format!("Can't start {}", g.title), &why); }
+            None => self.show_text(&format!("Can't start {}", id), "That game is not in the list."),
+        }
+    }
     /// Request: back to the home screen, then play the game (a shortcut while open) or show its page.
     pub fn request(&mut self, what: &str, id: &str, slot: Option<&str>) {
         while self.pages.len() > 1 && !self.pages.last().is_some_and(|p| p.main) { self.pages.pop(); }
         if !self.game(id).is_some_and(|g| g.playable()) {
-            self.show_text(&format!("Can't start {}", id), "That game is not in the list, or its ROM was not found.");
+            self.cant_start(id);
             return;
         }
         self.effects.push(Effect::ShowWindow);
@@ -335,7 +343,9 @@ impl Launcher {
     fn before_game(&mut self, g: &GameEntry, start: Box<dyn FnOnce(&mut Launcher)>) {
         let gw = g.clone();
         let id = g.id.clone();
+        let games = self.games().to_vec();
         self.busy("Backing up your save", move || {
+            pp::collect_before_play(&games, &gw);
             let file = if gw.imported || gw.engine() != "gen1" { saves::save_of(&gw).0 } else { None };
             let _ = save_guard::backup(&gw, file.as_deref().map(Path::new), "before-play");
             // What the removed Platinum PC port left comes home first, once; its note shows after the game.
@@ -433,9 +443,11 @@ impl Launcher {
             let _ = std::fs::create_dir_all(&roms);
             let same = |a: &Path, b: &Path| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy());
             if !same(Path::new(&rom), &copy) && !copy.is_file() { let _ = std::fs::copy(&rom, &copy); }
-            // Another dump of this game in its folder could be run instead: only copies go, whose original is still in place.
+            // Another dump of this game in its folder could be run instead. One listed has no original elsewhere, so it moves out and stays one of the player's ROMs.
             let others: Vec<usize> = g.roms.iter().enumerate().filter(|(_, r)| r.engine_copy && !same(Path::new(&r.file), &copy)).map(|(i, _)| i).collect();
-            for i in others.into_iter().rev() { if std::fs::remove_file(&g.roms[i].file).is_ok() { g.roms.remove(i); } }
+            for i in others {
+                if let Some(to) = nm_core::adding::keep_rom(&g.roms[i].file, &g.roms[i].sha1) { g.roms[i].file = to; g.roms[i].engine_copy = false; }
+            }
             let chosen_sha = g.chosen_rom().map(|r| r.sha1.clone()).unwrap_or_default();
             for mine in g.roms.iter().filter(|r| !r.engine_copy && r.sha1 != chosen_sha) {
                 let stale = roms.join(Path::new(&mine.file).file_name().unwrap_or_default());

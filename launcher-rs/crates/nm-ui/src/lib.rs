@@ -30,6 +30,7 @@ pub mod game_art;
 pub mod gba_art;
 pub mod guide;
 pub mod dialogs;
+pub mod osk;
 pub mod drop;
 pub mod pc_add;
 pub mod pc_install;

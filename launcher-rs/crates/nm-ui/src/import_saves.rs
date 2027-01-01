@@ -222,6 +222,8 @@ impl Launcher {
                 let (games, gw, file, title) = (l.ctx().lib.games.clone(), g.clone(), file.clone(), g.title.clone());
                 let adopt = move |l: &mut Launcher| {
                     let id = gw.id.clone();
+                    // Read again: it may have been prepared just now.
+                    let gw = l.game(&id).unwrap_or(gw);
                     l.busy(&format!("Importing {}", title), move || Ok(saves::adopt_slot(&games, &gw, Some(&file), Some(&name))), move |l, r| {
                         l.replace_main();
                         let problem = match r { Ok(p) => p, Err(e) => Some(e) };
@@ -238,16 +240,18 @@ impl Launcher {
             if !g.imported { self.import(&g, Some(Box::new(move |l| l.import_back_run(&id, &file, false)))); } else { self.import_back_run(&id, &file, false); }
             return;
         }
-        let target = config::fulldex_dir().join("saves").join(g.save.as_deref().unwrap_or("")).to_string_lossy().into_owned();
-        if !Path::new(&target).is_file() { self.copy_in_save(&g, &one.file, &target); return; }
+        if !saves::master_of(&g).is_file() { self.copy_in_save(&g, &one.file); return; }
         let mut p = Page::new(&format!("Replace your {} save?", g.title));
-        p.body = Some(format!("There's already a Fulldex save for this game. It'll be copied to save-backups first, so it can be restored.\n\n{}", one.note.clone().unwrap_or_default()));
+        // With several saves, or a run going, say which one this replaces.
+        let run = nm_core::runs::on_save(&g);
+        let which = if run || nm_core::save_sets::all(&g).len() > 1 { format!("This replaces \"{}\", the save in use{}. To keep playing it, pick another save or make a new one first.\n\n", nm_core::save_sets::name(&g, &nm_core::save_sets::active(&g)), if run { ", which has your Nuzlocke run" } else { "" }) } else { String::new() };
+        p.body = Some(format!("{}There's already a save for this game. It'll be copied to its backups first, so it can be restored.\n\n{}", which, one.note.clone().unwrap_or_default()));
         p.theme = Some(theme_of(&g));
         p.items.push(Item::new("Keep it", "", true).icon('\u{E711}').run(|l| { l.pages.pop(); }));
         let (id, file) = (g.id.clone(), one.file.clone());
         p.items.push(Item::new("Replace it", "", true).icon('\u{E896}').run(move |l| {
             l.pages.pop();
-            if let Some(g) = l.game(&id) { let t = target.clone(); l.copy_in_save(&g, &file, &t); }
+            if let Some(g) = l.game(&id) { l.copy_in_save(&g, &file); }
         }));
         self.push(p);
     }
@@ -300,21 +304,11 @@ impl Launcher {
         p.items.push(Item::new("Don't import", "", true).icon('\u{E711}').run(|l| { l.pages.pop(); }));
         self.push(p);
     }
-    /// CopyInSave: the old Fulldex save to save-backups (yyyyMMdd-HHmmss-replaced-<name>), then the file copied in.
-    fn copy_in_save(&mut self, g: &GameEntry, file: &str, target: &str) {
-        let r = (|| -> std::io::Result<()> {
-            let t = Path::new(target);
-            if t.is_file() {
-                let backups = config::state().join("save-backups");
-                std::fs::create_dir_all(&backups)?;
-                std::fs::copy(t, backups.join(format!("{}-replaced-{}", save_guard::now("yyyyMMdd-HHmmss"), file_name(target))))?;
-            }
-            std::fs::create_dir_all(t.parent().unwrap())?;
-            // A DeSmuME .dsv carries a footer after the save itself; Fulldex keeps the plain save.
-            std::fs::write(t, nm_core::emu_saves::without_footer(&std::fs::read(file)?))?;
-            Ok(())
-        })();
-        self.import_done(g, r.err().map(|e| e.to_string()).as_deref());
+    fn copy_in_save(&mut self, g: &GameEntry, file: &str) {
+        let (gw, id, file) = (g.clone(), g.id.clone(), file.to_string());
+        self.busy(&format!("Importing {}", g.title), move || saves::import_file(&gw, &file), move |l, r| {
+            if let Some(g) = l.game(&id) { l.import_done(&g, r.err().as_deref()); }
+        });
     }
     fn import_done(&mut self, g: &GameEntry, problem: Option<&str>) {
         if problem.is_none() { nm_core::report::count("saves.import"); }
@@ -344,7 +338,7 @@ impl Launcher {
         if self.hooks.replay && std::env::var("NATIVEMONS_TEST_SAVE_FLOWS").as_deref() != Ok("1") { self.todo("RestoreBackup"); return; }
         let Some(g) = self.game(id) else { return };
         let (gw, f) = (g.clone(), file.to_string());
-        self.busy("Restoring your save", move || Ok(restore_work(&gw, &f)), move |l, r| {
+        self.busy("Restoring your save", move || Ok(saves::restore(&gw, &f)), move |l, r| {
             let problem = match r { Ok(p) => p, Err(e) => Some(e) };
             let ok = problem.is_none();
             if ok { nm_core::report::count("save.backup.restore"); }
@@ -352,23 +346,6 @@ impl Launcher {
             if let Some(d) = &done { d.call(l); }
         });
     }
-}
-
-/// RestoreBackup's work (its try block).
-fn restore_work(g: &GameEntry, file: &str) -> Option<String> {
-    let r = (|| -> Result<Option<String>, String> {
-        if let Some(p) = save_guard::problem_for(Some(g), Path::new(file)) { return Ok(Some(format!("That backup failed its check: {}", p))); }
-        let (current, _) = saves::save_of(g);
-        save_guard::backup(g, current.as_deref().map(Path::new), "before-restore").map_err(|e| e.to_string())?;
-        // A 3DS slot's newer states go to the backups too, so loading one can't undo the restore.
-        if g.ctr.is_some() { let _ = nm_core::ctr3ds_saves::stash_states(g, "before-restore"); }
-        if g.engine() != "gen1" || saves::shares(g) { save_guard::write_in_place(Path::new(file), &saves::master_of(g)).map_err(|e| e.to_string())?; }
-        let mut problem = None;
-        if g.engine() == "gen1" { problem = saves::import_back(g, Some(file), false).0; }
-        if problem.is_none() && saves::shares(g) { let s = saves::sync_save(g, Some("fulldex")); problem = if s.failed { s.note } else { None }; }
-        Ok(problem)
-    })();
-    r.unwrap_or_else(Some)
 }
 
 /// ToString("N0"): digits grouped by commas.
