@@ -2,6 +2,10 @@
 
 Each notable stable release raises the version, and its section here becomes its release notes. Minor updates, such as engine updates, keep the number. Dev builds never change it.
 
+## Next
+
+- Discord status shows even if you open or restart Discord after starting a game, and the timer still counts from when the game started. On Linux, the launcher now also looks for the Flatpak and Snap versions of Discord.
+
 ## 0.1.0d
 
 - Black and White can now play natively on eidos (v0.3.0), chosen under Engine on the game's page; Fulldex stays the default. It takes clean English dumps, makes its game data from your ROM once, and shares one save with Fulldex through the usual checks and backups.

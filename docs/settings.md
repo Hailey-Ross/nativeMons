@@ -49,8 +49,8 @@ ready, a banner shows for a few seconds and Settings gets a badge. Nothing downl
 ## Discord status
 
 While a game runs, your Discord status shows "Playing nativeMons", the game and a timer, with a button others can use
-to find nativeMons on GitHub. It works through the Discord app on your PC, clears when the game closes, and does
-nothing when Discord isn't open. Gen1Recomp's own Discord status is switched off for games the launcher starts, so
+to find nativeMons on GitHub. It works through the Discord app on your PC and clears when the game closes. If you open
+or restart Discord while you play, it shows within about 15 seconds. Gen1Recomp's own Discord status is switched off for games the launcher starts, so
 only one shows. Turn it off in Settings.
 
 ## Controls and screenshots
